@@ -1,0 +1,65 @@
+% Receive datapath of openofdm_rx in signal-flow order. Numbers match the
+% stage subsections of the architecture section.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt,
+              minimum height=12mm,text width=26mm},
+  aux/.style={stg,fill=owfillc},
+  arr/.style={-{Stealth[length=1.5mm]},semithick},
+  num/.style={font=\tiny\bfseries,anchor=south west,inner sep=1pt},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=1pt},
+]
+% row 1, left to right
+\node[stg] (n1)  at (0,0)    {Power trigger\\\texttt{dot11.v}};
+\node[stg] (n2)  at (3.2,0)  {Short preamble\\detection\\\texttt{sync\_short.v}};
+\node[stg] (n3)  at (6.4,0)  {LTS alignment,\\CFO estimate\\\texttt{sync\_long.v}};
+\node[stg] (n4)  at (9.6,0)  {CFO rotation,\\64-point FFT\\\texttt{sync\_long.v}};
+\node[stg] (n5)  at (12.8,0) {Post-FFT phase\\correction\\\texttt{rot\_after\_fft.v}};
+% row 2, right to left
+\node[stg] (n6)  at (12.8,-2) {Channel estimate,\\smoothing\\\texttt{equalizer.v}};
+\node[stg] (n7)  at (9.6,-2)  {Pilot phase,\\equalization\\\texttt{equalizer.v}};
+\node[stg] (n8)  at (6.4,-2)  {HT detection\\(QBPSK test)\\\texttt{dot11.v}};
+\node[stg] (n9)  at (3.2,-2)  {Demodulation,\\LLR scaling\\\texttt{demodulate.v}};
+\node[stg] (n10) at (0,-2)    {Deinterleave,\\depuncture\\\texttt{deinterleave.v}};
+% row 3, left to right
+\node[stg] (n11) at (0,-4)    {Viterbi, K = 7\\\texttt{viterbi\_v7\_0}\\(Xilinx IP)};
+\node[stg] (n12) at (3.2,-4)  {Descramble,\\byte packing\\\texttt{descramble.v},\\\texttt{bits\_to\_bytes.v}};
+\node[stg] (n13) at (6.4,-4)  {L-SIG, HT-SIG\\parsing\\\texttt{dot11.v}};
+\node[stg] (n14) at (9.6,-4)  {A-MPDU delimiter\\parsing\\\texttt{dot11.v}};
+\node[stg] (n15) at (12.8,-4) {FCS check\\\texttt{crc32.v}};
+% supervision and bookkeeping
+\node[aux] (n16) at (6.4,-6.4)  {PHY length\\\texttt{phy\_len\_}\\\texttt{calculation.v}};
+\node[aux] (n17) at (12.8,-6.4) {Signal watchdog\\\texttt{signal\_watchdog.v}};
+\node[aux,text width=44mm] (sh) at (2.0,-6.4) {Shared: \texttt{phase.v} (atan) for \texttt{sync\_long} and \texttt{equalizer}. \texttt{rot\_lut} port A for \texttt{sync\_long} and \texttt{rot\_after\_fft}, port B for \texttt{equalizer}.};
+
+\foreach \n/\k in {n1/1,n2/2,n3/3,n4/4,n5/5,n6/6,n7/7,n8/8,n9/9,n10/10,n11/11,n12/12,n13/13,n14/14,n15/15,n16/16,n17/17}
+  {\node[num] at (\n.north west) {\k};}
+
+\draw[arr] (n1) -- (n2);
+\draw[arr] (n2) -- (n3);
+\draw[arr] (n3) -- (n4);
+\draw[arr] (n4) -- (n5);
+\draw[arr] (n5) -- (n6);
+\draw[arr] (n6) -- (n7);
+\draw[arr] (n7) -- (n8);
+\draw[arr] (n8) -- (n9);
+\draw[arr] (n9) -- (n10);
+\draw[arr] (n10) -- (n11);
+\draw[arr] (n11) -- (n12);
+\draw[arr] (n12) -- (n13);
+% Stages 13 to 15 take the bytes of stage 12 in the order the packet carries
+% them. 13 goes to 14 for an A-MPDU and straight to 15 otherwise. After each
+% MPDU the state machine goes back from 15 to 14 (dot11.v:1127-1164).
+\draw[arr] (n13) -- (n14);
+\draw[arr] ([yshift=2mm]n14.east) -- ([yshift=2mm]n15.west);
+\draw[arr] ([yshift=-2mm]n15.west) -- ([yshift=-2mm]n14.east);
+\draw[arr] ([xshift=4mm]n13.south) -- ++(0,-0.5) -| node[lab,pos=0.2,below=1pt]{not aggregated} ([xshift=-4mm]n15.south);
+% Stage 16 takes the rate and length from stage 13 and feeds only output
+% ports (n_ofdm_sym, n_bit_in_last_sym, phy_len_valid), which go to xpu.
+\draw[arr,dashed] (n13.south) -- node[lab,left=1pt]{rate, length} (n16.north);
+\draw[arr,dashed] (n16.east) -- node[lab,above=1pt]{to ports (\texttt{xpu})} ++(1.6,0);
+% Stage 17 inputs: sample_in and power_trigger (1), the CFO estimate and
+% long_preamble_detected (3), equalizer (7), pkt_len and the header strobe
+% (13, 14) and state. Its receiver_rst resets dot11 except
+% phy_len_calculation (openofdm_rx.v:166-214, dot11.v:531).
+\node[lab,below=1pt,align=center] at (n17.south) {watches 1, 3, 7, 13 and 14\\resets 1 to 15};
+\end{tikzpicture}

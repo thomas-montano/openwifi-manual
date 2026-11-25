@@ -1,0 +1,335 @@
+% openwifi FPGA reference manual
+%
+% Build:   latexmk -pdf main.tex
+% No shell escape is needed. latexmk runs makeindex for the index.
+%
+% Adding an IP core chapter:
+%   1. Create chapters/<core>/ with two files:
+%        chapters/<core>/chapter.tex   the chapter, \input-ing its sections
+%        chapters/<core>/quickref.tex  the 1 to 2 page quick reference
+%   2. Add one \IPCore line below, in chapter order.
+% The quick reference of every core is placed right after the title page,
+% every chapter is pulled in with \include, and the title page lists them.
+
+\documentclass[10pt,a4paper,oneside]{report}
+
+% ---------------------------------------------------------------- cores
+% \IPCore{<folder>}{<prefix>}{<description>} declares one chapter.
+%   <folder>       the folder under chapters/ and figures/
+%   <prefix>       the short name in every label of the chapter:
+%                  sec:<prefix>-..., tab:<prefix>-..., fig:<prefix>-...,
+%                  reg:<prefix>-<n> and st:<prefix>-<state>
+%   <description>  what the core is, for the title page
+% While the chapter or quick reference of a core is typeset, \owcore holds
+% its folder and \owcp its prefix. \reg, \regf, \port, \portdef and \state
+% build their link targets from \owcp, so equal names in two cores never
+% collide.
+\makeatletter
+\newcommand*{\IPCores}{}
+\newcommand*{\IPCore}[3]{%
+  \ifx\IPCores\@empty\gdef\IPCores{#1}\else\g@addto@macro\IPCores{,#1}\fi
+  \expandafter\gdef\csname owcp@#1\endcsname{#2}%
+  \expandafter\gdef\csname owname@#2\endcsname{#1}%
+  \expandafter\gdef\csname owdesc@#1\endcsname{#3}}
+\newcommand*{\owcore}{}
+\newcommand*{\owcp}{}
+% \owsetcore{<folder>} makes <folder> the current core.
+\newcommand*{\owsetcore}[1]{\xdef\owcore{#1}\xdef\owcp{\@nameuse{owcp@#1}}}
+% \owsetcorelocal{<prefix>} does the same inside a group. Open question
+% entries start with it, so their links go to the core they came from.
+\DeclareRobustCommand*{\owsetcorelocal}[1]{\def\owcp{#1}\edef\owcore{\@nameuse{owname@#1}}}
+% The chapter lines of the title page, one per core.
+\newcommand*{\owchapterlist}{%
+  \@tempcnta=\z@
+  \@for\ipcore:=\IPCores\do{\advance\@tempcnta\@ne
+    {\large Chapter \the\@tempcnta: \expandafter\sigfmt\expandafter{\ipcore}, \@nameuse{owdesc@\ipcore}\par}}}
+\makeatother
+
+\IPCore{openofdm_rx}{orx}{the 802.11a/g/n OFDM receiver}
+
+% ---------------------------------------------------------------- packages
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[a4paper,left=22mm,right=22mm,top=24mm,bottom=26mm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage{tikz-timing}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{tcolorbox}
+\usepackage{etoolbox}
+\usepackage{needspace}
+% noautomatic: never call makeindex through \write18. latexmk runs it.
+\usepackage[noautomatic]{imakeidx}
+\makeindex[intoc,columns=2,title=Index]
+% Let the index columns end unevenly, and let multicol collect less material
+% per column. With the defaults the two-column balancing overfills a page.
+\indexsetup{othercode=\raggedcolumns\small}
+\setcounter{collectmore}{-2}
+
+\definecolor{owlink}{rgb}{0.08,0.22,0.55}
+\definecolor{owurl}{rgb}{0.05,0.40,0.32}
+\definecolor{owtodo}{rgb}{0.70,0.10,0.05}
+\definecolor{owgrey}{gray}{0.45}
+\definecolor{owfill}{rgb}{0.93,0.95,0.99}
+\definecolor{owfillb}{rgb}{0.95,0.98,0.94}
+\definecolor{owfillc}{rgb}{0.99,0.95,0.92}
+
+\usepackage[colorlinks=true,linkcolor=owlink,urlcolor=owurl,citecolor=owlink,
+            linktoc=all,bookmarksnumbered=true,pdfusetitle]{hyperref}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\usepackage{bookmark}
+
+\hypersetup{pdftitle={openwifi FPGA Reference Manual},
+            pdfauthor={Thomas Montano},
+            pdfsubject={openwifi FPGA IP cores}}
+
+% ---------------------------------------------------------------- layout
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+% Long typewriter names may not break where TeX wants. Allow looser lines
+% instead of letting them run into the margin.
+\setlength{\emergencystretch}{3em}
+% Never leave the first line of a paragraph alone at the bottom of a page
+% (club) or its last line alone at the top (widow). Lists restore
+% \clubpenalty from \@clubpenalty, so set that copy too. Pages may end a
+% little short instead, which \raggedbottom (the report default) allows.
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\makeatletter
+\@clubpenalty=10000
+% No page break between a lead-in line and the list that follows it.
+\@beginparpenalty=10000
+\makeatother
+% Keep headings with what follows, and tables with at least their caption,
+% header and first rows. If less room is left on the page, start a new page.
+% Each heading reserves more than the table that may follow it, so a heading
+% never ends a page by itself.
+% Use \Needspace, never \needspace. The lowercase form lets TeX pick the break
+% later. When a longtable has started by then, its output routine makes the
+% break and puts a copy of the table header above the heading or lead-in.
+\pretocmd{\section}{\Needspace{18\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{12\baselineskip}}{}{}
+\pretocmd{\paragraph}{\Needspace{6\baselineskip}}{}{}
+\pretocmd{\longtable}{\Needspace{7\baselineskip}}{}{}
+% Short code listings stay on one page.
+\AtBeginEnvironment{lstlisting}{\Needspace{8\baselineskip}}
+% In every longtable the next-to-last row ends with \\* so that the last row
+% never sits alone on a new page.
+\setlist{itemsep=1pt,topsep=3pt,parsep=1pt}
+\captionsetup{font=small,labelfont=bf}
+% A page of floats only starts at the top, not centered on the page.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+\setlength{\LTpre}{4pt}
+\setlength{\LTpost}{6pt}
+\renewcommand{\arraystretch}{1.12}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small openwifi FPGA reference manual}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% Table column with a width given as a fraction of the line width. The
+% fractions of one table add up to 1, so a table never exceeds \linewidth.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
+
+% ---------------------------------------------------------------- code
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+        upquote=true,showstringspaces=false,frame=single,rulecolor=\color{owgrey},
+        framesep=3pt,xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt,
+        breaklines=false,tabsize=2}
+\lstdefinestyle{shell}{language=bash}
+\lstdefinestyle{tcl}{language=tcl}
+\lstdefinestyle{verilog}{language=Verilog}
+
+% ---------------------------------------------------------------- boxes
+\newtcolorbox{notebox}{colback=owfill,colframe=owlink,boxrule=0.5pt,arc=1pt,
+  left=4pt,right=4pt,top=2pt,bottom=2pt,fonttitle=\bfseries\small,title=Note}
+\newtcolorbox{warnbox}{colback=owfillc,colframe=owtodo,boxrule=0.5pt,arc=1pt,
+  left=4pt,right=4pt,top=2pt,bottom=2pt,fonttitle=\bfseries\small,title=Warning}
+
+% ---------------------------------------------------------------- sources
+% Source snapshots this manual was written from. Line citations link to
+% these exact commits.
+\newcommand*{\OfdmRepoURL}{https://github.com/open-sdr/openofdm}
+\newcommand*{\OfdmCommit}{0330d6a2cf6b435b148923a0aefbecc75bce9c87}
+\newcommand*{\OfdmCommitShort}{0330d6a}
+\newcommand*{\OfdmPinCommitShort}{2bb3ad1}
+\newcommand*{\HwRepoURL}{https://github.com/open-sdr/openwifi-hw}
+\newcommand*{\HwCommit}{fa6c89687e4637f07adbfb41299056b6d18fd80e}
+\newcommand*{\HwCommitShort}{fa6c896}
+\newcommand*{\DrvRepoURL}{https://github.com/open-sdr/openwifi}
+\newcommand*{\DrvCommit}{c721b67d727db8f13f8952aec62bf5d8e6e8e75c}
+\newcommand*{\DrvCommitShort}{c721b67}
+\newcommand*{\WikiURL}{https://thomas-montano.github.io/OpenWifi-Wiki}
+
+% ---------------------------------------------------------------- macros
+% \sigfmt{name}: typewriter name with break points after "_", "/", ":" and "-".
+\ExplSyntaxOn
+\tl_new:N \l__owm_fmt_tl
+\cs_new_protected:Npn \owm_fmt:n #1
+  {
+    \tl_set:Nx \l__owm_fmt_tl { \tl_to_str:n {#1} }
+    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_underscore_str }
+      { \textunderscore \allowbreak }
+    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_colon_str }
+      { \c_colon_str \allowbreak }
+    \tl_replace_all:Nnn \l__owm_fmt_tl { / } { / \allowbreak }
+    \tl_replace_all:Nnn \l__owm_fmt_tl { - } { - \allowbreak }
+    \texttt { \l__owm_fmt_tl }
+  }
+\NewDocumentCommand \sigfmt { m } { \owm_fmt:n {#1} }
+\ExplSyntaxOff
+
+% Signals, ports, registers, states, modules and files.
+%   \sig{name}               any RTL signal, indexed
+%   \portdef{name}           a port in a port table (link target), indexed
+%   \port[core]{name}        a reference to a port, linked to its table row, indexed
+%   \reg[core]{n}            register n, linked to its register map entry, indexed
+%   \regf[core]{n}{bits}     a field of register n, for example \regf{4}{15:12}
+%   \state[core]{S_NAME}     a state, linked to the state table, indexed
+%   \module{name}            a Verilog module, indexed
+%   \file{path}              a file name or path
+%   \vdef{NAME}              a Verilog `define macro, indexed
+% [core] is the label prefix of another core's chapter. It defaults to the
+% current core. The targets are port.<prefix>-<name>, and the labels
+% reg:<prefix>-<n> and st:<prefix>-<state>.
+\NewDocumentCommand{\sig}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1}}}
+\NewDocumentCommand{\portdef}{m}{\leavevmode\hypertarget{port.\owcp-#1}{\sigfmt{#1}}\index{#1@\sigfmt{#1}}}
+\NewDocumentCommand{\port}{O{\owcp}m}{\hyperlink{port.#1-#2}{\sigfmt{#2}}\index{#2@\sigfmt{#2}}}
+% Registers are indexed under "registers", then the core, so that register 2
+% of one core and register 2 of another stay apart.
+\makeatletter
+\newcommand*{\owregindex}[2]{\index{registers!\@nameuse{owname@#1}@\sigfmt{\@nameuse{owname@#1}}!\ifnum#2<10 0\fi#2@register #2 (\sigfmt{slv_reg#2})}}
+\makeatother
+\NewDocumentCommand{\reg}{O{\owcp}m}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2}}\owregindex{#1}{#2}}
+\NewDocumentCommand{\regf}{O{\owcp}mm}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2[#3]}}\owregindex{#1}{#2}}
+\NewDocumentCommand{\state}{O{\owcp}m}{\hyperref[st:#1-#2]{\sigfmt{#2}}\index{#2@\sigfmt{#2} (state)}}
+\NewDocumentCommand{\module}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1} (module)}}
+\NewDocumentCommand{\file}{m}{\sigfmt{#1}}
+\NewDocumentCommand{\vdef}{m}{\texttt{\textasciigrave}\sigfmt{#1}\index{#1@\sigfmt{#1} (macro)}}
+
+% Line citations into the documented commits.
+%   \src[dir]{file}{line}         openofdm, dir defaults to verilog/
+%   \srcr[dir]{file}{from}{to}    openofdm, a line range
+%   \srcf[dir]{file}              openofdm, a whole file
+%   \hwsrc{path}{line}, \hwfile{path}           openwifi-hw
+%   \drvsrc[dir]{file}{line}, \drvsrcr[dir]{file}{from}{to}   openwifi driver
+\NewDocumentCommand{\src}{O{verilog/}mm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
+\NewDocumentCommand{\srcr}{O{verilog/}mmm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
+\NewDocumentCommand{\srcf}{O{verilog/}m}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2}{\sigfmt{#2}}}
+\NewDocumentCommand{\hwsrc}{mm}{\href{\HwRepoURL/blob/\HwCommit/#1\#L#2}{\sigfmt{#1:#2}}}
+\NewDocumentCommand{\hwsrcr}{mmm}{\href{\HwRepoURL/blob/\HwCommit/#1\#L#2-L#3}{\sigfmt{#1:#2-#3}}}
+\NewDocumentCommand{\hwfile}{m}{\href{\HwRepoURL/blob/\HwCommit/#1}{\sigfmt{#1}}}
+\NewDocumentCommand{\drvsrc}{O{driver/}mm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
+\NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
+\NewDocumentCommand{\wiki}{mm}{\href{\WikiURL/#1/}{#2}}
+
+% Stage template. Every processing stage uses these fields in this order:
+% Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput,
+% Configuration, Source.
+\newcommand{\stagefield}[1]{\par\smallskip\noindent\textbf{#1.}\enspace}
+
+% Open questions. \todo{what is unknown, where you looked} prints a marker
+% and adds the text to the Open questions appendix automatically.
+\newcounter{todo}
+\makeatletter
+% Each entry is a group, so the core it sets with \owsetcorelocal stays local.
+\newcommand*{\l@todo}[2]{\par\addvspace{4pt}\begingroup\noindent\hangindent=2.2em\hangafter=1
+  #1\nobreak\hfill\nobreak\hbox{\enspace p.\,#2}\par\endgroup}
+% Entries of this list contain source links of their own, and PDF links
+% cannot nest, so only the page numbers link here.
+\newcommand{\listofopenquestions}{\begingroup\setlength{\parskip}{0pt plus 1pt}\hypersetup{linktoc=page}\@starttoc{toq}\endgroup}
+\makeatother
+\NewDocumentCommand{\todo}{m}{%
+  \refstepcounter{todo}%
+  {\color{owtodo}\textbf{[Q\thetodo]}\enspace #1}%
+  \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\textbf{Q\thetodo.}\enspace #1}%
+}
+
+% ---------------------------------------------------------------- document
+\begin{document}
+
+% The title page gets its own numbering so that its PDF anchor does not
+% clash with the first roman page.
+\pagenumbering{Alph}
+\begin{titlepage}
+  \centering
+  \vspace*{30mm}
+  {\Huge\bfseries openwifi FPGA\par}
+  \vspace{4mm}
+  {\huge Reference Manual\par}
+  \vspace{10mm}
+  {\Large IP cores of the openwifi FPGA design\par}
+  \vspace{4mm}
+  \owchapterlist
+  \vspace{12mm}
+  {\large Thomas Montano\par}
+  \vspace{1mm}
+  {\normalsize\href{mailto:thomas.montano@ugent.be}{\texttt{thomas.montano@ugent.be}}\par}
+  \vspace{14mm}
+  \begin{minipage}{0.86\textwidth}
+    \small
+    \textbf{Source snapshot.} This manual documents the RTL at the commits below. Line citations in the text link to these exact commits. When this manual and the code disagree, the code wins.\par\medskip
+    \begin{tabular}{@{}p{0.44\linewidth}@{\hspace{3mm}}l@{}}
+      \toprule
+      Repository and role & Commit \\
+      \midrule
+      \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
+      \texttt{open-sdr/openwifi-hw}: integration and board designs & {\footnotesize\texttt{\HwCommit}} \\
+      \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
+      \bottomrule
+    \end{tabular}\par\medskip
+    openwifi-hw at \texttt{\HwCommitShort} pins the \texttt{ip/openofdm\_rx} submodule to \texttt{\OfdmPinCommitShort}, an ancestor of \texttt{\OfdmCommitShort}. \Cref{sec:orx-commits} lists the differences.
+  \end{minipage}
+  \vfill
+  {\small Written 25 November 2026\par}
+\end{titlepage}
+\pagenumbering{roman}
+
+\makeatletter
+\@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\input{chapters/\ipcore/quickref}}
+\makeatother
+
+\cleardoublepage
+% The lists use no paragraph spacing between entries.
+{\setlength{\parskip}{0pt plus 1pt}
+\tableofcontents
+\listoffigures
+\listoftables}
+
+\input{chapters/frontmatter/about}
+
+\cleardoublepage
+\pagenumbering{arabic}
+
+\makeatletter
+\@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\include{chapters/\ipcore/chapter}}
+\makeatother
+
+\appendix
+\include{chapters/backmatter/glossary}
+\include{chapters/backmatter/openquestions}
+\include{chapters/backmatter/revisions}
+
+\printindex
+
+\end{document}

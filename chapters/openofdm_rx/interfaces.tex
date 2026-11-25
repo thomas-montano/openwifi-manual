@@ -1,0 +1,245 @@
+% openofdm_rx: interfaces
+\section{Interfaces}
+\label{sec:orx-interfaces}
+
+\subsection{Clocking and reset}
+\label{sec:orx-reset}
+
+All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port{s00_axi_aclk} of \texttt{openofdm\_rx\_0}.
+
+Every reset in the core is synchronous and active high inside \module{dot11}, except the FCS register in \module{crc32}, which has an asynchronous reset (\src{crc32.v}{61}). \Cref{tab:orx-resets} lists what each reset source clears.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.43}L{0.37}@{}}
+  \caption{Reset sources.}\label{tab:orx-resets}\\
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endhead
+  \port{s00_axi_aresetn} low & Everything: all AXI registers to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}), the receiver (\srcr{openofdm_rx.v}{214}{215}), the watchdog counters (\srcr{signal_watchdog.v}{127}{131}), the threshold latch (\src{dot11_setting_agent.v}{25}). & Nothing. After this reset the driver must program the registers again. \\
+  \regf{0}{0} set & The receiver: \module{dot11} with its state machine and datapath, \reg{20}, and \module{phy_len_calculation}. The reset holds while the bit is 1. & AXI registers, watchdog counters. \\
+  Watchdog \sig{receiver_rst} & \module{dot11} through its \sig{reset} input (\src{openofdm_rx.v}{214}). & \reg{20} and \module{phy_len_calculation}, which use \sig{reset_without_watchdog} (\src{dot11.v}{162}, \src{dot11.v}{531}). AXI registers, watchdog counters. \\
+  \port{long_preamble_detected} & \module{phy_len_calculation} (\src{dot11.v}{531}). & Everything else. \\*
+  State machine sub-resets & \sig{sync_short_reset}, \sig{sync_long_reset}, \sig{equalizer_reset}, \sig{ofdm_reset}, \sig{crc_reset} and \sig{fcs_reset} restart one stage at a packet boundary (\srcr{dot11.v}{358}{527}). & The rest of the receiver. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Port tables}
+\label{sec:orx-ports}
+
+The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}). Clock is the clock domain that samples or drives the port. Reset is the value while \module{dot11} is in reset. ``Hold'' means the output keeps its value between packets.
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
+  \caption{Data and control input ports.}\label{tab:orx-ports-in}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{sample_in} & in & [31:0] & aclk & n/a & I in [31:16], Q in [15:0], both two's complement. Read when \port{sample_in_strobe} is high. Feeds \module{sync_short}, \module{sync_long} and the watchdog (\srcr{openofdm_rx.v}{176}{178}). \\
+  \portdef{sample_in_strobe} & in & 1 & aclk & n/a & One-cycle valid for \port{sample_in}. openwifi drives one strobe per sample at 20 Msps. \\
+  \portdef{rssi_half_db} & in & [10:0] signed & aclk & n/a & Received signal strength in 0.5 dB steps from \module{xpu}. Compared every cycle with the power threshold to form \sig{power_trigger} (\src{dot11.v}{292}). \\
+  \portdef{Fc_in_MHz} & in & [15:0] & aclk & n/a & Carrier frequency in MHz. \module{rot_after_fft} latches it at the start of each packet (\src{rot_after_fft.v}{196}). Readable in \regf{21}{31:16}. \\
+  \portdef{trigger_mode_setting_en} & in & 1 & aclk & n/a & 1 selects the latched threshold \texttt{\{0, rx\_sensitivity\_th\_lock\}} as power threshold, 0 selects \regf{2}{10:0} (\src{openofdm_rx.v}{148}). Tied to 0 in openwifi. \\
+  \portdef{para_valid} & in & 1 & aclk & n/a & Latch strobe for \port{para_rx_sensitivity_th} (\src{dot11_setting_agent.v}{28}). Unconnected in openwifi. \\*
+  \portdef{para_rx_sensitivity_th} & in & [9:0] & aclk & n/a & Threshold value latched on \port{para_valid}. Used only when \port{trigger_mode_setting_en} is 1. Unconnected in openwifi. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
+  \caption{Status and header output ports.}\label{tab:orx-ports-hdr}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{demod_is_ongoing} & out & 1 & aclk & 0 & Level. Set on \port{long_preamble_detected} (\src{dot11.v}{690}), cleared in the first cycle of \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{629}). A source comment says it does not yet follow the RF activity exactly (\src{openofdm_rx.v}{35}). \\
+  \portdef{short_preamble_detected} & out & 1 & aclk & 0 & One-cycle pulse from \module{sync_short} each time the plateau test passes (\src{sync_short.v}{197}). Not gated by the state. \\
+  \portdef{long_preamble_detected} & out & 1 & aclk & 0 & One-cycle pulse from \module{sync_long} when the FFT window is fixed (\src{sync_long.v}{428}, cleared at \src{sync_long.v}{442}). \\
+  \portdef{pkt_header_valid} & out & 1 & aclk & 0 & High for one cycle, together with \port{pkt_header_valid_strobe}, when a header is accepted and data bytes follow. \\
+  \portdef{pkt_header_valid_strobe} & out & 1 & aclk & 0 & One-cycle pulse that qualifies \port{pkt_header_valid}. Also pulses with \port{pkt_header_valid} low when the L-SIG check or the HT-SIG CRC fails. See \cref{tab:orx-hdr-outcomes}. \\
+  \portdef{ht_unsupport} & out & 1 & aclk & 0 & One-cycle pulse in \state{S_HT_SIG_ERROR} when the HT-SIG is valid but uses a feature the core does not decode (\srcr{dot11.v}{912}{943}). No header strobe accompanies it. \\
+  \portdef{pkt_rate} & out & [7:0] & aclk & 0, hold & Legacy: \texttt{\{0000, RATE\}}. HT: \texttt{\{1, MCS\}}. See \cref{tab:orx-rates}. Set to 0x0B when the long preamble is found (\src{dot11.v}{691}), then to the decoded value (\src{dot11.v}{736}, \src{dot11.v}{863}). Read it on the header strobe. \\
+  \portdef{pkt_len} & out & [15:0] & aclk & 0, hold & Bytes in the PSDU including the FCS. Legacy: L-SIG LENGTH (\src{dot11.v}{737}). HT: HT-SIG LENGTH (\src{dot11.v}{865}). In an A-MPDU: the MPDU length of the current delimiter (\srcr{dot11.v}{1068}{1072}). \\
+  \portdef{ht_aggr} & out & 1 & aclk & 0 & HT-SIG aggregation bit (\src{dot11.v}{315}). Valid from the HT-SIG decode until the state machine returns to idle. \\
+  \portdef{ht_aggr_last} & out & 1 & aclk & 0 & 1 while the last MPDU of an A-MPDU is decoded. Set with that MPDU's header strobe (\srcr{dot11.v}{1037}{1043}), cleared in \state{S_DECODE_DONE} (\src{dot11.v}{1175}). \\*
+  \portdef{ht_sgi} & out & 1 & aclk & 0 & HT-SIG short GI bit (\src{dot11.v}{318}). Same validity as \port{ht_aggr}. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
+  \caption{Byte stream and FCS output ports.}\label{tab:orx-ports-bytes}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{byte_out} & out & [7:0] & aclk & 0, hold & Decoded byte, first received bit in bit 0 (\srcr{bits_to_bytes.v}{24}{29}). Valid when \port{byte_out_strobe} is high. \\
+  \portdef{byte_out_strobe} & out & 1 & aclk & 0 & One-cycle pulse per byte. Pulses for every decoded byte: L-SIG (3), HT-SIG (6), A-MPDU delimiter and pad bytes, and data bytes. Data bytes are the ones between the header strobe and \port{fcs_out_strobe}. \\
+  \portdef{byte_count} & out & [15:0] & aclk & 0 & Bytes already received in the current field. During the strobe of data byte $k$ ($k = 1, 2, \ldots$) it holds $k-1$. It is cleared after the L-SIG, the HT-SIG, each delimiter and each PSDU (\src{dot11.v}{727}, \src{dot11.v}{846}, \src{dot11.v}{1017}, \src{dot11.v}{1129}). \\
+  \portdef{fcs_out_strobe} & out & 1 & aclk & 0 & One-cycle pulse at the end of each PSDU, or of each MPDU of an A-MPDU, two cycles after its last byte (\srcr{dot11.v}{1127}{1137}). Also pulses with \port{fcs_ok} low when an A-MPDU delimiter search gives up (\srcr{dot11.v}{1047}{1053}). \\*
+  \portdef{fcs_ok} & out & 1 & aclk & 0 & 1 when the CRC-32 residue equals 0xC704DD7B (\src{common_params.v}{77}). Valid only with \port{fcs_out_strobe}. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
+  \caption{Side channel and PHY length output ports.}\label{tab:orx-ports-side}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{csi} & out & [31:0] & aclk & 0 & Channel estimate $H$ of one FFT bin: real part in [31:16], imaginary part in [15:0]. Zero when \port{csi_valid} is low (\src{equalizer.v}{219}). \\
+  \portdef{csi_valid} & out & 1 & aclk & 0 & One pulse per FFT bin, 64 per estimate, bins 0 to 63 in order. Fires while the first symbol after the L-LTF is equalized, and for HT packets again on the first symbol after the HT-LTF (\src{equalizer.v}{217}). \\
+  \portdef{phase_offset_taken} & out & [31:0] signed & aclk & 0 & CFO estimate from the L-LTF, sign extended from 16 bits (\src{openofdm_rx.v}{152}). Units in \cref{tab:orx-formats}. Valid from \port{long_preamble_detected} until the next packet resets \module{sync_long}. Ignores the override in \reg{19}. \\
+  \portdef{equalizer} & out & [31:0] & aclk & 0, hold & Equalized constellation point of one data subcarrier: I in [31:16], Q in [15:0] (\srcr{equalizer.v}{701}{707}). \\
+  \portdef{equalizer_valid} & out & 1 & aclk & 0 & One pulse per data subcarrier: 48 per legacy symbol, 52 per HT symbol, in FFT bin order (subcarriers $+1$ upwards, then $-26$ or $-28$ upwards). \\
+  \portdef{ofdm_symbol_eq_out_pulse} & out & 1 & aclk & 0 & One-cycle pulse after the last equalized subcarrier of each symbol (\src{dot11.v}{159}). \\
+  \portdef{n_ofdm_sym} & out & [14:0] & aclk & 1 & Number of data OFDM symbols of the PSDU. Valid while \port{phy_len_valid} is high. \\
+  \portdef{n_bit_in_last_sym} & out & [9:0] & aclk & 130 & Data bits in the last symbol, including service and tail bits. Valid while \port{phy_len_valid} is high. \\*
+  \portdef{phy_len_valid} & out & 1 & aclk & 0 & Level. Rises when \module{phy_len_calculation} finishes and stays high until the next \port{long_preamble_detected} (\srcr{phy_len_calculation.v}{86}{114}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
+  \caption{Clock, reset and AXI4-Lite ports.}\label{tab:orx-ports-axi}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & The only clock of the core. \\
+  \portdef{s00_axi_aresetn} & in & 1 & aclk & n/a & Synchronous reset, active low. Clears everything, see \cref{tab:orx-resets}. \\
+  \portdef{s00_axi_awaddr} & in & [6:0] & aclk & n/a & Write byte address. Bits [6:2] select the register (\src{openofdm_rx_s_axi.v}{326}). \\
+  \portdef{s00_axi_awprot} & in & [2:0] & aclk & n/a & Ignored. \\
+  \portdef{s00_axi_awvalid} & in & 1 & aclk & n/a & Write address valid. \\
+  \portdef{s00_axi_awready} & out & 1 & aclk & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high (\src{openofdm_rx_s_axi.v}{223}). \\
+  \portdef{s00_axi_wdata} & in & [31:0] & aclk & n/a & Write data. \\
+  \portdef{s00_axi_wstrb} & in & [3:0] & aclk & n/a & Byte enables. Honored for every writable register (\srcr{openofdm_rx_s_axi.v}{327}{333}). \\
+  \portdef{s00_axi_wvalid} & in & 1 & aclk & n/a & Write data valid. \\
+  \portdef{s00_axi_wready} & out & 1 & aclk & 0 & Same timing as \port{s00_axi_awready} (\src{openofdm_rx_s_axi.v}{271}). \\
+  \portdef{s00_axi_bresp} & out & [1:0] & aclk & 0 & Always OKAY (\src{openofdm_rx_s_axi.v}{609}). \\
+  \portdef{s00_axi_bvalid} & out & 1 & aclk & 0 & Write response valid, held until \port{s00_axi_bready}. \\
+  \portdef{s00_axi_bready} & in & 1 & aclk & n/a & Write response ready. \\
+  \portdef{s00_axi_araddr} & in & [6:0] & aclk & n/a & Read byte address. Bits [6:2] select the register (\src{openofdm_rx_s_axi.v}{691}). \\
+  \portdef{s00_axi_arprot} & in & [2:0] & aclk & n/a & Ignored. \\
+  \portdef{s00_axi_arvalid} & in & 1 & aclk & n/a & Read address valid. \\
+  \portdef{s00_axi_arready} & out & 1 & aclk & 0 & One-cycle pulse after \port{s00_axi_arvalid} (\src{openofdm_rx_s_axi.v}{639}). \\
+  \portdef{s00_axi_rdata} & out & [31:0] & aclk & 0 & Read data, registered (\srcr{openofdm_rx_s_axi.v}{729}{745}). Unimplemented slots read 0. \\
+  \portdef{s00_axi_rresp} & out & [1:0] & aclk & 0 & Always OKAY (\src{openofdm_rx_s_axi.v}{674}). \\
+  \portdef{s00_axi_rvalid} & out & 1 & aclk & 0 & Read data valid, held until \port{s00_axi_rready}. \\*
+  \portdef{s00_axi_rready} & in & 1 & aclk & n/a & Read data ready. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Parameters}
+\label{sec:orx-params}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.10}L{0.60}@{}}
+  \caption[Parameters of \texttt{openofdm\_rx}]{Parameters of \texttt{openofdm\_rx} (\srcr{openofdm_rx.v}{15}{21}).}\label{tab:orx-params}\\
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endhead
+  \sig{IQ_DATA_WIDTH} & 16 & Sets the width of \port{sample_in} only. \module{dot11} and the watchdog hard-code 16-bit I and Q (\src{dot11.v}{30}, \srcr{openofdm_rx.v}{176}{177}). Do not change. \\
+  \sig{RSSI_HALF_DB_WIDTH} & 11 & Width of \port{rssi_half_db}, of the power threshold field and of \port{para_rx_sensitivity_th} (one bit less). \module{dot11} hard-codes 11 bits (\src{dot11.v}{22}, \src{dot11.v}{28}). Do not change. \\
+  \sig{C_S00_AXI_DATA_WIDTH} & 32 & AXI data width. The register decode assumes 32 (\src{openofdm_rx_s_axi.v}{136}). \\
+  \sig{C_S00_AXI_ADDR_WIDTH} & 7 & AXI address width, 128 bytes. Bits [6:2] select one of 32 slots (\srcr{openofdm_rx_s_axi.v}{136}{137}). \\*
+  \sig{WATCHDOG_COUNTER_WIDTH} & 22 & Width of each watchdog event counter and of the readable part of \reg{30}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Macros}
+\label{sec:orx-macros}
+
+\file{verilog/openofdm_rx_pre_def.v} and \file{verilog/openofdm_rx_git_rev.v} are generated by \srcf[]{openofdm_rx.tcl} and are not in git. Every RTL file that needs a macro includes them.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.25}L{0.45}@{}}
+  \caption{Verilog macros.}\label{tab:orx-macros}\\
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endhead
+  \vdef{OPENOFDM_RX_ENABLE_DBG} & pre\_def, from a script argument (\srcr[]{openofdm_rx.tcl}{86}{105}) & Adds \texttt{mark\_debug} and \texttt{DONT\_TOUCH} attributes to selected nets for ILA debugging (\srcr{openofdm_rx.v}{7}{11}). Any argument \texttt{NAME} becomes \texttt{OPENOFDM\_RX\_NAME}. \\
+  \vdef{HAS_OLD_SOFT_BITS_METHOD} & pre\_def, when \texttt{fpga\_size\_flag} is 1 (\srcr[]{openofdm_rx.tcl}{74}{76}) & Builds the hard-partition soft-bit method selected by \regf{4}{4} (\src{demodulate.v}{678}). Without it that method outputs zeros. \\
+  \vdef{CLK_SPEED_100M}, \texttt{\_200M}, \texttt{\_240M}, \texttt{\_400M} & pre\_def (\srcr[]{openofdm_rx.tcl}{57}{67}) & Testbench clock only (\srcr{dot11_tb.v}{257}{285}). \\
+  \vdef{BETTER_SENSITIVITY} & pre\_def (\src[]{openofdm_rx.tcl}{69}) & Testbench only. Sets the detection threshold scale of \module{dot11_tb} to 1 (\srcr{dot11_tb.v}{9}{13}). \\
+  \vdef{SAMPLE_FILE} & pre\_def (\srcr[]{openofdm_rx.tcl}{78}{85}) & Testbench I/Q input file. \\
+  Board name, for example \vdef{zed_fmcs2} & pre\_def (\src[]{openofdm_rx.tcl}{106}) & Not used by the RTL. \\
+  \vdef{OPENOFDM_RX_GIT_REV} & git\_rev (\srcr[]{openofdm_rx.tcl}{130}{135}) & Value of \reg{31}. \\
+  \vdef{DEBUG_PRINT} & not generated & Enables \texttt{\$display} messages in \srcf{dot11.v}. Only the legacy \file{Makefile} sets it. \\
+  \vdef{ATAN_LUT_LEN_SHIFT}, \vdef{ATAN_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 9. Phase scale and atan LUT size. Changing them requires a new \sig{PI} (\src{common_defs.v}{2}). \\
+  \vdef{ROTATE_LUT_LEN_SHIFT}, \vdef{ROTATE_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 11. Rotation LUT address width and amplitude scale. \\*
+  \vdef{CONS_SCALE_SHIFT} & \srcf{common_defs.v} & 10. Constellation scale of the equalizer output. \\
+  \bottomrule
+\end{longtable}
+}
+
+Local parameters shared by all modules are in \srcf{common_params.v}: \sig{PI} = 1608, which is $\pi \cdot 2^9$ (\src{common_params.v}{6}), \sig{DOUBLE_PI}, \sig{PI_2}, \sig{PI_4} and \sig{PI_3_4} derived from it, the state codes (\srcr{common_params.v}{29}{45}), the status codes (\srcr{common_params.v}{52}{74}) and \sig{EXPECTED_FCS} = 0xC704DD7B (\src{common_params.v}{77}).
+
+\subsection{Strobe and valid conventions}
+\label{sec:orx-conventions}
+
+\begin{itemize}
+  \item Every strobe is active high and lasts one aclk cycle unless the port table says otherwise. Data qualified by a strobe is valid in the same cycle as the strobe.
+  \item \port{sample_in_strobe} needs at least 5 cycles between strobes, because the L-LTF correlator of stage 3 uses 5 cycles per sample. aclk must therefore be at least 100 MHz for 20 Msps. Nothing in the RTL checks the spacing. \todo{Whether the datapath needs evenly spaced strobes or only a gap of at least 5 cycles. \module{mv_avg} and \module{fifo_sample_delay} in stage 2 detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{fifo_sample_delay.v}{33}), so their behavior with uneven gaps is not established from the code. \srcf{dot11_tb.v} always uses one strobe every 5 cycles at 100 MHz (\srcr{dot11_tb.v}{277}{316}).}
+  \item Sample the header fields \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr} and \port{ht_sgi} on \port{pkt_header_valid_strobe}. \port{pkt_rate} changes to 0x0B at the start of each packet, before the header is known.
+  \item Each packet ends in exactly one of the outcomes of \cref{tab:orx-hdr-outcomes}. \port{demod_is_ongoing} falls one cycle after the state machine is back in \state{S_WAIT_POWER_TRIGGER}.
+  \item In an A-MPDU each MPDU gets its own header strobe, with \port{pkt_len} set to the MPDU length from its delimiter, followed by its bytes and its own \port{fcs_out_strobe}.
+  \item \port{byte_out_strobe} also pulses for header, delimiter and pad bytes. Count data bytes only between the header strobe and \port{fcs_out_strobe}, or use \port{byte_count}.
+  \item AXI4-Lite: the slave raises \port{s00_axi_awready} and \port{s00_axi_wready} only when address and data are both valid, which the AXI protocol allows. A master that waits for \port{s00_axi_awready} before it drives \port{s00_axi_wvalid} breaks the protocol and hangs here. Responses are always OKAY. Writes to read-only or unimplemented slots change nothing but still get a write response. A write to slot 30 also clears the selected watchdog counter (\cref{reg:orx-30}).
+\end{itemize}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.25}L{0.45}@{}}
+  \caption{How a packet ends, as seen on the ports.}\label{tab:orx-hdr-outcomes}\\
+  \toprule
+  Outcome & Ports & Meaning \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Outcome & Ports & Meaning \\
+  \midrule
+  \endhead
+  Header accepted & \port{pkt_header_valid_strobe} = 1 and \port{pkt_header_valid} = 1 & Header fields are valid. Data bytes follow, then \port{fcs_out_strobe}. \\
+  L-SIG check failed & strobe = 1, valid = 0 & Parity, reserved bit, tail or RATE failed. State \state{S_SIGNAL_ERROR}. No data bytes. \\
+  HT-SIG CRC failed & strobe = 1, valid = 0 & State \state{S_HT_SIG_ERROR}. \port{ht_unsupport} stays 0. No data bytes. \\
+  HT-SIG unsupported & \port{ht_unsupport} = 1, no header strobe & State \state{S_HT_SIG_ERROR}. \port{pkt_rate} and \port{pkt_len} hold the HT-SIG values. \\
+  A-MPDU delimiter lost & \port{fcs_out_strobe} = 1, \port{fcs_ok} = 0, no header strobe for it & Fewer than 8 bytes were left when a delimiter failed (\srcr{dot11.v}{1047}{1053}). \\*
+  Aborted before the header & none & No long preamble within 320 samples, power lost during the short preamble, a watchdog reset, or \regf{0}{0}. \\
+  \bottomrule
+\end{longtable}
+}

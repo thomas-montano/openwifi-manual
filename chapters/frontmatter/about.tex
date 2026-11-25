@@ -1,0 +1,62 @@
+% About this manual. Shared by all IP core chapters.
+\chapter*{About this manual}
+\phantomsection
+\addcontentsline{toc}{chapter}{About this manual}
+\markboth{About this manual}{About this manual}
+
+This manual describes the IP cores of the openwifi FPGA design at the register transfer level. Each core has one chapter. The chapters follow the layout of a vendor IP product guide: quick reference, overview, interfaces, register map, architecture, timing, build and simulation, and a developer guide.
+
+The manual is built for lookup. Start from the quick reference pages in front of the table of contents, the table of contents itself, or the index of signals, registers, states and modules. You do not need to read a chapter from start to end.
+
+\section*{Sources of truth}
+
+The title page lists the commits this manual was written from. When two sources disagree, this manual follows the first one in this list:
+
+\begin{enumerate}
+  \item The RTL of the core, for example \file{verilog/*.v} in the \texttt{openofdm} repository.
+  \item The Tcl and shell build scripts.
+  \item Comments in the code.
+  \item The original openofdm documentation in \file{docs/source/*.rst}. It describes the 2017 USRP N210 design. This manual uses it for algorithm background only and checks every number and signal name against the RTL.
+\end{enumerate}
+
+Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard matters, the text cites the clause of IEEE Std 802.11-2020 (Clause 17 for the OFDM PHY, Clause 19 for the HT PHY) and explains only what the hardware does.
+
+\section*{Notation}
+
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \toprule
+  Notation & Meaning \\
+  \midrule
+  \endhead
+  \sigfmt{pkt_len} & An RTL signal, port, Verilog module or file. Port names link to their row in the port tables. \\
+  \sigfmt{slv_reg4[15:12]} & Bits 15 down to 12 of AXI register 4. Register names link to the register map. \\
+  \sigfmt{S_DECODE_DATA} & A state of the receive state machine. State names link to the state table. \\
+  \sigfmt{dot11.v:620} & A line citation. In the PDF it links to that line at the documented commit on GitHub. \\
+  \textasciigrave\sigfmt{CLK_SPEED_100M} & A Verilog \texttt{\textasciigrave define} macro. \\
+  aclk & The AXI clock of a core. One cycle is one rising edge of this clock. Latencies are in aclk cycles unless the chapter names another clock. \\
+  $A$, $A{+}1$, \ldots & Cycle numbers in timing descriptions. $A{+}1$ is the cycle after $A$. \\
+  0x14 & A hexadecimal number. Register offsets are byte offsets from the base address of the core. \\*
+  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The text after the marker says what is unknown and where the author looked. Every open question also appears in \cref{app:openquestions}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\section*{Finding an answer quickly}
+
+\begin{longtable}{@{}L{0.46}L{0.54}@{}}
+  \toprule
+  Question & Where to look \\
+  \midrule
+  \endhead
+  What does a register or bit do? & Quick reference register summary, then the register map section of the core. \\
+  When does a strobe assert relative to the packet? & The timing section of the core. \\
+  What is the fixed-point format of a value? & The number format table in the architecture section, then the stage that produces the value. \\
+  How many cycles can a change add? & The budgets in the timing section, and the Throughput field of each stage. \\
+  How do I start the core without the openwifi driver? & The initialization sequence at the end of the register map. \\
+  How do I add a register, or replace a stage? & The developer guide section of the core. \\
+  What breaks in other cores if I change an output? & The change impact table in the developer guide. \\
+  Why is a packet not decoded? & The debugging procedure in the developer guide. \\*
+  Which file and line implements it? & The Source field of each stage, and the index. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

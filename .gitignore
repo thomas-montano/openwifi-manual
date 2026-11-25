@@ -1,0 +1,15 @@
+# LaTeX build artifacts of latexmk -pdf main.tex
+*.aux
+*.fdb_latexmk
+*.fls
+*.idx
+*.ilg
+*.ind
+*.log
+*.out
+*.toc
+*.toq
+*.lof
+*.lot
+*.synctex.gz
+main.pdf

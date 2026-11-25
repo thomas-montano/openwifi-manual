@@ -1,0 +1,16 @@
+% Cycle-accurate end of a packet. Cycle B carries the last byte of the PSDU
+% (or of the MPDU) on byte_out_strobe. N is pkt_len.
+% Sources: dot11.v:1118-1145 (S_DECODE_DATA), 1166-1179 (S_DECODE_DONE),
+% 621-629 (S_WAIT_POWER_TRIGGER clears demod_is_ongoing), 337 (CRC enable).
+% fcs_ok is drawn for a correct FCS. It is 0 in every other cycle
+% (dot11.v:1131-1150), so a data box on it would sit on the low line.
+\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.15,font=\scriptsize]
+  aclk               & HLHLHLHLHLHL \\
+  cycle              & 2D{B-1} 2D{B} 2D{B+1} 2D{B+2} 2D{B+3} 2D{B+4} \\
+  byte\_out\_strobe   & 2L 2H 8L \\
+  byte\_count        & 4D{N-1} 2D{N} 6D{0} \\
+  state              & 6D{12} 2D{16} 4D{0} \\
+  fcs\_out\_strobe    & 6L 2H 4L \\
+  fcs\_ok            & 6L 2H 4L \\
+  demod\_is\_ongoing  & 10H 2L \\
+\end{tikztimingtable}

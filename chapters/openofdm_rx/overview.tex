@@ -1,0 +1,168 @@
+% openofdm_rx: overview
+\section{Overview}
+\label{sec:orx-overview}
+
+\texttt{openofdm\_rx} is the receive PHY of openwifi. It takes one stream of 16-bit I and Q samples at 20 Msps from \module{rx_intf}, detects 802.11 OFDM packets, and decodes them to bytes. Along with the bytes it reports the header fields (rate, length, HT flags), the FCS result, and a PHY length estimate. For the side channel it exports the channel estimate, the equalized constellation and the CFO estimate.
+
+The core decodes every packet it can detect. It does no address filtering and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
+
+The core grew out of the openofdm receiver written for the USRP N210 in 2017. The \texttt{dot11zynq} branch replaces the USRP setting registers with AXI4-Lite registers and adds LLR soft decoding weighted by the channel estimate, a signal watchdog, A-MPDU parsing, a post-FFT phase correction, side channel outputs and a PHY length calculator. \Cref{sec:orx-lineage} lists where the original documentation no longer applies.
+
+\subsection{Supported modes and rates}
+\label{sec:orx-modes}
+
+\Cref{tab:orx-rates} lists every rate the core decodes and the value it reports on \port{pkt_rate}. For legacy packets \port{pkt_rate}[3:0] holds the RATE field bits R1 to R4 of L-SIG with R1 in bit 0, as they leave the decoder. For HT packets \port{pkt_rate} is \texttt{\{1, MCS[6:0]\}}. The modulation follows \srcr{demodulate.v}{330}{352} and $N_\mathrm{DBPS}$ follows \srcr{phy_len_calculation.v}{28}{83}.
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.15}L{0.14}L{0.16}L{0.14}L{0.24}@{}}
+  \caption{Rates decoded by \texttt{openofdm\_rx}.}\label{tab:orx-rates}\\
+  \toprule
+  Mode & RATE or MCS & \sigfmt{pkt_rate} & Modulation & Code rate & $N_\mathrm{DBPS}$ (bits per symbol) \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Mode & RATE or MCS & \sigfmt{pkt_rate} & Modulation & Code rate & $N_\mathrm{DBPS}$ \\
+  \midrule
+  \endhead
+  Legacy 6 Mb/s  & 1011 & 0x0B & BPSK   & 1/2 & 24 \\
+  Legacy 9 Mb/s  & 1111 & 0x0F & BPSK   & 3/4 & 36 \\
+  Legacy 12 Mb/s & 1010 & 0x0A & QPSK   & 1/2 & 48 \\
+  Legacy 18 Mb/s & 1110 & 0x0E & QPSK   & 3/4 & 72 \\
+  Legacy 24 Mb/s & 1001 & 0x09 & 16-QAM & 1/2 & 96 \\
+  Legacy 36 Mb/s & 1101 & 0x0D & 16-QAM & 3/4 & 144 \\
+  Legacy 48 Mb/s & 1000 & 0x08 & 64-QAM & 2/3 & 192 \\
+  Legacy 54 Mb/s & 1100 & 0x0C & 64-QAM & 3/4 & 216 \\
+  HT MCS 0 & 0 & 0x80 & BPSK   & 1/2 & 26 \\
+  HT MCS 1 & 1 & 0x81 & QPSK   & 1/2 & 52 \\
+  HT MCS 2 & 2 & 0x82 & QPSK   & 3/4 & 78 \\
+  HT MCS 3 & 3 & 0x83 & 16-QAM & 1/2 & 104 \\
+  HT MCS 4 & 4 & 0x84 & 16-QAM & 3/4 & 156 \\
+  HT MCS 5 & 5 & 0x85 & 64-QAM & 2/3 & 208 \\
+  HT MCS 6 & 6 & 0x86 & 64-QAM & 3/4 & 234 \\*
+  HT MCS 7 & 7 & 0x87 & 64-QAM & 5/6 & 260 \\
+  \bottomrule
+\end{longtable}
+}
+
+Supported features, with the RTL that implements them:
+
+\begin{itemize}
+  \item \textbf{L-SIG checks}: even parity, reserved bit zero, tail bits zero, and R4 set (\srcr{dot11.v}{745}{762}). A failed check ends the packet with \state{S_SIGNAL_ERROR}.
+  \item \textbf{HT detection} on the symbol after L-SIG, by counting equalized subcarriers with $|Q| \ge |I|$ (\srcr{dot11.v}{790}{825}).
+  \item \textbf{HT-SIG checks}: CRC-8, MCS at most 7, 20 MHz, reserved bit set, no STBC, BCC, no extension spatial streams, tail bits zero (\srcr{dot11.v}{876}{943}). Short GI is accepted (\srcr{dot11.v}{932}{935}).
+  \item \textbf{A-MPDU}: delimiter CRC-8 and signature 0x4E, zero-length delimiters, padding between MPDUs, one FCS result per MPDU, and \port{ht_aggr_last} on the last MPDU (\srcr{dot11.v}{1004}{1164}).
+  \item \textbf{Channel smoothing}: 3-subcarrier smoothing of the channel estimate. It applies to legacy packets, and to HT packets when the HT-SIG smoothing bit or \regf{1}{0} is set. \regf{1}{4} turns it off for both (\srcr{equalizer.v}{528}{583}, \srcr{equalizer.v}{744}{749}).
+  \item \textbf{Soft decoding}: 3-bit soft input to the Viterbi decoder, from LLRs weighted by $|H|^2/\sigma^2$ per subcarrier (\srcr{ofdm_decoder.v}{116}{149}, \srcr{demodulate.v}{509}{632}).
+\end{itemize}
+
+\subsection{Limitations}
+\label{sec:orx-limits}
+
+\begin{itemize}
+  \item \textbf{HT features outside the list above.} 40 MHz, MCS above 7, STBC, LDPC and extension spatial streams end in \state{S_HT_SIG_ERROR} with a pulse on \port{ht_unsupport} (\srcr{dot11.v}{912}{943}).
+  \item \textbf{No HT greenfield.} After the L-LTF the state machine always decodes an L-SIG (\srcr{dot11.v}{689}{705}), so a packet without L-SIG is not decoded.
+  \item \textbf{No 802.11b, 802.11ac or 802.11ax.} There is no DSSS or CCK receiver, and no VHT or HE signal field parser.
+  \item \textbf{One receive stream.} \port{sample_in} carries one antenna (\sigfmt{sample0} of \module{rx_intf}).
+  \item \textbf{Lengths.} L-SIG LENGTH has 12 bits, so a legacy PSDU is at most 4095 bytes. HT LENGTH, \port{pkt_len} and \port{byte_count} have 16 bits.
+  \item \textbf{Decoding speed at 100 MHz.} A comment in \srcr{dot11.v}{946}{949} states that at 100 MHz the core needs more than 4\,\textmu s to decode an HT symbol, and that the state machine skips the HT-STF to stay aligned with the data. \todo{The maximum sustained decoding rate at 100 MHz, and what happens when the 256-sample input buffer of \module{sync_long} (\src{sync_long.v}{47}, \srcr{sync_long.v}{251}{262}) is overrun by a long packet at MCS 7. The RTL has no overflow detection there. Not established from the code. Needs a long MCS 7 simulation.}
+  \item \textbf{Viterbi license.} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder, a licensed core. The openwifi wiki reports that a bitstream built with the evaluation license stops receiving after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
+  \item \textbf{Power trigger units.} The packet detector is gated by \port{rssi_half_db} from \module{xpu}. The core does not measure power itself, so the detection threshold depends on the RSSI calibration in \module{xpu} and in the driver (\drvsrcr{sdr.c}{203}{222}).
+\end{itemize}
+
+\subsection{Position in the openwifi receive chain}
+\label{sec:orx-chain}
+
+\Cref{fig:orx-rxchain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 51 ports of \texttt{openofdm\_rx\_0}. The only ports left open are \port{para_valid} and \port{para_rx_sensitivity_th}.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/openofdm_rx/rxchain}
+  \caption[\texttt{openofdm\_rx} in the openwifi receive chain]{\texttt{openofdm\_rx} in the openwifi receive chain. Dashed boxes are outside the FPGA user logic.}
+  \label{fig:orx-rxchain}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \caption{Board-level connections of \texttt{openofdm\_rx\_0}.}\label{tab:orx-bdnets}\\
+  \toprule
+  Port & Connected to \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Connected to \\
+  \midrule
+  \endhead
+  \port{sample_in} & \sigfmt{rx_intf_0/sample0}, which is \texttt{\{rf\_i0\_to\_acc, rf\_q0\_to\_acc\}} (\hwsrc{ip/rx_intf/src/rx_intf.v}{237}). Also \sigfmt{side_ch_0/sample0_in}. \\
+  \port{sample_in_strobe} & \sigfmt{rx_intf_0/sample_strobe}. Also \sigfmt{xpu_0/ddc_iq_valid} and \sigfmt{side_ch_0/sample_in_strobe}. \\
+  \port{rssi_half_db} & \sigfmt{xpu_0/rssi_half_db} (\hwsrc{ip/xpu/src/xpu.v}{44}). \\
+  \port{Fc_in_MHz} & \sigfmt{xpu_0/channel}, which is \module{xpu} \sigfmt{slv_reg4[15:0]} (\hwsrc{ip/xpu/src/xpu.v}{329}). \\
+  \port{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
+  \port{para_valid}, \port{para_rx_sensitivity_th} & Not connected. \\
+  \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
+  \port{s00_axi_aclk} & The \texttt{openwifi\_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{adrv9364z7020} and \texttt{antsdr}. \todo{\texttt{zcu102\_fmcs2} does not set \sigfmt{CLKOUT1_REQUESTED_OUT_FREQ} of \sigfmt{clk_wiz_0} in its \file{system.bd}, so it uses the Clocking Wizard default. Confirm that the default is 100 MHz in the generated design.} \\
+  \port{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
+  \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} and \module{xpu}. \\
+  \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_len}, \port{pkt_rate}, \port{ht_unsupport} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
+  \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port{fcs_out_strobe} also feeds \module{tx_intf}. \\
+  \port{ht_aggr}, \port{ht_aggr_last} & \module{rx_intf} and \module{xpu}. \\
+  \port{ht_sgi} & \module{rx_intf}. \\
+  \port{demod_is_ongoing} & \module{xpu} and \module{side_ch}. \texttt{zcu102\_fmcs2} also routes it to the PMOD pin \sigfmt{gpio_pmod1_2}. \\
+  \port{n_ofdm_sym}, \port{n_bit_in_last_sym}, \port{phy_len_valid} & \module{xpu}. \\
+  \port{phase_offset_taken} & \module{side_ch} and \module{rx_intf}. \\*
+  \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Lineage and differences from the original documentation}
+\label{sec:orx-lineage}
+
+The \file{docs/source/*.rst} pages describe the 2017 USRP N210 design. Use them for algorithm background only. \Cref{tab:orx-lineage} lists the points where they no longer match the RTL.
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.38}L{0.44}@{}}
+  \caption{Original openofdm documentation compared with this IP.}\label{tab:orx-lineage}\\
+  \toprule
+  Topic & \file{docs/source} (USRP N210) & This IP \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Topic & \file{docs/source} (USRP N210) & This IP \\
+  \midrule
+  \endhead
+  Power trigger & \module{power_trigger} compares the I amplitude with a threshold (\src[docs/source/]{detection.rst}{15}) & An RSSI comparison inside \module{dot11} (\src{dot11.v}{292}). \file{power_trigger.v} is not instantiated. \\
+  Coarse CFO & Estimated from the short preamble with a lag of 16 (\srcr[docs/source/]{freq_offset.rst}{49}{58}) & Estimated from the L-LTF with a lag of 64 and a 32-sample average in \module{sync_long} (\srcr{sync_long.v}{126}{164}). \module{sync_short} only detects. \\
+  LTS correlation & 64 taps (\src[docs/source/]{sync_long.rst}{30}) & 32 taps in four passes of \module{stage_mult} (\srcr{sync_long.v}{532}{646}) \\
+  Configuration & USRP setting registers (\srcr[docs/source/]{setting.rst}{4}{29}) & AXI4-Lite registers, \cref{sec:orx-regs} \\
+  Soft decoding & Hard partition of the constellation & LLR weighted by $|H|^2/\sigma^2$ by default. The partition method is optional, see \regf{4}{4}. \\
+  Outputs & Bytes and FCS result & Also header flags, side channel data, PHY length and watchdog counters \\*
+  Simulation & Icarus Verilog through \file{verilog/Makefile} & Vivado simulator. The Makefile no longer builds (\cref{sec:orx-legacyflows}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Source snapshot}
+\label{sec:orx-commits}
+
+This chapter documents commit \texttt{\OfdmCommit} of \texttt{open-sdr/openofdm}. openwifi-hw \texttt{\HwCommitShort} pins its \file{ip/openofdm_rx} submodule to \texttt{\OfdmPinCommitShort}, and \file{get_ip_openofdm_rx.sh} checks out that pinned commit. \Cref{tab:orx-commits} lists what changed in between. Only one change affects the hardware: the layout of \reg{20}.
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.14}L{0.74}@{}}
+  \caption{Commits between the submodule pin and the documented commit.}\label{tab:orx-commits}\\
+  \toprule
+  Commit & Date & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Commit & Date & Effect \\
+  \midrule
+  \endhead
+  \texttt{44f88d0} & 2025-07-09 & \file{openofdm_rx.tcl} appends to \file{openofdm_rx_pre_def.v} instead of rewriting it. \\
+  \texttt{1346659} & 2025-07-09 & Debug attributes on the watchdog event wires. No functional change. \\
+  \texttt{b91aacc} & 2025-07-11 & \reg{20} stores 5 bits per state instead of 4. At \texttt{\OfdmPinCommitShort}, decode \reg{20} in 4-bit slices. \\
+  \texttt{01b56c3} & 2025-12-05 & Adds the \texttt{zcu102\_adrv9002} board to the build scripts. \\
+  \texttt{232199c} & 2026-02-24 & \file{create_vivado_proj.sh} deletes \file{openofdm_rx_pre_def.v} before it creates the project. \\*
+  \texttt{0330d6a} & 2026-10-05 & Adds the \texttt{plutosky\_r2} board. \file{openofdm_rx.tcl} takes the synthesis flow year from the running Vivado. \\
+  \bottomrule
+\end{longtable}
+}

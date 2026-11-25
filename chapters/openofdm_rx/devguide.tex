@@ -1,0 +1,251 @@
+% openofdm_rx: developer guide
+\section{Developer guide}
+\label{sec:orx-dev}
+
+\subsection{RTL conventions}
+\label{sec:orx-rtlconv}
+
+\begin{itemize}
+  \item \textbf{Stage ports.} Every stage except \module{crc32} takes \sigfmt{clock}, \sigfmt{reset} and \sigfmt{enable}, and outside reset changes state only while \sigfmt{enable} is high, for example \srcr{sync_short.v}{146}{213}. Resets are synchronous and active high (\cref{sec:orx-reset}).
+  \item \textbf{Controls.} The state machine drives a \sigfmt{<stage>_reset} and a \sigfmt{<stage>_enable} for \sigfmt{sync_short}, \sigfmt{sync_long}, \sigfmt{equalizer}, \sigfmt{ofdm} and \sigfmt{fcs}, plus \sigfmt{crc_reset} (\srcr{dot11.v}{358}{542}).
+  \item \textbf{Streams.} A data bus with a one-cycle strobe named \sigfmt{*_strobe} or \sigfmt{*_stb}, valid in the same cycle. Nothing in the datapath applies back-pressure, so every stage must take every strobe. The Throughput field of each stage gives its rate.
+  \item \textbf{Complex values.} 32 bits, I in [31:16] and Q in [15:0], 16-bit two's complement each (\cref{tab:orx-formats}).
+  \item \textbf{Constants.} States \sigfmt{S_*} and status codes \sigfmt{E_*} are in \srcf{common_params.v}, included inside the module body (\src{sync_short.v}{23}). Fixed-point shifts are in \srcf{common_defs.v}, included at the top of the file (\src{sync_short.v}{1}).
+  \item \textbf{Debug nets.} Files with ILA nets define \sigfmt{DEBUG_PREFIX} from \vdef{OPENOFDM_RX_ENABLE_DBG} at the top (\srcr{sync_short.v}{3}{7}). Put it in front of a declaration to keep that net through synthesis.
+  \item \textbf{Helpers.} Sample delays and moving averages use \module{fifo_sample_delay} and \module{mv_avg}, built on \sigfmt{xpm_fifo_sync}, which need gaps between strobes (\cref{sec:orx-conventions}). Fixed delays use \module{delayT} (\src{deinterleave.v}{150}).
+\end{itemize}
+
+\subsection{Add a register}
+\label{sec:orx-addreg}
+
+The register file keeps the template code for all 32 slots, with the unused slots inside block comments. Adding a register means moving those comments, not writing new logic. The example adds a writable register in slot 6 (offset 0x18) that drives a new 1-bit input \sigfmt{my_enable} of \module{dot11}.
+
+\begin{enumerate}
+  \item \textbf{Pick a free slot.} Writable: 6 to 16. Read-only status: 22 to 29. Do not reuse slot 30, because a write to it clears a watchdog counter whatever the data (\srcr{signal_watchdog.v}{127}{131}).
+  \item \textbf{Choose the reset meaning.} Every writable register resets to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}). Define the field so that 0 is safe, unlike \regf{2}{23:16} and \reg{18}.
+  \item \textbf{Enable the slot in \srcf{openofdm_rx_s_axi.v}.} In each of the seven places below, move the start or end of the block comment so that only slot 6 becomes active: the port (\src{openofdm_rx_s_axi.v}{28}), the declaration (\src{openofdm_rx_s_axi.v}{148}), the output assignment (\src{openofdm_rx_s_axi.v}{196}), the reset value (\src{openofdm_rx_s_axi.v}{307}), the write case (\srcr{openofdm_rx_s_axi.v}{369}{375}), the hold in the default branch (\src{openofdm_rx_s_axi.v}{558}) and the read case (\src{openofdm_rx_s_axi.v}{698}).
+  \item \textbf{Connect it in \srcf{openofdm_rx.v}.} Enable the wire (\src{openofdm_rx.v}{100}) and the port connection (\src{openofdm_rx.v}{358}) the same way, then drive your signal from a field.
+  \item \textbf{Add the field to its consumer}, here a new input of \module{dot11} (\srcr{dot11.v}{10}{133}).
+  \item \textbf{Driver.} Add the offset next to \drvsrcr{hw_def.h}{214}{221}, a write function in \file{driver/openofdm_rx/openofdm_rx.c} with its pointer in \sigfmt{struct openofdm_rx_driver_api} (\drvsrcr{hw_def.h}{265}{279}), and a write in \sigfmt{hw_init} if the reset value is not what openwifi wants (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{75}{122}).
+  \item \textbf{Test} on the board with \texttt{./sdrctl dev sdr0 set reg rx 6 1} and \texttt{get reg rx 6}, and update the register map of this chapter.
+\end{enumerate}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+After step 3 the active code for slot 6 reads:
+
+\begin{lstlisting}[style=verilog]
+// openofdm_rx_s_axi.v
+  output wire [C_S_AXI_DATA_WIDTH-1:0] SLV_REG6,       // port list
+  reg [C_S_AXI_DATA_WIDTH-1:0]  slv_reg6;              // declarations
+  assign SLV_REG6 = slv_reg6;
+        slv_reg6 <= 32'h0;                             // reset branch
+            5'h06:                                     // write case
+              for ( byte_index = 0; byte_index <= (C_S_AXI_DATA_WIDTH/8)-1; byte_index = byte_index+1 )
+                if ( S_AXI_WSTRB[byte_index] == 1 ) begin
+                  slv_reg6[(byte_index*8) +: 8] <= S_AXI_WDATA[(byte_index*8) +: 8];
+                end
+              slv_reg6 <= slv_reg6;                    // default branch
+      5'h06   : reg_data_out <= slv_reg6;              // read mux
+// openofdm_rx.v
+wire [(C_S00_AXI_DATA_WIDTH-1):0] slv_reg6;
+  .SLV_REG6(slv_reg6),                                 // openofdm_rx_s_axi instance
+  .my_enable(slv_reg6[0]),                             // dot11 instance
+\end{lstlisting}
+
+A read-only status register in slot 22 follows the same pattern with an input port (\src{openofdm_rx_s_axi.v}{44}), a reset (\src{openofdm_rx_s_axi.v}{754}), a capture \texttt{slv\_reg22 <= SLV\_REG22} (\src{openofdm_rx_s_axi.v}{769}) and the read case (\src{openofdm_rx_s_axi.v}{714}). In \srcf{openofdm_rx.v}, assign the wire from your status signal and connect \sigfmt{SLV_REG22} (\src{openofdm_rx.v}{374}). Leave the write case of the slot commented out.
+
+\subsection{Add or replace a processing stage}
+\label{sec:orx-addstage}
+
+\begin{enumerate}
+  \item \textbf{Keep the stream contract.} Data on a bus and a one-cycle strobe in aclk, I in the upper half. The state machine and the next stages count strobes: \state{S_HT_STS} and \state{S_HT_LTS} wait for 64 FFT strobes (\srcr{dot11.v}{970}{985}), the equalizer expects 64 bins per symbol, and the parsing states count byte strobes. A replacement must produce the same number of strobes per symbol.
+  \item \textbf{Keep the per-packet reset and enable.} Connect the reset as \texttt{reset | <stage>\_reset} and the enable from the state machine, as the existing instances do (\srcr{dot11.v}{358}{542}), and clear every counter on reset.
+  \item \textbf{Check latency assumptions.} The HT decision uses the equalizer output while the decoder takes a copy delayed by 17 cycles (\srcr{dot11.v}{463}{469}). Several decisions use the FFT symbol count: the HT-STF gating (\src{dot11.v}{435}), the HT-STF skip (\srcr{dot11.v}{946}{955}) and the symbol classes of \module{rot_after_fft} (\srcr{rot_after_fft.v}{115}{147}). Extra latency between the FFT and the equalizer moves these boundaries. Extra latency anywhere before \port{fcs_out_strobe} also delays the ACK, and extra cycles per sample or per symbol must fit the margins (\cref{sec:orx-budgets}).
+  \item \textbf{Do not add users to shared resources.} \module{phase} serves \module{sync_long} in \state{S_SYNC_LONG} and the equalizer in every other state (\srcr{dot11.v}{224}{251}). Port A of \sigfmt{rot_lut} serves \module{sync_long} and \module{rot_after_fft} (\src{dot11.v}{194}). Give a new user its own instance.
+  \item \textbf{Keep downstream constants consistent.} A change of the equalizer scale must be followed in the demodulator constants (\srcr{demodulate.v}{26}{161}) and in the watchdog small-output test $|x| \le 2$ (\srcr{signal_watchdog.v}{197}{198}).
+  \item \textbf{Keep the output contracts} of \cref{tab:orx-impact}, or change the core that depends on them in the same change.
+  \item \textbf{Add the files to the build.} New RTL goes into the file list of \srcr[]{openofdm_rx.tcl}{276}{323}. The board flow uses the same project. A new Xilinx IP needs an \file{.xci} in both \file{verilog/Xilinx/zynq/} and \file{verilog/Xilinx/zynquplus/}, an entry in the file list, and its name in the \texttt{upgrade\_ip} and \texttt{export\_ip\_user\_files} lists (\srcr[]{openofdm_rx.tcl}{892}{893}).
+  \item \textbf{Regression test.} Simulate every vector of \file{testing_inputs/simulated/} with the metadata line before and after the change, and compare \file{byte_out.txt}, \file{fcs_out.txt} and \file{status_code.txt}. Add \texttt{\$fwrite} dumps for the new stage in \srcf{dot11_tb.v}.
+\end{enumerate}
+
+The remote branch \texttt{dot11zynq\_hls} of \texttt{open-sdr/openofdm} holds a variant of the receiver with stages built with Vitis HLS. This chapter does not cover it.
+
+\Needspace{20\baselineskip}% keep heading, intro and first row group together
+\subsection{Change impact on neighboring cores}
+\label{sec:orx-impact}
+
+The cores that read the outputs of \texttt{openofdm\_rx} depend on more than the port widths. \Cref{tab:orx-impact} lists what each one assumes, at openwifi-hw \texttt{\HwCommitShort}. A change that breaks an assumption needs a matching change in that core.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.11}L{0.67}@{}}
+  \caption{What the neighboring cores assume about the outputs.}\label{tab:orx-impact}\\
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endhead
+  \port{pkt_header_valid_strobe}, \port{pkt_header_valid} & \module{rx_intf} & The strobe with valid high starts the DMA of a packet (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}) and resets the byte packer (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}), so it must come before the first data byte. \\*
+  & \module{xpu} & The strobe resets the packet filter and the NAV state machine, and latches the RSSI reported with the packet (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{440}, \hwsrc{ip/xpu/src/csma_ca.v}{192}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). \\*
+  & \module{side_ch} & A strobe with valid low, or with \port{ht_unsupport}, ends the capture. For HT, the strobe restarts the symbol count (\hwsrcr{ip/side_ch/src/side_ch_control.v}{447}{454}). \\
+  \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{ht_unsupport}, \port{phase_offset_taken} & \module{rx_intf} & Valid in the cycle of the header strobe, when they are copied into the DMA header word. Only \port{pkt_rate}[7] and [3:0] and \port{phase_offset_taken}[7:0] are kept. DMA happens only with \port{ht_unsupport} at 0 and $14 \le$ \port{pkt_len} $\le$ \module{rx_intf} \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). \\*
+  & \module{xpu} & \port{pkt_len} includes the FCS: ACK, RTS and Block ACK frames are recognized by lengths 14, 20 and 32 (\hwsrcr{ip/xpu/src/tx_control.v}{171}{174}). \port{ht_aggr} and \port{ht_aggr_last} at the FCS strobe select the response and end the busy time after decoding (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/cca.v}{50}). \\*
+  & \module{side_ch} & The data field has $22 + 8 \cdot$\port{pkt_len} bits at the $N_\mathrm{DBPS}$ of \port{pkt_rate} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{294}{296}). \\
+  \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} & \port{byte_count} is 0 on the first data byte of each MPDU and counts up by one, because the packer places bytes in 64-bit words by \port{byte_count}[2:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{72}{88}). \\*
+  & \module{xpu} & Takes the MAC header fields by \port{byte_count} (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{128}). \\
+  \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf} & \port{fcs_out_strobe} comes exactly 2 cycles after the last byte strobe. The packer delays bytes by 2 cycles and replaces the byte that meets \port{fcs_out_strobe} with \texttt{\{fcs\_ok, sequence number\}}, so the last byte in the DMA buffer carries the FCS result (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}{36}). \\*
+  & \module{xpu} & Starts the ACK decision and the wait of \cref{tab:orx-budgets}, and updates NAV and EIFS (\hwsrcr{ip/xpu/src/tx_control.v}{309}{351}, \hwsrc{ip/xpu/src/csma_ca.v}{226}, \hwsrc{ip/xpu/src/csma_ca.v}{326}). \\*
+  & \module{tx_intf} & No queued transmission starts in the cycle of \port{fcs_out_strobe} or the two after it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{239}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}). \\
+  \port{n_bit_in_last_sym} & \module{xpu} & Valid when \port{fcs_out_strobe} comes. It shortens the ACK wait (\cref{sec:orx-budgets}). \port{n_ofdm_sym} and \port{phy_len_valid} have no load in \module{xpu} (\hwsrc{ip/xpu/src/xpu.v}{61}, \hwsrc{ip/xpu/src/xpu.v}{63}). \\
+  \port{demod_is_ongoing} & \module{xpu} & The channel counts as busy while it is high (\hwsrc{ip/xpu/src/cca.v}{60}). \\*
+  & \module{side_ch} & Its rising edge starts a packet (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}). \\
+  \port{csi}, \port{csi_valid} & \module{side_ch} & The 64 bins come in consecutive cycles. The capture switches from CSI to equalizer output at the first falling edge of \port{csi_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{480}{482}). \\
+  \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse} & \module{side_ch} & One \port{ofdm_symbol_eq_out_pulse} per data symbol: the count adds $N_\mathrm{DBPS}$ per pulse to find the last symbol (\hwsrcr{ip/side_ch/src/side_ch_control.v}{440}{458}). \\*
+  \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch} & Event counters and I/Q capture triggers only (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{94}, \hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{102}, \hwsrc{ip/side_ch/src/side_ch_control.v}{592}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Tune the detection thresholds}
+\label{sec:orx-tune}
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.18}L{0.42}L{0.18}@{}}
+  \caption{Detection and watchdog knobs.}\label{tab:orx-knobs}\\
+  \toprule
+  Knob & Where & Effect of a larger value & Driver value \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Knob & Where & Effect of a larger value & Driver value \\
+  \midrule
+  \endhead
+  Power threshold & \texttt{drv\_rx 0}, then \regf{2}{10:0} & Weaker packets are ignored, fewer triggers on noise. & $-95$ dBm \\
+  Plateau length & \reg{3} & Fewer false short preambles. A longer clean L-STF is needed. & 100 \\
+  Threshold scale & \regf{1}{8} & 1 raises the correlation threshold from 0.375 to 0.75 of the power. & 0 \\
+  FFT window shift & \regf{5}{3:0} & The window starts further into the cyclic prefix. & 4 \\
+  CFO watchdog & \reg{18} & Larger CFO estimates are accepted. & 11 \\
+  DC watchdog & \regf{2}{23:16} & Fewer DC aborts. 65 and above disable it. & 64 \\
+  Equalizer monitor & \regf{5}{9:4} & More small outputs are needed for an abort. & 48 \\*
+  Watchdog off & \regf{1}{13} & 1 stops all watchdog resets. & 0 \\
+  \bottomrule
+\end{longtable}
+}
+
+\begin{enumerate}
+  \Needspace{9\baselineskip}% keep this lead-in with the block below
+  \item Read the current values:
+\begin{lstlisting}[style=shell]
+for i in 1 2 3 4 5 18; do echo "reg $i"; ./sdrctl dev sdr0 get reg rx $i; done
+\end{lstlisting}
+  \Needspace{9\baselineskip}% keep this lead-in with the block below
+  \item Change one knob at a time. Keep the other bits of a register: read it, change the field, write it back. For example, to set \regf{1}{8}:
+\begin{lstlisting}[style=shell]
+v=0x$(./sdrctl dev sdr0 get reg rx 1 | awk '/reg  val/ {print $3}')
+./sdrctl dev sdr0 set reg rx 1 $(( v | 0x100 ))
+\end{lstlisting}
+  \item Measure the reception rate with real traffic and read the watchdog counters (\cref{sec:orx-debug}) after each change.
+  \item Set the power threshold through the driver, not through \reg{2}: the driver rewrites \reg{2} after every RF tuning (\drvsrc{sdr.c}{263}). All other values return to the driver defaults when the driver module loads again (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{171}).
+\end{enumerate}
+
+\subsection{Debug a packet that is not decoded}
+\label{sec:orx-debug}
+
+\begin{enumerate}
+  \item \textbf{Check the bitstream.} \texttt{./sdrctl dev sdr0 get reg rx 31} returns the openofdm commit the bitstream was built from (\cref{reg:orx-31}).
+  \item \textbf{Check that the receiver runs.} Read \reg{20} a few times while traffic is present. A value that never changes means the receiver is stuck. With the Viterbi evaluation license this happens after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
+  \item \textbf{Read the state history} right after the failure, before other packets overwrite it (decoding command in \cref{reg:orx-20}), and look up the newest states in \cref{tab:orx-debug-history}.
+  \Needspace{9\baselineskip}% keep this lead-in with the block below
+  \item \textbf{Read the watchdog counters}, then clear them and repeat the test:
+\begin{lstlisting}[style=shell]
+for e in 0 1 2 3 4; do
+  ./sdrctl dev sdr0 set reg rx 17 $e
+  echo "event $e: $(./sdrctl dev sdr0 get reg rx 30 | awk '/reg  val/ {print $3}')"
+  ./sdrctl dev sdr0 set reg rx 30 0
+done
+\end{lstlisting}
+  To test whether the watchdog causes the loss, set \regf{1}{13} and repeat.
+  \item \textbf{Check the CFO and the carrier.} \texttt{get reg rx 21} returns \port{Fc_in_MHz} in the upper half and the CFO value in use in the lower half (\cref{reg:orx-21}). A CFO near the \reg{18} threshold points to a frequency error of the RF setup.
+  \item \textbf{Reproduce in simulation.} Capture the I/Q samples of the failing packet, for example with the I/Q capture of the openwifi side channel. Convert them to one ``I Q'' line per sample at 20 Msps, add the metadata line with your carrier frequency in MHz as the eighth number, and simulate with \module{dot11_tb} (\cref{sec:orx-runsim}). \file{status_code.txt} names the failed check, and the dumps of \cref{tab:orx-dumps} locate the stage.
+  \item \textbf{Probe on hardware.} Rebuild with \texttt{openofdm\_rx ENABLE\_DBG} (\cref{sec:orx-package}). The nets marked with \sigfmt{DEBUG_PREFIX} in \srcf{dot11.v}, \srcf{sync_long.v}, \srcf{signal_watchdog.v} and \srcf{openofdm_rx.v} then survive synthesis for an ILA, including \sig{state}, \sig{power_trigger}, \sig{sample_in} and the watchdog events.
+\end{enumerate}
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.40}L{0.36}@{}}
+  \caption{Reading the state history.}\label{tab:orx-debug-history}\\
+  \toprule
+  Newest states & Meaning & Next step \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Newest states & Meaning & Next step \\
+  \midrule
+  \endhead
+  0, 1, 0 repeating & Power above the threshold, no short preamble. & Noise or interference above the power threshold, or a weak L-STF. Check the power threshold and \reg{3}. \\
+  1, 2, 0 & Short preamble, no long preamble within 320 samples. & Poor signal or a false short preamble. Check \reg{3} and \regf{1}{8}. \\
+  2, 3, 0 & Abort while decoding the L-SIG. & Watchdog event 0 or 1. Read counters 0 and 1, and \reg{21}. \\
+  3, 4, 14, 0 & L-SIG check failed. & Low SNR or bad timing. Simulate the capture. \\
+  5, 6, 7, 15, 0 & HT-SIG CRC failed. & Low SNR, or a non-HT packet misdetected as HT. \\
+  7, 8, 15, 0 & HT-SIG unsupported. & The sender uses 40 MHz, MCS above 7, STBC or LDPC. Change the sender. \\
+  11, 11, \ldots{}, 16, 0 & A-MPDU delimiters not found. & Bit errors in the payload. \\*
+  12, 16, 0 & Packet decoded to the end. & Check \port{fcs_ok}, then frame filtering in \module{xpu} and the driver. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Known limitations and gotchas}
+\label{sec:orx-gotchas}
+
+\paragraph{Configuration}
+\begin{itemize}
+  \item The register reset values do not give a working receiver. \regf{2}{23:16} = 0 holds it in reset and \reg{18} = 0 aborts every packet with a nonzero CFO estimate (\cref{sec:orx-regs}).
+  \item Write \reg{2} with both fields. A write of the power threshold alone sets the DC threshold to 0 and stops the receiver.
+  \item On boards with \texttt{fpga\_size\_flag} = 0, setting \regf{4}{4} makes every soft value 0 and decoding fails (\srcr{demodulate.v}{1272}{1283}).
+  \item Watchdog events 3 and 4 never reset the receiver, although the driver comments say otherwise (\cref{sec:orx-stage-watchdog}).
+  \item The minimum length threshold \regf{4}{15:12} has 4 bits, so it cannot exceed 15 (\src{openofdm_rx.v}{185}).
+  \item The driver comment for \reg{1} names bit 1, but the driver sets bit 0 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101}).
+  \item The driver rewrites \reg{2} after every RF tuning, so a direct write to \reg{2} does not last (\drvsrc{sdr.c}{263}).
+\end{itemize}
+
+\paragraph{Interface}
+\begin{itemize}
+  \item \port{byte_out_strobe} also pulses for L-SIG, HT-SIG, delimiter and pad bytes (\cref{sec:orx-conventions}).
+  \item \port{pkt_rate} becomes 0x0B at the start of every packet. Read it on the header strobe (\src{dot11.v}{691}).
+  \item An unsupported HT-SIG produces \port{ht_unsupport} and no header strobe (\cref{tab:orx-hdr-outcomes}).
+  \item For legacy 6 Mb/s packets the header strobe comes about one symbol later than for other rates (\cref{tab:orx-hdr-variants}).
+  \item \port{short_preamble_detected} is not gated by the state, so it can pulse while a packet is decoded (\src{dot11.v}{256}).
+  \item \port{phase_offset_taken} reports the estimate even when \reg{19} overrides it. \regf{21}{15:0} reports the value in use (\srcr{sync_long.v}{91}{92}).
+  \item A comment says \port{demod_is_ongoing} does not yet follow the RF activity exactly (\src{openofdm_rx.v}{35}).
+\end{itemize}
+
+\paragraph{Build and simulation}
+\begin{itemize}
+  \item \file{openofdm_rx_pre_def.v} accumulates macros in the board flow (\cref{sec:orx-package}).
+  \item \srcf[]{create_vivado_proj.sh} drops empty arguments, so you cannot skip the sample file to pass a macro (\src[]{create_vivado_proj.sh}{84}).
+  \item The scripts source fixed tool paths: \file{Vivado/2022.2} in \src[]{create_vivado_proj.sh}{46} and \file{Vitis/2022.2} in \hwsrc{boards/create_ip_repo.sh}{32}.
+  \item \hwfile{get_ip_openofdm_rx.sh} checks out the pinned commit \texttt{\OfdmPinCommitShort}, not \texttt{\OfdmCommitShort}. The \reg{20} slices are 4 bits wide there (\cref{tab:orx-commits}).
+  \item The Viterbi Decoder needs a license. An evaluation license stops reception after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
+  \item Test vectors other than the default lack the metadata line that sets \sigfmt{Fc_in_MHz} (\cref{sec:orx-vectors}).
+  \item The Icarus Verilog Makefile and the side channel simulation script do not work (\cref{sec:orx-legacyflows}).
+\end{itemize}
+
+\paragraph{RTL}
+\begin{itemize}
+  \item The FCS register in \module{crc32} has an asynchronous reset (\src{crc32.v}{61}), driven from the combinational \sig{fcs_reset} (\src{dot11.v}{338}). A glitch on that net resets the CRC.
+  \item \sig{state_changed} is used in \srcf{openofdm_rx.v} without a declaration (\src{openofdm_rx.v}{256}), so it is an implicit 1-bit net.
+  \item Bits [31:22] of \reg{30} have no driver (\src{openofdm_rx.v}{202}).
+  \item \sig{IQ_DATA_WIDTH} and \sig{RSSI_HALF_DB_WIDTH} do not reach \module{dot11}, which hard-codes 16 and 11 bits (\cref{tab:orx-params}).
+  \item \module{phy_len_calculation} uses a blocking assignment for \port{n_ofdm_sym} inside a clocked block (\src{phy_len_calculation.v}{110}).
+  \item The Viterbi input is delayed by one cycle, which a TODO comment calls temporary (\srcr{ofdm_decoder.v}{307}{315}). The decoder clock enable is tied to 1 to avoid a freeze seen on \texttt{adrv9364z7020} (\src{ofdm_decoder.v}{76}).
+  \item The HT-STF skip in \state{S_CHECK_HT_SIG} works around a decoder that runs slower than real time at 100 MHz (\srcr{dot11.v}{946}{955}). It depends on how many FFT symbols are loaded when the HT-SIG check ends.
+  \item \sig{timeout_counter} in \srcf{dot11.v} counts cycles in \state{S_DETECT_HT} for debugging and has no effect (\srcr{dot11.v}{140}{149}).
+\end{itemize}
+
+\paragraph{Numeric}
+\begin{itemize}
+  \item The FFT input wraps when a rotated sample reaches $2^{14}$ (\srcr{sync_long.v}{282}{283}).
+  \item The equalizer needs $|Y H^*| < 2^{22}$ and $|H|^2 < 2^{24}$, and its output wraps above $2^{15}$ (\cref{sec:orx-stage-eq}).
+  \item In the HT test the first comparison of each symbol always counts as rotated, because the magnitude registers start at 0 (\srcr{dot11.v}{767}{770}, \src{dot11.v}{802}).
+\end{itemize}

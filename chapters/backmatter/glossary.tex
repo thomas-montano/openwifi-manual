@@ -1,0 +1,40 @@
+% Glossary, shared by all IP core chapters. Keep the entries in alphabetical order.
+\chapter{Glossary}
+\label{app:glossary}
+
+\begin{description}[style=nextline,leftmargin=2.2em,itemsep=2pt]
+  \item[aclk] The AXI clock of a core, \texttt{s00\_axi\_aclk}. In \texttt{openofdm\_rx} it is the only clock.
+  \item[A-MPDU] Aggregate MPDU. Several MPDUs in one PSDU, each preceded by a 4-byte delimiter and padded to a 4-byte boundary.
+  \item[AXI4-Lite] The register bus between the processor and the cores. Single-beat reads and writes.
+  \item[BCC] Binary convolutional code, the rate 1/2, constraint length 7 code of 802.11, punctured for higher rates.
+  \item[CFO] Carrier frequency offset between transmitter and receiver.
+  \item[CPE] Common phase error, the phase rotation shared by all subcarriers of one OFDM symbol.
+  \item[CSI] Channel state information. Here the channel estimate $H[k]$ per subcarrier.
+  \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8 and the signature 0x4E.
+  \item[FCS] Frame check sequence, the CRC-32 at the end of an MPDU.
+  \item[GI] Guard interval, the cyclic prefix of an OFDM symbol: 16 samples, or 8 with short GI.
+  \item[HT] High throughput, the 802.11n PHY. This core decodes the mixed format only.
+  \item[HT-LTF, HT-STF] HT long and short training fields, after the HT-SIG.
+  \item[HT-SIG] HT signal field, two OFDM symbols with MCS, length and flags, protected by a CRC-8.
+  \item[ILA] Integrated Logic Analyzer, the Xilinx on-chip logic analyzer.
+  \item[L-LTF, L-STF] Legacy long and short training fields of the preamble. The L-STF is ten repetitions of 16 samples, the L-LTF two repetitions of 64 samples after a 32-sample prefix.
+  \item[L-SIG] Legacy signal field: RATE, LENGTH, parity and tail.
+  \item[LDPC] Low-density parity-check code, an optional 802.11n code. Not supported.
+  \item[LLR] Log-likelihood ratio of a coded bit.
+  \item[LTS] Long training sequence, the name the RTL uses for the L-LTF and its symbols.
+  \item[MCS] Modulation and coding scheme index of an HT packet.
+  \item[MPDU] MAC protocol data unit, one 802.11 frame including its FCS.
+  \item[$N_\mathrm{DBPS}$] Data bits per OFDM symbol for a rate or MCS.
+  \item[Ness] Number of extension spatial streams, an HT-SIG field. Must be 0 here.
+  \item[PSDU] PHY service data unit, the bytes carried in the data field of a packet.
+  \item[QBPSK] BPSK rotated by $90^\circ$, used for the HT-SIG so that a receiver can tell HT from legacy.
+  \item[RSSI] Received signal strength indicator. \texttt{xpu} provides it in 0.5 dB steps.
+  \item[\texttt{rx\_intf}] The openwifi core that brings ADC samples to \texttt{openofdm\_rx} and takes the decoded bytes to the processor by DMA.
+  \item[SERVICE] The first 16 bits of the data field, used to seed the descrambler. The core removes them.
+  \item[\texttt{side\_ch}] The openwifi side channel core. It collects CSI, equalizer output and other receiver data for user space.
+  \item[STBC] Space-time block coding. Not supported.
+  \item[STS] Short training sequence, the name the RTL uses for the L-STF and HT-STF.
+  \item[\texttt{tx\_intf}] The openwifi core that feeds \texttt{openofdm\_tx} and drives the DAC.
+  \item[XPM] Xilinx parameterized macros, such as \texttt{xpm\_fifo\_sync}, used by the moving average and delay modules.
+  \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, RSSI.
+\end{description}

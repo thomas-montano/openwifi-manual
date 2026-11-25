@@ -1,0 +1,14 @@
+% Cycle-accurate header valid for a legacy packet with RATE other than
+% 6 Mb/s. Cycle A carries the third SIGNAL byte on byte_out_strobe.
+% Sources: dot11.v:720-742 (S_DECODE_SIGNAL), 745-781 (S_CHECK_SIGNAL),
+% 1105-1110 (S_DECODE_DATA clears the flags).
+\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.15,font=\scriptsize]
+  aclk                      & HLHLHLHLHLHL \\
+  cycle                     & 2D{A-1} 2D{A} 2D{A+1} 2D{A+2} 2D{A+3} 2D{A+4} \\
+  byte\_out\_strobe          & 2L 2H 8L \\
+  byte\_count               & 4D{2} 2D{3} 6D{0} \\
+  state                     & 6D{3} 2D{4} 4D{12} \\
+  pkt\_len, pkt\_rate        & 6D{previous} 6D{from L-SIG} \\
+  pkt\_header\_valid\_strobe & 8L 2H 2L \\
+  pkt\_header\_valid         & 8L 2H 2L \\
+\end{tikztimingtable}

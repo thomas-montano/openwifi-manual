@@ -1,0 +1,69 @@
+% Top-level block diagram of openofdm_rx (openofdm_rx.v). Width about 16 cm.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  core/.style={draw,thick,rounded corners=2pt},
+  blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt},
+  sub/.style={draw,fill=white,align=center,inner sep=1pt,font=\tiny,minimum height=6mm,text width=10mm},
+  arr/.style={-{Stealth[length=1.4mm]},semithick},
+  inl/.style={anchor=east,align=right,font=\tiny,text width=3.0cm},
+  outl/.style={anchor=west,align=left,font=\tiny,text width=3.6cm},
+]
+% core outline and title
+\draw[core] (0,0) rectangle (8.9,7.0);
+\node[anchor=north east,font=\small\bfseries\ttfamily] at (8.85,6.98) {openofdm\_rx};
+
+% dot11 receiver
+\draw[blk] (2.6,1.7) rectangle (8.6,6.6);
+\node[anchor=north west,font=\scriptsize\bfseries\ttfamily] at (2.65,6.58) {dot11};
+\node[sub] (pt)  at (3.25,5.6) {power\\trigger};
+\node[sub] (ss)  at (4.75,5.6) {sync\_\\short};
+\node[sub,text width=11.5mm] (sl) at (6.25,5.6) {sync\_long\\+ FFT};
+\node[sub,text width=11.5mm] (ra) at (7.75,5.6) {rot\_after\\\_fft};
+\node[sub] (eq)  at (7.75,4.3) {equalizer};
+\node[sub] (od)  at (6.0,4.3)  {ofdm\_\\decoder};
+\node[sub] (fcs) at (4.25,4.3) {crc32\\(FCS)};
+\node[sub] (fsm) at (3.6,2.6)  {state\\machine};
+\node[sub] (hc)  at (5.35,2.6) {ht\_sig\_\\crc};
+\node[sub,text width=13mm] (pl) at (7.35,2.6) {phy\_len\_\\calculation};
+\draw[arr] (pt) -- (ss);
+\draw[arr] (ss) -- (sl);
+\draw[arr] (sl) -- (ra);
+\draw[arr] (ra) -- (eq);
+\draw[arr] (eq) -- (od);
+\draw[arr] (od) -- (fcs);
+% The state machine reads the FCS result, exchanges bits and the CRC with
+% ht_sig_crc, and gives rate and length to phy_len_calculation.
+\draw[arr] (fcs) -- (fsm);
+\draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},semithick] (fsm) -- (hc);
+\draw[arr] (fsm.south) -- ++(0,-0.25) -| (pl.south);
+
+% watchdog, setting agent, register file
+\node[blk,minimum width=21mm,minimum height=13mm] (wd) at (1.25,3.95) {signal\_\\watchdog};
+\node[blk,minimum width=21mm,minimum height=10mm] (sa) at (1.25,2.4) {dot11\_\\setting\_agent};
+\node[blk,minimum width=84mm,minimum height=10mm] (rf) at (4.4,0.8) {openofdm\_rx\_s\_axi: 32 AXI4-Lite register slots (13 implemented)};
+\draw[arr] (2.3,3.95) -- node[above,font=\tiny]{rst} (2.6,3.95);
+\draw[arr] (2.3,2.4) -- (2.6,2.4);
+\draw[arr] (5.6,1.3) -- node[left,font=\tiny]{config} (5.6,1.7);
+\draw[arr] (6.9,1.7) -- node[right,font=\tiny]{status} (6.9,1.3);
+\draw[arr] (2.45,1.3) -- (2.45,3.45) -- (2.3,3.45);
+
+% inputs
+\draw[arr] (-0.1,6.1) -- (2.6,6.1);
+\node[inl] at (-0.15,6.1) {sample\_in[31:0]\\sample\_in\_strobe};
+\draw[arr] (1.25,6.1) -- (1.25,4.6);
+\draw[arr] (-0.1,5.6) -- (pt.west);
+\node[inl] at (-0.15,5.6) {rssi\_half\_db[10:0]};
+\draw[arr] (-0.1,5.1) -- (2.6,5.1);
+\node[inl] at (-0.15,5.1) {Fc\_in\_MHz[15:0]};
+\draw[arr] (-0.1,2.4) -- (0.15,2.4);
+\node[inl] at (-0.15,2.4) {trigger\_mode\_setting\_en\\para\_valid\\para\_rx\_sensitivity\_th[9:0]};
+\draw[arr] (-0.1,0.8) -- (0.2,0.8);
+\node[inl] at (-0.15,0.8) {s00\_axi (AXI4-Lite)\\s00\_axi\_aclk\\s00\_axi\_aresetn};
+
+% outputs
+\foreach \y in {6.1,5.0,3.9,2.9,1.9} {\draw[arr] (8.6,\y) -- (9.1,\y);}
+\node[outl] at (9.15,6.1) {\textbf{Status:} demod\_is\_ongoing, short\_preamble\_detected, long\_preamble\_detected};
+\node[outl] at (9.15,5.0) {\textbf{Header:} pkt\_header\_valid, pkt\_header\_valid\_strobe, pkt\_rate, pkt\_len, ht\_unsupport, ht\_aggr, ht\_aggr\_last, ht\_sgi};
+\node[outl] at (9.15,3.9) {\textbf{Bytes:} byte\_out, byte\_out\_strobe, byte\_count, fcs\_out\_strobe, fcs\_ok};
+\node[outl] at (9.15,2.9) {\textbf{Side channel:} csi, csi\_valid, equalizer, equalizer\_valid, ofdm\_symbol\_eq\_out\_pulse, phase\_offset\_taken};
+\node[outl] at (9.15,1.9) {\textbf{PHY length:} n\_ofdm\_sym, n\_bit\_in\_last\_sym, phy\_len\_valid};
+\end{tikzpicture}

@@ -1,0 +1,344 @@
+% openofdm_rx: register map
+\section{Register map}
+\label{sec:orx-regs}
+
+The register file is \srcf{openofdm_rx_s_axi.v}, generated from the Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\srcr{openofdm_rx_s_axi.v}{136}{137}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64 KB window the block design assigns.
+
+Writable registers reset to 0 on \port{s00_axi_aresetn} (\srcr{openofdm_rx_s_axi.v}{296}{321}). Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\srcr{openofdm_rx_s_axi.v}{748}{780}). Unimplemented slots read 0 and ignore writes (\src{openofdm_rx_s_axi.v}{724}).
+
+\begin{warnbox}
+The reset values do not give a working receiver. With \regf{2}{23:16} at 0 the DC watchdog holds the receiver in reset (\cref{reg:orx-2}), and with \reg{18} at 0 every packet with a nonzero CFO estimate is aborted (\cref{reg:orx-18}). The driver writes working values in \sigfmt{hw_init} and after every RF tuning. Write them yourself, in the order of \cref{sec:orx-init}, when you drive the core without the openwifi driver.
+\end{warnbox}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+\paragraph{Access from Linux.} The driver module \texttt{openofdm\_rx.ko} maps the region given by the device tree node with compatible string \texttt{sdr,openofdm\_rx} (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{65}{68}, \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{158}{162}). From user space, \texttt{sdrctl} reads and writes a register by index (category \texttt{rx}). It takes the index and the value in decimal (\drvsrc[user_space/sdrctl_src/]{cmd.c}{80}, \drvsrc[user_space/sdrctl_src/]{cmd.c}{87}) and prints the value in hex:
+
+\begin{lstlisting}[style=shell]
+# read register 20 (state history)
+./sdrctl dev sdr0 get reg rx 20
+# write 0x00400064 to register 2, as a decimal number
+./sdrctl dev sdr0 set reg rx 2 $((0x00400064))
+\end{lstlisting}
+
+\subsection{Register summary}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.13}L{0.26}L{0.09}L{0.43}@{}}
+  \caption[Register summary]{Register summary. Driver macros are from \drvsrcr{hw_def.h}{214}{221}.}\label{tab:orx-regsummary}\\
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endhead
+  0  & 0x00 & \sigfmt{MULTI_RST} & RW & Receiver reset (\cref{reg:orx-0}) \\
+  1  & 0x04 & \sigfmt{ENABLE} & RW & Smoothing, detection threshold scale, watchdog enables (\cref{reg:orx-1}) \\
+  2  & 0x08 & \sigfmt{POWER_THRES} & RW & Power threshold and DC watchdog threshold (\cref{reg:orx-2}) \\
+  3  & 0x0C & \sigfmt{MIN_PLATEAU} & RW & Short preamble plateau length (\cref{reg:orx-3}) \\
+  4  & 0x10 & \sigfmt{SOFT_DECODING} & RW & Soft decoding, soft-bit method, length thresholds (\cref{reg:orx-4}) \\
+  5  & 0x14 & \sigfmt{FFT_WIN_SHIFT} & RW & FFT window shift, equalizer monitor threshold (\cref{reg:orx-5}) \\
+  6--16 & 0x18--0x40 & & & Not implemented \\
+  17 & 0x44 & none & RW & Watchdog event counter select (\cref{reg:orx-17}) \\
+  18 & 0x48 & \sigfmt{PHASE_OFFSET_ABS_TH} & RW & CFO watchdog threshold (\cref{reg:orx-18}) \\
+  19 & 0x4C & none & RW & CFO override (\cref{reg:orx-19}) \\
+  20 & 0x50 & \sigfmt{STATE_HISTORY} & RO & State history (\cref{reg:orx-20}) \\
+  21 & 0x54 & none & RO & Carrier frequency and CFO in use (\cref{reg:orx-21}) \\
+  22--29 & 0x58--0x74 & & & Not implemented \\
+  30 & 0x78 & none & RO, W clears & Watchdog event counter (\cref{reg:orx-30}) \\*
+  31 & 0x7C & none & RO & Git revision (\cref{reg:orx-31}) \\
+  \bottomrule
+\end{longtable}
+}
+
+Each register below has a field table. ``Drives'' names the RTL signal the field connects to in \srcf{openofdm_rx.v}. Bits not listed are stored and read back but have no effect.
+
+% ------------------------------------------------------------------ reg 0
+\subsection{Register 0 (0x00): receiver reset}
+\label{reg:orx-0}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & \sig{reset}, \sig{reset_without_watchdog} of \module{dot11} (\srcr{openofdm_rx.v}{214}{215}) & 0 & 1 holds the receiver in reset: state machine, datapath, \reg{20} and \module{phy_len_calculation}. Registers and watchdog counters keep their values. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times and 0 eight times (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{111}{117}). The receiver is in reset during the 32 writes of 0xFFFFFFFF.
+
+% ------------------------------------------------------------------ reg 1
+\subsection{Register 1 (0x04): smoothing, detection and watchdog control}
+\label{reg:orx-1}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & \sig{force_ht_smoothing} (\src{openofdm_rx.v}{228}) & 0 & 1 smooths the HT channel estimate even when the HT-SIG smoothing bit is 0 (\src{dot11.v}{438}, \src{equalizer.v}{745}). \\
+  {}[4] & \sig{disable_all_smoothing} (\src{openofdm_rx.v}{229}) & 0 & 1 turns smoothing off for legacy and HT packets (\src{equalizer.v}{528}, \src{equalizer.v}{745}). \\
+  {}[8] & \sig{threshold_scale}, inverted (\src{openofdm_rx.v}{219}) & 0 & Short preamble threshold. 0 sets 0.375 times the average power, 1 sets 0.75 times (\src{sync_short.v}{184}). 0 is more sensitive. \\
+  {}[12] & watchdog \sig{power_trigger} input (\src{openofdm_rx.v}{180}) & 0 & 0 lets watchdog events reset the receiver at any input power. 1 lets them act only while \sig{power_trigger} is high. \\
+  {}[13] & \sig{signal_watchdog_enable}, inverted (\src{openofdm_rx.v}{150}) & 0 & 1 stops all watchdog resets. Counters still count. \\*
+  {}[16] & \sig{equalizer_monitor_enable}, inverted (\src{openofdm_rx.v}{190}) & 0 & 1 disables watchdog event 1, the equalizer output monitor. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} \sigfmt{hw_init} writes 1 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101}), which forces HT smoothing and leaves every other control at its default. The comment on that line says ``bit1 of slv\_reg1'', but the value 1 sets bit 0.
+
+% ------------------------------------------------------------------ reg 2
+\subsection{Register 2 (0x08): power threshold and DC watchdog threshold}
+\label{reg:orx-2}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[10:0] & \sig{rx_sensitivity_th}, then \sig{power_thres} of \module{dot11} (\src{openofdm_rx.v}{148}, \src{openofdm_rx.v}{217}) & 0 & Signed, in \port{rssi_half_db} units. The receiver leaves \state{S_WAIT_POWER_TRIGGER} when \port{rssi_half_db} $\ge$ this value (\src{dot11.v}{292}). Both are registered first (\srcr{dot11.v}{617}{618}). Used only when \port{trigger_mode_setting_en} is 0. \\*
+  {}[23:16] & \sig{dc_running_sum_th} (\src{openofdm_rx.v}{187}) & 0 & Watchdog event 2. Compared as a signed 8-bit number with $|\sum \mathrm{sign}(I)|$ and $|\sum \mathrm{sign}(Q)|$ over the last 64 samples (\srcr{signal_watchdog.v}{104}{110}). The event fires when either sum reaches the value. 64 fires only when all 64 signs are equal, which flags a DC or slowly changing input. Small values fire on normal signals. 65 to 127 disable the event. 0 and 128 to 255 always fire and hold the receiver in reset. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} The driver writes $(64 \ll 16) \,|\, \mathit{th}$ with $\mathit{th} = 2\,(c + d)$, where $d$ is the threshold in dBm and $c$ is the RSSI correction, 153 in the 2.4 GHz band and 145 in the 5 GHz band (\drvsrcr{sdr.c}{188}{190}, \drvsrcr{sdr.c}{203}{222}). $d$ defaults to $-95$ dBm (\drvsrc{hw_def.h}{253}). The write happens after every RF tuning (\drvsrc{sdr.c}{263}) and when you set driver register \texttt{drv\_rx 0} (\drvsrcr{sdrctl_intf.c}{316}{317}). The default gives 0x00400064 at 5 GHz and 0x00400074 at 2.4 GHz. \sigfmt{hw_init} does not write this register (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{103}{104}).
+
+\begin{lstlisting}[style=shell]
+# make the receiver ignore signals below -85 dBm (driver register drv_rx 0)
+./sdrctl dev sdr0 set reg drv_rx 0 85
+# back to the default of -95 dBm
+./sdrctl dev sdr0 set reg drv_rx 0 0
+\end{lstlisting}
+
+% ------------------------------------------------------------------ reg 3
+\subsection{Register 3 (0x0C): short preamble plateau length}
+\label{reg:orx-3}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:0] & \sig{min_plateau} of \module{sync_short} (\src{openofdm_rx.v}{218}) & 0 & \module{sync_short} reports a short preamble after \sigfmt{min_plateau} + 2 consecutive samples above the threshold, if more than \sigfmt{min_plateau}/4 of them have a positive I and more than \sigfmt{min_plateau}/4 a negative I (\srcr{sync_short.v}{179}{201}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} 100 (\drvsrc{hw_def.h}{255}, \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{106}). Detection then needs 102 samples, 5.1\,\textmu s of the 8\,\textmu s L-STF.
+
+% ------------------------------------------------------------------ reg 4
+\subsection{Register 4 (0x10): decoding mode and length thresholds}
+\label{reg:orx-4}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & \sig{soft_decoding} (\src{openofdm_rx.v}{226}) & 0 & 1 sends 3-bit soft values to the Viterbi decoder, 0 sends hard decisions as 0 or 7 (\srcr{deinterleave.v}{64}{113}). \\
+  {}[4] & \sig{soft_bits_method} (\src{openofdm_rx.v}{227}) & 0 & 0 selects the LLR method. 1 selects the hard-partition method, which exists only when \vdef{HAS_OLD_SOFT_BITS_METHOD} is defined. Without it, 1 makes every soft value 0 and decoding fails (\srcr{demodulate.v}{1272}{1283}). \\
+  {}[15:12] & \sig{min_signal_len_th} (\src{openofdm_rx.v}{185}) & 0 & Watchdog event 3 when \port{pkt_len} is below this value. Zero-extended, so at most 15. \\*
+  {}[31:16] & \sig{max_signal_len_th} (\src{openofdm_rx.v}{186}) & 0 & Watchdog event 4 when \port{pkt_len} is above this value. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} $(1700 \ll 16) \,|\, (14 \ll 12) \,|\, 1$ = 0x06A4E001 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{107}, \drvsrcr{hw_def.h}{260}{262}). The comments in \file{hw_def.h} say that packets outside these limits end the reception early. In the RTL, events 3 and 4 only increment counters (\cref{sec:orx-stage-watchdog}).
+
+% ------------------------------------------------------------------ reg 5
+\subsection{Register 5 (0x14): FFT window shift and equalizer monitor threshold}
+\label{reg:orx-5}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[3:0] & \sig{fft_win_shift} (\src{openofdm_rx.v}{273}) & 0 & Starts every FFT window this many samples earlier, inside the cyclic prefix (\src{sync_long.v}{398}). \module{rot_after_fft} removes the phase slope this causes across subcarriers (\srcr{rot_after_fft.v}{80}{106}). \\*
+  {}[9:4] & \sig{small_eq_out_counter_th} (\src{openofdm_rx.v}{191}) & 0 & Watchdog event 1 when, during the L-SIG symbol, at least this many equalizer outputs have $|I| \le 2$ and at least this many have $|Q| \le 2$ (\src{signal_watchdog.v}{118}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} $(48 \ll 4) \,|\, 4$ = 0x00000304 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{108}, \drvsrcr{hw_def.h}{256}{257}). 48 equals the number of data subcarriers of the L-SIG symbol.
+
+% ------------------------------------------------------------------ reg 17
+\subsection{Register 17 (0x44): watchdog event counter select}
+\label{reg:orx-17}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[2:0] & \sig{event_selector} (\src{openofdm_rx.v}{201}) & 0 & Selects the counter shown in \reg{30} and the counter a write to \reg{30} clears: 0 CFO too large, 1 equalizer output too small, 2 DC input, 3 packet too short, 4 packet too long. 5 to 7 show counter 0 and clear nothing (\srcr{signal_watchdog.v}{127}{155}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} Not written by the driver. Set it with \texttt{sdrctl}, see \cref{sec:orx-debug}.
+
+% ------------------------------------------------------------------ reg 18
+\subsection{Register 18 (0x48): CFO watchdog threshold}
+\label{reg:orx-18}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[16:0] & \sig{phase_offset_abs_th} (\src{openofdm_rx.v}{199}) & 0 & Watchdog event 0 when the absolute CFO value in use exceeds this value at \port{long_preamble_detected} (\srcr{signal_watchdog.v}{204}{210}). One LSB is about 6.2 kHz (\cref{tab:orx-formats}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} 11 (\drvsrc{hw_def.h}{258}, \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{109}), about 68 kHz. \srcf{dot11_tb.v} uses 22 (\src{dot11_tb.v}{709}).
+
+% ------------------------------------------------------------------ reg 19
+\subsection{Register 19 (0x4C): CFO override}
+\label{reg:orx-19}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31] & \sig{phase_offset_override_en} (\src{openofdm_rx.v}{269}) & 0 & 1 replaces the L-LTF CFO estimate with bits [15:0] (\src{sync_long.v}{91}). The replacement feeds the CFO correction, \module{rot_after_fft}, the watchdog and \regf{21}{15:0}. \port{phase_offset_taken} still reports the estimate (\src{sync_long.v}{92}). \\*
+  {}[15:0] & \sig{phase_offset_override_val} (\src{openofdm_rx.v}{270}) & 0 & Signed CFO value in the units of \cref{tab:orx-formats}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use.} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 20
+\subsection{Register 20 (0x50): state history}
+\label{reg:orx-20}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[4:0] & \sig{state_history} of \module{dot11} (\src{openofdm_rx.v}{257}) & 0 & Current state of the state machine (\cref{tab:orx-states}). \\
+  {}[9:5] & & 0 & Previous state. \\
+  {}[14:10], [19:15], [24:20], [29:25] & & 0 & The four states before that, newest first. \\*
+  {}[31:30] & & 0 & Bits [1:0] of the seventh newest state. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort. Before commit \texttt{b91aacc} the slices were 4 bits wide (\cref{tab:orx-commits}).
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+\paragraph{Driver use.} The driver has a read function (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{40}{42}). Its only caller is commented out (\drvsrc{sdr.c}{1027}). The openwifi wiki uses a frozen value of this register as the sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). To decode it on the board:
+
+\begin{lstlisting}[style=shell]
+v=0x$(./sdrctl dev sdr0 get reg rx 20 | awk '/reg  val/ {print $3}')
+for i in 0 1 2 3 4 5; do echo "state[-$i] = $(( (v >> (5*i)) & 31 ))"; done
+\end{lstlisting}
+
+% ------------------------------------------------------------------ reg 21
+\subsection{Register 21 (0x54): carrier frequency and CFO in use}
+\label{reg:orx-21}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:16] & \port{Fc_in_MHz} (\src{openofdm_rx.v}{154}) & 0 & Carrier frequency in MHz as seen at the input port. \\*
+  {}[15:0] & \sig{phase_offset_for_reg_read} (\src{openofdm_rx.v}{154}) & 0 & Signed CFO value in use: the L-LTF estimate, or the override of \reg{19}. Units in \cref{tab:orx-formats}. Updated at each \port{long_preamble_detected}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+% ------------------------------------------------------------------ reg 30
+\subsection{Register 30 (0x78): watchdog event counter}
+\label{reg:orx-30}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[21:0] & \sig{event_counter} (\src{openofdm_rx.v}{202}) & 0 & Counter selected by \regf{17}{2:0}. Each counter counts the rising edges of its event (\srcr{signal_watchdog.v}{212}{271}) and wraps at $2^{22}$. \\*
+  {}[31:22] & not driven & & \todo{Bits [31:22] of \sigfmt{slv_reg30} have no driver in \srcf{openofdm_rx.v} (\src{openofdm_rx.v}{126}, \src{openofdm_rx.v}{202}). What a read returns there after synthesis is not established. Read the synthesized netlist or a board.} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+A write of any value to this slot clears the counter selected by \regf{17}{2:0}. The register file does not store the data, but it exports the write strobe and address to the watchdog (\src{openofdm_rx_s_axi.v}{294}, \src{openofdm_rx_s_axi.v}{323}, \srcr{signal_watchdog.v}{127}{131}).
+
+% ------------------------------------------------------------------ reg 31
+\subsection{Register 31 (0x7C): git revision}
+\label{reg:orx-31}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:0] & \vdef{OPENOFDM_RX_GIT_REV} (\src{openofdm_rx.v}{146}) & 0 & The abbreviated commit hash of the openofdm checkout when \srcf[]{openofdm_rx.tcl} ran, as a hex number, from \texttt{git log -1 -{}-pretty=\%h} (\srcf[]{get_git_rev.sh}). 0xFFFFFFFF when the directory is not a git repository. Commit \texttt{\OfdmCommitShort} reads as 0x00330D6A. Local changes that are not committed do not show. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+% ------------------------------------------------------------------ init
+\subsection{Initialization sequence}
+\label{sec:orx-init}
+
+The openwifi driver brings the receiver up with the writes below, in this order. Use the same writes when you drive the core without the driver. Registers 17 and 19 keep their reset value 0: watchdog counter 0 selected, no CFO override.
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.12}L{0.24}L{0.35}L{0.22}@{}}
+  \caption{Initialization sequence of the driver.}\label{tab:orx-init}\\
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endhead
+  1 & \reg{1} & 0x00000001 & Forces HT smoothing. Watchdog on. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101} \\
+  2 & \reg{3} & 0x00000064 & Plateau length 100. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{106} \\
+  3 & \reg{4} & 0x06A4E001 & Soft decoding, length limits 14 and 1700. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{107} \\
+  4 & \reg{5} & 0x00000304 & FFT window shift 4, equalizer monitor threshold 48. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{108} \\
+  5 & \reg{18} & 0x0000000B & CFO watchdog threshold 11. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{109} \\
+  6 & \reg{0} & 0 eight times, 0xFFFFFFFF 32 times, 0 eight times & Holds the receiver in reset during the 32 writes, then releases it. & \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{112}{117} \\*
+  7 & \reg{2} & 0x00400064 at 5 GHz, 0x00400074 at 2.4 GHz & DC watchdog threshold 64 and power threshold. Written after every RF tuning, not by \sigfmt{hw_init}. Until then \regf{2}{23:16} is 0 and the receiver stays in reset. & \drvsrc{sdr.c}{263}, \cref{reg:orx-2} \\
+  \bottomrule
+\end{longtable}
+}

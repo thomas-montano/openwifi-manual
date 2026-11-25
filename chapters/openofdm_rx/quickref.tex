@@ -1,0 +1,90 @@
+% Quick reference for openofdm_rx. Placed right after the title page by main.tex.
+\chapter*{Quick reference: \texorpdfstring{\texttt{openofdm\_rx}}{openofdm\_rx}}
+\phantomsection
+\label{qr:openofdm_rx}
+\addcontentsline{toc}{chapter}{Quick reference: openofdm\_rx}
+\markboth{Quick reference: openofdm\_rx}{Quick reference: openofdm\_rx}
+
+\begin{center}
+\input{figures/openofdm_rx/blockdiagram}
+\end{center}
+
+{\footnotesize
+\begin{longtable}{@{}L{0.17}L{0.83}@{}}
+  \toprule
+  Item & Value \\
+  \midrule
+  \endhead
+  Function & 802.11a/g and 802.11n OFDM receiver. Turns 20 Msps baseband I/Q into decoded bytes, header fields and an FCS result. Also exports the channel estimate and equalizer output for \module{side_ch}, and a PHY length estimate for \module{xpu}. \\
+  Modes & 802.11a/g at all eight rates. 802.11n HT mixed format at 20 MHz, MCS 0 to 7, one spatial stream, BCC, long or short GI, A-MPDU. \Cref{sec:orx-modes} lists the limits. \\
+  Clock, reset & One clock, \port{s00_axi_aclk}, 100 MHz in the openwifi boards. \port{s00_axi_aresetn} is active low and synchronous. \\
+  Input rate & One \port{sample_in_strobe} per sample at 20 Msps, every 5 aclk cycles at 100 MHz. 5 cycles is the minimum spacing (\cref{sec:orx-budgets}). \\
+  Registers & AXI4-Lite, 7-bit byte address, 32 slots of 32 bits, 13 implemented (\cref{sec:orx-regs}). Device tree compatible string \texttt{sdr,openofdm\_rx}. Base 0x83C30000 in \texttt{zed\_fmcs2}, 0xA0020000 in \texttt{zcu102\_fmcs2}. \\
+  Sub-IP & Xilinx FFT 9.1, Viterbi Decoder 9.1 (licensed), Complex Multiplier 6.0, Divider Generator 5.1, Block Memory Generator 8.4. \\*
+  Source & \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}, commit \texttt{\OfdmCommitShort}. Top level \srcf{openofdm_rx.v}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Ports} (full tables in \cref{sec:orx-ports})
+\begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
+  \toprule
+  Group & Ports & Peer in openwifi \\
+  \midrule
+  \endhead
+  I/Q in & \port{sample_in}[31:0] (I in [31:16], Q in [15:0]), \port{sample_in_strobe} & \module{rx_intf} \\
+  Level, carrier & \port{rssi_half_db}[10:0], \port{Fc_in_MHz}[15:0] & \module{xpu} \\
+  Threshold lock & \port{trigger_mode_setting_en}, \port{para_valid}, \port{para_rx_sensitivity_th}[9:0] & tied to 0, unconnected \\
+  Status & \port{demod_is_ongoing}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{xpu}, \module{side_ch} \\
+  Header & \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_rate}[7:0], \port{pkt_len}[15:0], \port{ht_unsupport}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi} & \module{rx_intf}, \module{xpu}, \module{side_ch} \\
+  Bytes, FCS & \port{byte_out}[7:0], \port{byte_out_strobe}, \port{byte_count}[15:0], \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf}, \module{xpu}, \module{side_ch}, \module{tx_intf} \\
+  Side channel & \port{csi}[31:0], \port{csi_valid}, \port{equalizer}[31:0], \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{phase_offset_taken}[31:0] & \module{side_ch}, \module{rx_intf} \\
+  PHY length & \port{n_ofdm_sym}[14:0], \port{n_bit_in_last_sym}[9:0], \port{phy_len_valid} & \module{xpu} \\*
+  Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*} & PS, through \sigfmt{axi_interconnect_1} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Registers} (full map in \cref{sec:orx-regs}). Driver values are written by \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{75} and \drvsrc{sdr.c}{263}.
+\begin{longtable}{@{}L{0.13}L{0.08}L{0.08}L{0.47}L{0.24}@{}}
+  \toprule
+  Reg & Offset & Access & Function & Driver value \\
+  \midrule
+  \endhead
+  \reg{0}  & 0x00 & RW & [0] receiver reset & pulsed at init \\
+  \reg{1}  & 0x04 & RW & smoothing, detection threshold scale, watchdog enables & 0x00000001 \\
+  \reg{2}  & 0x08 & RW & [10:0] power threshold, [23:16] DC watchdog threshold & 0x00400064 (5 GHz), 0x00400074 (2.4 GHz) \\
+  \reg{3}  & 0x0C & RW & [31:0] short preamble plateau length & 0x00000064 \\
+  \reg{4}  & 0x10 & RW & [0] soft decoding, [4] soft-bit method, [15:12] and [31:16] length thresholds & 0x06A4E001 \\
+  \reg{5}  & 0x14 & RW & [3:0] FFT window shift, [9:4] equalizer monitor threshold & 0x00000304 \\
+  \reg{17} & 0x44 & RW & [2:0] watchdog event counter select & not written \\
+  \reg{18} & 0x48 & RW & [16:0] CFO watchdog threshold & 0x0000000B \\
+  \reg{19} & 0x4C & RW & [31] CFO override enable, [15:0] override value & not written \\
+  \reg{20} & 0x50 & RO & state history, newest state in [4:0] & read only \\
+  \reg{21} & 0x54 & RO & [31:16] \port{Fc_in_MHz}, [15:0] CFO value in use & read only \\
+  \reg{30} & 0x78 & RO & [21:0] selected event counter. A write clears it. & read only \\
+  \reg{31} & 0x7C & RO & git revision of the IP source & read only \\*
+  6--16, 22--29 & & & not implemented, read as 0, writes ignored & \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Where things are}
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \toprule
+  File & Contents \\
+  \midrule
+  \endhead
+  \srcf{openofdm_rx.v} & Top level. Register bits to signals, watchdog, setting agent. \\
+  \srcf{openofdm_rx_s_axi.v} & AXI4-Lite register file. \\
+  \srcf{dot11.v} & Receive state machine and datapath wiring. \\
+  \srcf{common_params.v}, \srcf{common_defs.v} & State and status codes, fixed-point constants. \\
+  \srcf{sync_short.v} to \srcf{phy_len_calculation.v} & One file per stage, see \cref{sec:orx-arch}. \\
+  \file{verilog/Xilinx/zynq/}, \file{verilog/Xilinx/zynquplus/} & Sub-IP \file{.xci} files and LUT \file{.coe} files. \\
+  \srcf[]{openofdm_rx.tcl}, \srcf[]{create_vivado_proj.sh} & Vivado project creation and generated macros. \\
+  \srcf{dot11_tb.v}, \file{testing_inputs/} & Testbench and I/Q test vectors. \\*
+  \file{driver/openofdm_rx/openofdm_rx.c}, \file{driver/hw_def.h} & Linux driver in \texttt{open-sdr/openwifi}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
