@@ -6,8 +6,7 @@ Guidance for AI agents working on the openwifi FPGA Reference Manual. `CLAUDE.md
 
 This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core and follows the layout of a vendor IP product guide (AMD/Xilinx PG, Arm TRM). The first chapter covers `openofdm_rx`, the 802.11a/g/n OFDM receiver. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf`, `xpu` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
 
-- **This is not the openwifi wiki.** The wiki is a separate MkDocs project in `../OpenWifi-Wiki` with its own `AGENTS.md`. None of its rules apply here: MkDocs, Vale, the nav, Markdown syntax, admonitions, its voice rules and its sync workflow. When the user says "the manual", they mean this folder. Do not edit the wiki from a session in this folder.
-- **This folder is not under version control.** Do not run `git init`, commit, upload or share anything unless the user asks.
+- **This folder is a git repository.** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload or share only when the user asks.
 
 ### Readers and the test of success
 
@@ -54,7 +53,7 @@ The openwifi wiki is not a source of truth for the RTL. Cite it with `\wiki` onl
 - `chapters/backmatter/`: the glossary, in alphabetical order, and the open questions appendix, which is generated.
 - `figures/<core>/`: one TikZ or tikz-timing file per figure.
 - `internal/`: fact sheets (`<core>-factsheet.md`) and scratch notes. Create it when you need it. It is not part of the manual. Never cite it.
-- Build artifacts (`*.aux`, `*.log`, `main.pdf` and so on) are listed in `.gitignore`. Never edit them.
+- Build artifacts (`*.aux`, `*.log`, `main.pdf` and so on) are listed in `.gitignore`, so they are never committed. Never edit them. If a build creates a new kind of artifact, add its pattern to `.gitignore`.
 
 ## Build and verify
 
@@ -238,11 +237,12 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 - Read the RTL you describe in full, not only the lines you plan to cite.
 - Do what the task asks. Report other problems you notice instead of fixing them, unless they break the build.
 - Ask before you touch anything outside this folder and before you delete a file that is not a build artifact.
-- This folder has no version control. Before a large rewrite of a file, copy it to your scratchpad so the change can be undone.
+- Run `git status` before a large rewrite of a file. If the file has uncommitted changes, copy it to your scratchpad first, because git can restore only the last commit.
 
 ## Reporting back
 
 - Say what changed and what you left alone, with links to the files.
+- If you committed, give the commit hash and say whether you pushed.
 - Give the gate result: page count, errors, undefined references, overfull boxes, and which pages you looked at.
 - List the open questions you added, narrowed or resolved.
 - Name every judgment call that overrides an instruction, existing text or a source, and give the reason, so the user can reverse it.
