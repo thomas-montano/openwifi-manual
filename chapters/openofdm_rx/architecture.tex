@@ -4,10 +4,10 @@
 
 \srcf{dot11.v} instantiates every stage and holds the receive state machine. The stages pass samples with a data bus and a one-cycle strobe. The state machine enables and resets each stage at packet boundaries, chooses which samples reach the decoder, and tells the decoder how many bits to expect. \Cref{fig:orx-datapath} shows the stages in signal-flow order. The numbers match \cref{sec:orx-stage-power} to \cref{sec:orx-stage-watchdog}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/datapath}
-  \caption[Receive datapath]{Receive datapath. Stages 13 to 15 take the bytes of stage 12 in the order the packet carries them: stage 13 the signal fields, stage 14 the delimiters of an A-MPDU, stage 15 the data. After each MPDU of an A-MPDU the state machine returns from stage 15 to stage 14. Stages 16 and 17 run beside the datapath. Stage 16 takes the rate and length from stage 13 and drives only output ports, which go to \module{xpu}. Stage 17 watches the input samples and power trigger (1), the CFO estimate (3), the equalizer output (7) and the header fields (13 and 14). Its reset clears stages 1 to 15, but not stage 16 (\src{dot11.v}{531}). Every block except \texttt{viterbi\_v7\_0} is a Verilog file of the IP.}
+  \caption[Receive datapath]{Receive datapath. Stage 13 parses signal fields, stage 14 A-MPDU delimiters and stage 15 data. After each MPDU the flow returns from stage 15 to stage 14. Stage 16 sends the PHY length to \module{xpu}. Stage 17 watches stages 1, 3, 7, 13 and 14, and resets stages 1 to 15 but not stage 16 (\src{dot11.v}{531}). Every block except \texttt{viterbi\_v7\_0} is a Verilog file of the IP. Shared resources are covered in \cref{sec:orx-addstage}.}
   \label{fig:orx-datapath}
 \end{figure}
 
@@ -51,11 +51,11 @@
   CFO value (\sig{phase_offset}, \port{phase_offset_taken}) & 16-bit signed phase step per sample in radians times $2^9$, with the sign that corrects the offset. One LSB is $20\,\mathrm{MHz}/(2\pi \cdot 2^9) \approx 6217$\,Hz of CFO. & \srcr{sync_long.v}{423}{426}, \src{rot_after_fft.v}{40} \\
   Rotation LUT & 512 entries of $\{\cos, \sin\}$ times $2^{11}$, 16 bits each, addressed by an angle in $[0, \pi/4]$ (0 to 402). & \file{rot_lut.coe}, \src{common_defs.v}{6} \\
   atan LUT & 512 entries, $\arctan(i/512)$ times $2^9$, 9 bits. & \file{atan_lut.coe}, \srcr{phase.v}{28}{42} \\
-  Complex product & 16-bit by 16-bit inputs, 32-bit outputs. The full product needs 33 bits, and the core returns the full product with its LSB removed, that is $\lfloor x/2 \rfloor$, as the model comment in \src{ofdm_decoder.v}{99} states. Latency 3 cycles. & \file{complex_multiplier.xci} \\
-  Rotator output & $x \cdot e^{j\varphi}/2$ because of the halved product. \module{sync_long} and \module{rot_after_fft} double it again. & \srcr{rotate.v}{45}{46}, \srcr{sync_long.v}{282}{283}, \srcr{rot_after_fft.v}{256}{257} \\
+  Complex product & 16-bit by 16-bit inputs, 32-bit outputs, latency 3 cycles. Provisional: the assumed truncation drops the LSB of the 33-bit full product, giving $\lfloor x/2 \rfloor$. See the open question below. & \file{complex_multiplier.xci}, \src{ofdm_decoder.v}{99} \\
+  Rotator output & Provisional: $x \cdot e^{j\varphi}/2$ if the complex product drops its LSB. \module{sync_long} and \module{rot_after_fft} double the result again. & \srcr{rotate.v}{45}{46}, \srcr{sync_long.v}{282}{283}, \srcr{rot_after_fft.v}{256}{257} \\
   FFT bins & 16-bit signed I and Q. The FFT input is 16 bits, the unscaled 23-bit output is cut to bits [22:7]. & \src{sync_long.v}{234} \\
   Channel estimate $H$, \port{csi} & 16-bit signed I and Q, same scale as the FFT bins. & \srcr{equalizer.v}{497}{536} \\
-  Equalizer output, \port{equalizer} & 16-bit signed I and Q. 1024 is a unit amplitude (\vdef{CONS_SCALE_SHIFT} = 10), which matches the demodulator constants. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
+  Equalizer output, \port{equalizer} & 16-bit signed I and Q. The intended unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. Confirming this scale depends on the complex-product question below. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
   Soft bit & 3 bits, offset binary: 0 is a confident 0, 7 a confident 1. & \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
   LLR weight & 34-bit unsigned $\lfloor 4\,|H|^2 / \max(1, \lfloor \sigma^2/128 \rfloor) \rfloor$. & \srcr{ofdm_decoder.v}{93}{101} \\*
   \port{rssi_half_db} & 11-bit signed, 0.5 dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
@@ -63,7 +63,7 @@
 \end{longtable}
 }
 
-The halved product is an inference from a model comment, not from the configuration alone. The rest of this section uses it because it makes the scale factors in \module{sync_long}, \module{rot_after_fft} and \module{equalizer} consistent. The legacy ISE configuration of the same core, \srcf[verilog/coregen/]{complex_multiplier.xco}, took bits [31:0] of the full product (\texttt{outputwidthhigh=31}, \texttt{outputwidthlow=0}) and so did not halve it. The doubling in \module{sync_long} and \module{rot_after_fft} fits a halving that came with the move to Complex Multiplier 6.0. \todo{Confirm that the Complex Multiplier 6.0 configuration (OutputWidth 32, Truncate) returns the 33-bit full product with its LSB removed. Check \file{equalizer_out.txt} of \module{dot11_tb}: the BPSK L-SIG points should sit near $\pm 1024$ on I.}
+The halved product is an inference from a model comment, not from the configuration alone. The scale factors in \module{sync_long}, \module{rot_after_fft} and \module{equalizer} are consistent with it. \todo{Confirm that the Complex Multiplier 6.0 configuration (OutputWidth 32, Truncate) returns the 33-bit full product with its LSB removed. Check \file{equalizer_out.txt} of \module{dot11_tb}: the BPSK L-SIG points should sit near $\pm 1024$ on I.}
 
 % ---------------------------------------------------------------- stage 1
 \subsection{Stage 1: power trigger}
@@ -71,7 +71,7 @@ The halved product is an inference from a model comment, not from the configurat
 
 \stagefield{Purpose} Start the receiver only when the input power is above a threshold.
 
-\stagefield{Algorithm} $\mathit{power\_trigger} = (\mathit{rssi\_half\_db} \ge \mathit{power\_thres})$, with both operands registered once (\srcr{dot11.v}{617}{618}, \src{dot11.v}{292}). In \state{S_WAIT_POWER_TRIGGER} a high \sig{power_trigger} starts the short preamble search. In \state{S_SYNC_SHORT} a low one aborts it (\srcr{dot11.v}{641}{656}). Later states ignore it (\srcr{dot11.v}{683}{687}). \file{power_trigger.v}, the amplitude detector of the original design, is not instantiated.
+\stagefield{Algorithm} $\mathit{power\_trigger} = (\mathit{rssi\_half\_db} \ge \mathit{power\_thres})$, with both operands registered once (\srcr{dot11.v}{617}{618}, \src{dot11.v}{292}). In \state{S_WAIT_POWER_TRIGGER} a high \sig{power_trigger} starts the short preamble search. In \state{S_SYNC_SHORT} a low one aborts it (\srcr{dot11.v}{641}{656}). Later states ignore it (\srcr{dot11.v}{683}{687}).
 
 \stagefield{Inputs} \port{rssi_half_db}, \regf{2}{10:0} or the latched \port{para_rx_sensitivity_th} (\src{openofdm_rx.v}{148}).
 
@@ -98,7 +98,7 @@ The halved product is an inference from a model comment, not from the configurat
   C[n] = \frac{1}{16}\sum_{i=0}^{15} s[n-i]\, s^*[n-i-16], \qquad
   P[n] = \frac{1}{16}\sum_{i=0}^{15} |s[n-i]|^2,
 \end{equation*}
-a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had each sign of I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO, unlike the original design.
+a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had each sign of I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO.
 
 \stagefield{Inputs} \port{sample_in}, \port{sample_in_strobe}, \sig{min_plateau}, \sig{threshold_scale}.
 
@@ -329,7 +329,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Decode the rate 1/2, constraint length 7 convolutional code.
 
-\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The input is delayed by one cycle. A TODO comment calls this a temporary fix for the ready timing (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
+\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The input is delayed by one cycle (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
 
 \stagefield{Inputs} Decoder input pairs, erase flags.
 
@@ -339,7 +339,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Latency} \todo{Latency of the \sigfmt{viterbi_v7_0} core (Viterbi Decoder 9.1, parallel, traceback 84). The \file{.xci} file does not state it. Read it from the IP customization report or measure it in simulation.}
 
-\stagefield{Throughput} One input pair and one decoded bit per cycle. \module{ofdm_decoder} ignores the \sigfmt{s_axis_data_tready} output of the core (\srcr{ofdm_decoder.v}{206}{209}, TODO comment at \src{ofdm_decoder.v}{308}). A core configuration that can stall needs \module{ofdm_decoder} to honor it.
+\stagefield{Throughput} One input pair and one decoded bit per cycle. \module{ofdm_decoder} ignores the \sigfmt{s_axis_data_tready} output of the core (\srcr{ofdm_decoder.v}{206}{209}). A core configuration that can stall needs \module{ofdm_decoder} to honor it.
 
 \stagefield{Configuration} None.
 
@@ -468,9 +468,9 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 15-bit symbol count, at most 20166 per the comment at \src{dot11.v}{112}. 20-bit bit count, of which \port{n_bit_in_last_sym} carries bits [9:0].
 
-\stagefield{Latency} 1 cycle when $N_\mathrm{SYM} = 1$, otherwise $N_\mathrm{SYM} + 1$ cycles after the start condition: one per subtraction and one to set \port{phy_len_valid}.
+\stagefield{Latency} $N_\mathrm{SYM}$ cycles including the start condition, or $N_\mathrm{SYM} - 1$ cycles after it. The start cycle handles a one-symbol packet directly. Every later cycle either subtracts $N_\mathrm{DBPS}$ or asserts \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
 
-\stagefield{Throughput} Once per packet, $N_\mathrm{SYM} + 1$ cycles, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
+\stagefield{Throughput} Once per packet, $N_\mathrm{SYM}$ cycles, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
 
 \stagefield{Configuration} None.
 
@@ -528,7 +528,7 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
 
 \Cref{fig:orx-fsm} shows the state machine of \srcf{dot11.v} and \cref{tab:orx-states} describes each state. The state codes are in \srcr{common_params.v}{29}{45}. A reset forces \state{S_WAIT_POWER_TRIGGER} from any state (\srcr{dot11.v}{545}{613}), and an unknown code returns there as well (\srcr{dot11.v}{1181}{1185}).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/statemachine}
   \caption[Receive state machine of \texttt{dot11.v}]{Receive state machine of \texttt{dot11.v}. Blue states acquire and parse, green states carry data, orange states are errors. A circled number is a jump to that state.}
@@ -593,7 +593,6 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
   10 & \sigfmt{E_HT_WRONG_RSVD} & HT-SIG reserved bit is 0. \\
   11 & \sigfmt{E_UNSUPPORTED_STBC} & HT STBC not zero. \\
   12 & \sigfmt{E_UNSUPPORTED_FEC} & HT LDPC. \\
-  13 & \sigfmt{E_UNSUPPORTED_SGI} & Never set. The check is commented out (\srcr{dot11.v}{932}{935}). \\
   14 & \sigfmt{E_UNSUPPORTED_SPATIAL} & HT extension spatial streams not zero. \\
   15 & \sigfmt{E_HT_WRONG_TAIL} & HT-SIG tail not zero. \\
   16 & \sigfmt{E_HT_AMPDU_WARN} & Invalid A-MPDU delimiter, retrying. \\

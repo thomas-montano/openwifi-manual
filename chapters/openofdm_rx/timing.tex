@@ -2,14 +2,14 @@
 \section{Timing}
 \label{sec:orx-timing}
 
-Cycle counts are in aclk cycles. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \srcf{dot11.v} and have not been captured from a simulation. The packet-level figure is not to scale.
+Cycle counts are in aclk cycles. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \srcf{dot11.v} and have not been captured from a simulation. The packet-level figures show event order and are not to scale.
 
 \subsection{Normal packet}
 \label{sec:orx-timing-normal}
 
 \Cref{fig:orx-wave-packet} shows the port activity for a legacy packet with a RATE other than 6 Mb/s. \Cref{tab:orx-milestones} gives the exact rule for each event.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_packet}
   \caption[Port activity for a legacy packet]{Port activity for a legacy packet, not to scale. The receiver lags the air by the pipeline latency.}
@@ -34,7 +34,7 @@ Cycle counts are in aclk cycles. Registered outputs are drawn changing at the ri
   \port{phase_offset_taken} valid & With \port{long_preamble_detected}. & \srcr{sync_long.v}{423}{428} \\
   L-SIG bytes & After the L-SIG symbol has passed the FFT, the equalizer and the decoder. & \cref{sec:orx-latency} \\
   Header strobe & Legacy, RATE not 6 Mb/s: 3 cycles after the third L-SIG byte. Other cases in \cref{tab:orx-hdr-variants}. & \cref{sec:orx-timing-header} \\
-  \port{phy_len_valid} & At most $N_\mathrm{SYM} + 1$ cycles after the legacy header strobe, or after leaving \state{S_CHECK_HT_SIG} for HT. & \srcr{phy_len_calculation.v}{94}{112} \\
+  \port{phy_len_valid} & $N_\mathrm{SYM}$ cycles including the legacy header strobe, or the cycle that leaves \state{S_CHECK_HT_SIG} for HT. & \srcr{phy_len_calculation.v}{94}{112} \\
   \port{fcs_out_strobe} & 2 cycles after the last byte of the PSDU or MPDU. & \cref{sec:orx-timing-fcs} \\*
   \port{demod_is_ongoing} falls & 2 cycles after \port{fcs_out_strobe}. & \src{dot11.v}{629} \\
   \bottomrule
@@ -46,7 +46,7 @@ Cycle counts are in aclk cycles. Registered outputs are drawn changing at the ri
 
 For a legacy packet with a RATE other than 6 Mb/s, \port{pkt_header_valid} and \port{pkt_header_valid_strobe} are high together for exactly one cycle, $A{+}3$, where $A$ is the cycle in which the third L-SIG byte is on \port{byte_out} with \port{byte_out_strobe} high. \port{pkt_len} and \port{pkt_rate} hold the L-SIG values from $A{+}2$ (\cref{fig:orx-wave-header}).
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_header}
   \caption[Header valid for a legacy packet]{Header valid for a legacy packet with a RATE other than 6 Mb/s. \sigfmt{byte_count} increments the cycle after each byte (\srcr{dot11.v}{720}{742}). \state{S_CHECK_SIGNAL} sets the flags (\srcr{dot11.v}{775}{778}) and \state{S_DECODE_DATA} clears them (\srcr{dot11.v}{1109}{1110}).}
@@ -75,16 +75,34 @@ In every case the header strobe falls in the first cycle of \state{S_DECODE_DATA
 \end{longtable}
 }
 
+\Cref{fig:orx-wave-ht} compares the two cases that use the QBPSK test. State 9 appears only when the state machine skips the HT-STF.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_rx/wave_ht}
+  \caption[Header timing for legacy 6 Mb/s and HT]{Header timing for legacy 6 Mb/s and non-aggregated HT, not to scale. The QBPSK test in state 5 selects the path. The header strobe follows that test for legacy 6 Mb/s, or the HT-LTF for HT (\srcr{dot11.v}{790}{825}, \srcr{dot11.v}{969}{1002}).}
+  \label{fig:orx-wave-ht}
+\end{figure}
+
 \subsection{End of packet and FCS}
 \label{sec:orx-timing-fcs}
 
 Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, on \port{byte_out_strobe}. \port{byte_count} reaches \port{pkt_len} at $B{+}1$. \port{fcs_out_strobe} and \port{fcs_ok} are valid at $B{+}2$. The state machine is in \state{S_DECODE_DONE} at $B{+}2$ and back in \state{S_WAIT_POWER_TRIGGER} at $B{+}3$, and \port{demod_is_ongoing} falls at $B{+}4$ (\cref{fig:orx-wave-fcs}). When more MPDUs follow, the state at $B{+}2$ is \state{S_MPDU_PAD} instead and \port{demod_is_ongoing} stays high.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_fcs}
   \caption[End of a packet and FCS result]{End of a packet. The CRC register takes the last byte at the edge after $B$ (\src{dot11.v}{337}), and \state{S_DECODE_DATA} compares it in $B{+}1$ (\srcr{dot11.v}{1127}{1137}). \port{fcs_ok} is drawn for a correct FCS. For a wrong FCS it stays at 0.}
   \label{fig:orx-wave-fcs}
+\end{figure}
+
+\Cref{fig:orx-wave-ampdu} shows two MPDUs. Each valid delimiter produces a header strobe and a new \port{pkt_len}. Each MPDU produces its own FCS strobe. Padding can occupy zero to three bytes.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_rx/wave_ampdu}
+  \caption[A-MPDU header and FCS events]{A-MPDU header and FCS events for two MPDUs, not to scale. State 11 parses a delimiter, state 12 an MPDU and state 13 the padding. \port{ht_aggr_last} is set with the last MPDU header and cleared in state 16 (\srcr{dot11.v}{1004}{1164}).}
+  \label{fig:orx-wave-ampdu}
 \end{figure}
 
 \subsection{Failure paths}
@@ -100,7 +118,7 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
   \item \textbf{Synchronization timeouts.} Losing \sig{power_trigger} in \state{S_SYNC_SHORT}, or more than 320 samples in \state{S_SYNC_LONG}, returns to \state{S_WAIT_POWER_TRIGGER}. No port strobes, and \port{demod_is_ongoing} never rises.
 \end{itemize}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_fail}
   \caption[Failure paths]{Failure paths. (a) L-SIG check failure: one strobe with \port{pkt_header_valid} low. (b) HT-SIG CRC failure: the same, from \state{S_CHECK_HT_SIG_CRC}. (c) Unsupported HT-SIG: one \port{ht_unsupport} pulse and no strobe. (d) Watchdog event 0: the reset takes effect at the edge after the event, and \port{demod_is_ongoing} is high for one cycle only.}
@@ -135,7 +153,7 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
   \module{demodulate} & 4 & \src{demodulate.v}{256} \\
   \module{descramble}, \module{bits_to_bytes}, \module{crc32} & 1 each & \srcf{descramble.v}, \srcf{bits_to_bytes.v}, \srcf{crc32.v} \\
   HT-SIG CRC check & 36 & \srcr{dot11.v}{876}{905} \\
-  \module{phy_len_calculation} & at most $N_\mathrm{SYM} + 1$ & \srcr{phy_len_calculation.v}{94}{112} \\*
+  \module{phy_len_calculation} & $N_\mathrm{SYM}$ cycles including the start cycle & \srcr{phy_len_calculation.v}{94}{112} \\*
   \sigfmt{xfft_v9}, \module{viterbi_v7_0} & open, see stages 4 and 11 & \file{.xci} files \\
   \bottomrule
 \end{longtable}
@@ -160,10 +178,10 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   \midrule
   \endhead
   Sample spacing & 5 cycles per sample at 20 Msps (\hwsrc{ip/board_def.v}{11}). & 5 cycles, by the L-LTF correlator (stage 3). & None. \\
-  FFT input & 400 cycles per symbol, 360 with short GI. & 65 cycles per window (stage 4). & 295 cycles or more. \\
-  Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & About 30 cycles at MCS 7 with short GI, if symbols reach the equalizer one symbol time apart. \\
+  FFT input & 400 cycles per symbol, 360 with short GI. & 65 cycles per window (stage 4). & 335 cycles with long GI, 295 with short GI. \\
+  Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & $360 - 64 - 261 = 35$ cycles at MCS 7 with short GI, if symbols reach the equalizer one symbol time apart. \\
   ACK, CTS and Block ACK & \module{xpu} starts the response $(W - r) \times 0.1$\,\textmu s after \port{fcs_out_strobe} (\hwsrc{ip/xpu/src/tx_control.v}{271}, \hwsrcr{ip/xpu/src/tx_control.v}{455}{457}). $W$ is \module{xpu} \sigfmt{slv_reg18}, 51 in both bands (\drvsrc[driver/xpu/]{xpu.c}{392}). $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}, at most 25 (\hwsrcr{ip/xpu/src/xpu.v}{337}{339}). & The latency from the end of the frame at \port{sample_in} to \port{fcs_out_strobe}, the open question above. $W$ was calibrated against it on hardware. & 2.6\,\textmu s (260 cycles) for a last symbol of 260 bits, more for shorter ones. \\*
-  PHY length & Until \port{fcs_out_strobe}, when \module{xpu} locks the ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{321}, \hwsrc{ip/xpu/src/tx_control.v}{350}). & $N_\mathrm{SYM} + 1$ cycles after the header (stage 16). & Almost the whole data field. \\
+  PHY length & Until \port{fcs_out_strobe}, when \module{xpu} locks the ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{321}, \hwsrc{ip/xpu/src/tx_control.v}{350}). & $N_\mathrm{SYM}$ cycles including the header cycle (stage 16). & Almost the whole data field. \\
   \bottomrule
 \end{longtable}
 }

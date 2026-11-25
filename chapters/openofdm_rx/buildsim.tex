@@ -19,16 +19,13 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
   \midrule
   \endhead
   \file{verilog/*.v} & RTL. The Vivado project uses the files listed in \srcr[]{openofdm_rx.tcl}{276}{323}, plus \srcf{common_params.v}, which the modules include. \\
-  \file{verilog/power_trigger.v}, \file{running_sum.v}, \file{rate_to_idx.v}, \file{intf_64bit.v}, \file{viterbi.v}, \file{rand_gen.v} & Not part of the build. \file{power_trigger.v} and \file{viterbi.v} are left over from the USRP design. Editing them has no effect. \\
-  \file{verilog/dot11_tb.v}, \file{verilog/dot11_side_ch_tb.v}, \file{verilog/rand_gen_tb.v} & Testbenches. Only \file{dot11_tb.v} is in the project. \\
+  \file{verilog/dot11_tb.v} & Receiver testbench, with \module{dot11} as the device under test. \\
   \file{verilog/Xilinx/zynq/}, \file{verilog/Xilinx/zynquplus/} & Sub-IP \file{.xci} files and LUT \file{.coe} files, one set per device family. \\
   \file{verilog/coregen/div_gen_new_ip_core_zynq/}, \file{verilog/coregen/div_gen_new_ip_core_zynquplus/} & The \sigfmt{div_gen} divider, packaged as a small IP with a block design. \\
-  \file{verilog/coregen/} (other files) & ISE-era cores from the USRP design. Not used. \\
   \srcf[]{openofdm_rx.tcl}, \srcf[]{parse_board_name.tcl}, \srcf[]{create_vivado_proj.sh}, \srcf[]{get_git_rev.sh} & Project creation and generated macros. \\
   \srcf[]{openofdm_rx_sim_iq_file.tcl}, \srcf[]{openofdm_rx_sim_iq_file_batch.tcl} & Scripted simulation. \\
-  \file{testing_inputs/} & I/Q test vectors (\cref{sec:orx-vectors}). \\
-  \file{scripts/} & Python tools from the USRP design: LUT generators, a floating-point reference decoder, converters. \\*
-  \file{docs/source/} & Original documentation. Background only. \\
+  \file{testing_inputs/simulated/} & I/Q test vectors (\cref{sec:orx-vectors}). \\
+  \srcf[scripts/]{gen_deinter_lut.py} & Generates the deinterleaver ROM. \\*
   \bottomrule
 \end{longtable}
 }
@@ -101,6 +98,10 @@ The script passes the arguments to Vivado unquoted (\src[]{create_vivado_proj.sh
 \subsection{Packaging into an openwifi bitstream}
 \label{sec:orx-package}
 
+\begin{warnbox}
+In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the source tree, and \file{openofdm_rx.tcl} appends to it. Macros from an earlier run stay in effect, for example \vdef{HAS_OLD_SOFT_BITS_METHOD} from a \texttt{zcu102\_fmcs2} build in a later \texttt{zed\_fmcs2} build. Delete the file before you switch boards or macros.
+\end{warnbox}
+
 \Needspace{9\baselineskip}% keep this lead-in with the block below
 The board flow packages every openwifi core, \texttt{openofdm\_rx} first, and then builds the top level:
 
@@ -117,10 +118,6 @@ cd boards/zed_fmcs2
   \item \file{package_ip_complex.tcl} changes to \file{ip/openofdm_rx}, sources \file{openofdm_rx.tcl} with the board name as only argument, and packages the project as \texttt{user.org:user:openofdm\_rx:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{14}{24}).
   \item \file{ip_repo_gen.tcl} appends \file{ip_config/openofdm_rx_pre_def.v} to the packaged copy of the macro file (\hwsrcr{boards/ip_repo_gen.tcl}{93}{95}) and then builds the design (\hwsrc{boards/ip_repo_gen.tcl}{105}).
 \end{enumerate}
-
-\begin{warnbox}
-In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the source tree, and \file{openofdm_rx.tcl} appends to it. Macros from an earlier run stay in effect, for example \vdef{HAS_OLD_SOFT_BITS_METHOD} from a \texttt{zcu102\_fmcs2} build in a later \texttt{zed\_fmcs2} build. Delete the file before you switch boards or macros.
-\end{warnbox}
 
 \subsection{zynq and zynquplus sub-IP}
 \label{sec:orx-subip}
@@ -174,6 +171,13 @@ In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the so
 
 \texttt{fpga\_size\_flag} = 1 adds \vdef{HAS_OLD_SOFT_BITS_METHOD} (\srcr[]{openofdm_rx.tcl}{71}{76}).
 
+Use the vendor handbooks for core handshakes, latency and configuration details: \href{https://docs.amd.com/r/en-US/pg109-xfft}{FFT (PG109)}, \href{https://docs.amd.com/r/en-US/pg027-viterbi}{Viterbi Decoder (PG027)}, \href{https://docs.amd.com/r/en-US/pg104-complex-multiplier}{Complex Multiplier (PG104)}, \href{https://docs.amd.com/r/en-US/pg151-div-gen}{Divider Generator (PG151)} and \href{https://docs.amd.com/r/en-US/pg058-blk-mem-gen}{Block Memory Generator (PG058)}. Select the document version that matches the core version in \cref{tab:orx-subip}.
+
+\subsection{Resource use and timing slack}
+\label{sec:orx-resources}
+
+No synthesis or implementation results are recorded for the two device families. \todo{Measure resource use and worst negative slack for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, achieved frequency and worst negative slack. These facts are not established by the source files.}
+
 \subsection{Testbenches}
 \label{sec:orx-tb}
 
@@ -207,14 +211,14 @@ In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the so
 \end{longtable}
 }
 
-The testbench reads one line of the I/Q file per sample: every 5 clocks at 100 MHz, 10 at 200 MHz, 12 at 240 MHz and 20 at 400 MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}). \srcf{dot11_side_ch_tb.v} adds \module{side_ch} and defines its own \vdef{SAMPLE_FILE} (\src{dot11_side_ch_tb.v}{176}). Its project script is stale (\cref{sec:orx-legacyflows}).
+The testbench reads one line of the I/Q file per sample: every 5 clocks at 100 MHz, 10 at 200 MHz, 12 at 240 MHz and 20 at 400 MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}).
 
 \subsection{Test vectors}
 \label{sec:orx-vectors}
 
-\file{testing_inputs/} has three groups. \file{simulated/} holds generated packets, named by mode, rate, length and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54 Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files are named for a good packet and three failure cases: wrong L-SIG, wrong HT-SIG and unsupported HT. \file{conducted/} and \file{radiated/} hold USRP N210 captures. In the conducted setup the USRP was cabled to a TP-LINK WDR3500 access point (\file{testing_inputs/conducted/readme.txt}).
+\file{testing_inputs/simulated/} holds generated packets, named by mode, rate, length and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54 Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files cover a good packet and three failure cases: wrong L-SIG, wrong HT-SIG and unsupported HT.
 
-\srcf{dot11_tb.v} reads only the \file{*_openwifi.txt} files: one sample per line, I and Q as decimal integers. A line that does not hold exactly two numbers is a metadata line, whose eighth number sets \sigfmt{Fc_in_MHz} (\srcr{dot11_tb.v}{288}{301}). The \file{.dat} files are raw interleaved 16-bit samples, and the other \file{.txt} files in \file{conducted/} hold hex.
+\srcf{dot11_tb.v} reads the \file{*_openwifi.txt} files with one sample per line, I and Q as decimal integers. A line that does not hold exactly two numbers is a metadata line, whose eighth number sets \sigfmt{Fc_in_MHz} (\srcr{dot11_tb.v}{288}{301}).
 
 \Needspace{14\baselineskip}% keep this warning with the listing it introduces
 \begin{warnbox}
@@ -311,12 +315,3 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
 }
 
 The other dump files hold further internal values of the stages. Each \texttt{\$fwrite} in \srcr{dot11_tb.v}{409}{668} names its condition. To test a replacement for stage $n$ on its own, drive it from the dump of the stage before it and compare its output with the dump of stage $n$. The sample index at the start of each line shows any change in latency.
-
-\subsection{Legacy flows that do not work}
-\label{sec:orx-legacyflows}
-
-\begin{itemize}
-  \item \file{verilog/Makefile} and \file{verilog/dot11_modules.list} are the Icarus Verilog flow of the USRP design. The module list names files that are not in the tree, such as \file{moving_avg.v}, \file{delay_sample.v} and \file{usrp2/setting_reg.v}, and ISE 12.2 library paths. The current RTL needs Vivado IP and XPM macros, so \texttt{make} does not build it. \file{scripts/test.py} drives this flow.
-  \item \srcf[]{openofdm_rx_side_ch_sim_ultra_scale.tcl} adds files from \file{../openofdminternal/} and \file{../openwifi-hw/ip_repo/}, which do not exist next to the submodule, and files that are gone, such as \file{delay_sample.v} and \file{moving_avg.v} (\srcr[]{openofdm_rx_side_ch_sim_ultra_scale.tcl}{153}{195}).
-  \item The Python scripts in \file{scripts/} date from the USRP design: \srcf[]{requirements.txt} pins \texttt{numpy==1.11.2} and \texttt{wltrace==1.1.1}. \file{decode.py} reads the binary \file{.dat} files, not the text vectors.
-\end{itemize}

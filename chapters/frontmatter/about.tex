@@ -16,7 +16,6 @@ The title page lists the commits this manual was written from. When two sources 
   \item The RTL of the core, for example \file{verilog/*.v} in the \texttt{openofdm} repository.
   \item The Tcl and shell build scripts.
   \item Comments in the code.
-  \item The original openofdm documentation in \file{docs/source/*.rst}. It describes the 2017 USRP N210 design. This manual uses it for algorithm background only and checks every number and signal name against the RTL.
 \end{enumerate}
 
 Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard matters, the text cites the clause of IEEE Std 802.11-2020 (Clause 17 for the OFDM PHY, Clause 19 for the HT PHY) and explains only what the hardware does.
@@ -36,7 +35,7 @@ Facts that the code does not establish are marked as open questions (see below).
   aclk & The AXI clock of a core. One cycle is one rising edge of this clock. Latencies are in aclk cycles unless the chapter names another clock. \\
   $A$, $A{+}1$, \ldots & Cycle numbers in timing descriptions. $A{+}1$ is the cycle after $A$. \\
   0x14 & A hexadecimal number. Register offsets are byte offsets from the base address of the core. \\*
-  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The text after the marker says what is unknown and where the author looked. Every open question also appears in \cref{app:openquestions}. \\
+  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The marker links to \cref{app:openquestions}, which says what is unknown, where the author looked and what would settle it. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

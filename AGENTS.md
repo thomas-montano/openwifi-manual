@@ -22,7 +22,7 @@ The test is this: an engineer with a specific question finds the answer in under
 The manual holds every fact a developer needs, and nothing that slows down finding it. Both halves are requirements.
 
 - **Complete.** A reader never needs the RTL to answer a question about the ports, registers, states, timing, number formats, budgets, build or change procedures of a core. Where the manual cannot answer, an open question says so. Read the source in full so that gaps are found, not guessed.
-- **Not verbose.** State each fact once, in the shortest form that is still exact. A table row beats a sentence, and a sentence beats a paragraph. Cut sentences that add no fact, background the reader cannot act on, and any account of how the manual was written. Do not restate the 802.11 standard. Cite the clause and explain what the hardware does.
+- **Not verbose.** State each fact once, in the shortest form that is still exact. A table row beats a sentence, and a sentence beats a paragraph. Cut sentences that add no fact, background the reader cannot act on, and any account of how the manual was written. Leave out unused files, commented-out code and repository history unless they affect a current build, simulation, interface or debug procedure. Do not restate the 802.11 standard. Cite the clause and explain what the hardware does.
 - **Layered.** The quick reference answers the common questions. A summary table at the start of a section answers most of the rest, and the detail follows it. Put each fact where readers will look for it, and point to it with `\cref` from everywhere else. Only the quick reference repeats values, on purpose.
 
 ## Sources of truth
@@ -198,12 +198,12 @@ Every core chapter has these parts, in this order. Change the outline only where
 4. **Register map**: a summary table, then for each register its offset, access, reset value, every bit field, the RTL signal each field drives, and how the driver uses it, with values. Name the slots that are free for new registers.
 5. **Architecture**: one subsection per processing stage in signal-flow order, a table of number formats, and the state machine as a diagram and a state table. Every stage uses the same fields in this order: Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput, Configuration, Source. Throughput is the number of clock cycles the stage needs per input sample or item, compared with the number available (5 cycles per sample at 100 MHz and 20 Msps).
 6. **Timing**: waveforms and milestone tables for the normal case and for every failure path, the latency of each block, the end-to-end latency, and the budgets the system sets. A budget states the deadline, who sets it, how much the core uses and the margin. An example is the time from the end of a frame on the air to the FCS result, which `xpu` needs to send an ACK within SIFS.
-7. **Build and simulation**: source tree, generated files, project creation, packaging into the bitstream, sub-IP for each device family, resource use and timing slack for each device family (with the Vivado version they came from), testbenches, test vectors, how to run a simulation, expected output, dump files, and flows that no longer work. It ends with the regression a change must pass before it is submitted: every test vector with its expected result, the commands to run them in batch, and the checks on a board.
+7. **Build and simulation**: source tree, generated files, project creation, packaging into the bitstream, sub-IP for each device family, resource use and timing slack for each device family (with the Vivado version they came from), testbenches, test vectors, how to run a simulation, expected output and dump files.
 8. **Developer guide**: RTL conventions of the core (naming, reset style, stream handshake, debug attributes), step-by-step procedures (add a register through to the driver and `sdrctl`, add or replace a stage, tune, debug a failure), change impact on neighboring cores (one table: for each output, which consumers depend on it and what they assume), and known limitations and gotchas collected from code comments and TODOs.
 
 The appendices are shared by all chapters: glossary, open questions and revision history.
 
-The `openofdm_rx` chapter still lacks resource use and timing slack, and the regression with expected results for every test vector. Both need Vivado runs. Add them only when the user asks. If a task shows that a chapter is missing another part of the contract, report it instead of adding it.
+The `openofdm_rx` chapter still lacks resource use and timing slack, which need Vivado runs. Add them only when the user asks. If a task shows that a chapter is missing another part of the contract, report it instead of adding it.
 
 ## Adding a core
 

@@ -93,7 +93,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} \sigfmt{hw_init} writes 1 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101}), which forces HT smoothing and leaves every other control at its default. The comment on that line says ``bit1 of slv\_reg1'', but the value 1 sets bit 0.
+\paragraph{Driver use.} \sigfmt{hw_init} writes 1 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101}), which forces HT smoothing and leaves every other control at its default.
 
 % ------------------------------------------------------------------ reg 2
 \subsection{Register 2 (0x08): power threshold and DC watchdog threshold}
@@ -256,7 +256,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort. Before commit \texttt{b91aacc} the slices were 4 bits wide (\cref{tab:orx-commits}).
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\paragraph{Driver use.} The driver has a read function (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{40}{42}). Its only caller is commented out (\drvsrc{sdr.c}{1027}). The openwifi wiki uses a frozen value of this register as the sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). To decode it on the board:
+\paragraph{Driver use.} Read this register with \texttt{sdrctl}. The openwifi wiki uses a frozen value as a sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). To decode it on the board:
 
 \begin{lstlisting}[style=shell]
 v=0x$(./sdrctl dev sdr0 get reg rx 20 | awk '/reg  val/ {print $3}')

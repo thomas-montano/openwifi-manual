@@ -198,9 +198,8 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \vdef{CLK_SPEED_100M}, \texttt{\_200M}, \texttt{\_240M}, \texttt{\_400M} & pre\_def (\srcr[]{openofdm_rx.tcl}{57}{67}) & Testbench clock only (\srcr{dot11_tb.v}{257}{285}). \\
   \vdef{BETTER_SENSITIVITY} & pre\_def (\src[]{openofdm_rx.tcl}{69}) & Testbench only. Sets the detection threshold scale of \module{dot11_tb} to 1 (\srcr{dot11_tb.v}{9}{13}). \\
   \vdef{SAMPLE_FILE} & pre\_def (\srcr[]{openofdm_rx.tcl}{78}{85}) & Testbench I/Q input file. \\
-  Board name, for example \vdef{zed_fmcs2} & pre\_def (\src[]{openofdm_rx.tcl}{106}) & Not used by the RTL. \\
   \vdef{OPENOFDM_RX_GIT_REV} & git\_rev (\srcr[]{openofdm_rx.tcl}{130}{135}) & Value of \reg{31}. \\
-  \vdef{DEBUG_PRINT} & not generated & Enables \texttt{\$display} messages in \srcf{dot11.v}. Only the legacy \file{Makefile} sets it. \\
+  \vdef{DEBUG_PRINT} & not generated & Define it manually to enable \texttt{\$display} messages in \srcf{dot11.v}. \\
   \vdef{ATAN_LUT_LEN_SHIFT}, \vdef{ATAN_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 9. Phase scale and atan LUT size. Changing them requires a new \sig{PI} (\src{common_defs.v}{2}). \\
   \vdef{ROTATE_LUT_LEN_SHIFT}, \vdef{ROTATE_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 11. Rotation LUT address width and amplitude scale. \\*
   \vdef{CONS_SCALE_SHIFT} & \srcf{common_defs.v} & 10. Constellation scale of the equalizer output. \\

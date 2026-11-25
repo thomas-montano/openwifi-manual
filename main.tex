@@ -58,6 +58,8 @@
 \usepackage{array}
 \usepackage{booktabs}
 \usepackage{longtable}
+% [H] keeps each core figure at its reference point when it fits there.
+\usepackage{float}
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage{tikz}
@@ -248,8 +250,8 @@
 % Configuration, Source.
 \newcommand{\stagefield}[1]{\par\smallskip\noindent\textbf{#1.}\enspace}
 
-% Open questions. \todo{what is unknown, where you looked} prints a marker
-% and adds the text to the Open questions appendix automatically.
+% Open questions. \todo{what is unknown, where you looked} prints a linked
+% marker and adds the full text to the Open questions appendix automatically.
 \newcounter{todo}
 \makeatletter
 % Each entry is a group, so the core it sets with \owsetcorelocal stays local.
@@ -261,9 +263,17 @@
 \makeatother
 \NewDocumentCommand{\todo}{m}{%
   \refstepcounter{todo}%
-  {\color{owtodo}\textbf{[Q\thetodo]}\enspace #1}%
-  \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\textbf{Q\thetodo.}\enspace #1}%
+  \hypertarget{todo:\thetodo}{}%
+  \hyperlink{toq:\thetodo}{\color{owtodo}\textbf{[Q\thetodo]}}%
+  \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\hypertarget{toq:\thetodo}{}\protect\textbf{Q\thetodo.}\enspace #1}%
 }
+
+% \owtoday: the date of the compile run as day, month name and year, for
+% example 5 March 2027. Used on the title page.
+\newcommand*{\owtoday}{\the\day\space
+  \ifcase\month\or January\or February\or March\or April\or May\or June\or
+  July\or August\or September\or October\or November\or December\fi
+  \space\the\year}
 
 % ---------------------------------------------------------------- document
 \begin{document}
@@ -301,7 +311,7 @@
     openwifi-hw at \texttt{\HwCommitShort} pins the \texttt{ip/openofdm\_rx} submodule to \texttt{\OfdmPinCommitShort}, an ancestor of \texttt{\OfdmCommitShort}. \Cref{sec:orx-commits} lists the differences.
   \end{minipage}
   \vfill
-  {\small Written 25 November 2026\par}
+  {\small Written \owtoday\par}
 \end{titlepage}
 \pagenumbering{roman}
 

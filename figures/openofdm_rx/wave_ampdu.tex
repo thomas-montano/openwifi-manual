@@ -1,0 +1,11 @@
+% Packet-level A-MPDU event order with two MPDUs. Not cycle scale.
+% Header strobes follow valid delimiters. FCS strobes follow their MPDUs.
+\begin{tikztimingtable}[timing/slope=0.15,xscale=2.1,yscale=1.15,font=\scriptsize]
+  antenna (air)              & 1U 4D{delimiter 0} 6D{MPDU 0} 2D{PAD} 4D{delimiter 1} 6D{MPDU 1} 1U \\
+  state                      & 4D{11} 6D{12} 2D{13} 4D{11} 5D{12} 1D{16} 2D{0} \\
+  pkt\_header\_valid\_strobe & 4L 1H 11L 1H 7L \\
+  fcs\_out\_strobe           & 10L 1H 10L 1H 2L \\
+  pkt\_len                   & 4U 12D{MPDU 0 length} 4D{MPDU 1 length} 4U \\
+  ht\_aggr\_last             & 16L 5H 3L \\
+  demod\_is\_ongoing         & 24H \\
+\end{tikztimingtable}

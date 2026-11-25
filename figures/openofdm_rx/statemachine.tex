@@ -2,7 +2,7 @@
 % transitions in dot11.v:620-1186). A circled number is a connector to
 % that state. A reset (s00_axi_aresetn low, slv_reg0[0], or the watchdog)
 % forces state 0 from any state.
-\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+\begin{tikzpicture}[x=1.09cm,y=1cm,font=\scriptsize,
   st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=22mm,
              minimum height=8mm,inner sep=1.5pt,font=\tiny\ttfamily},
   err/.style={st,fill=owfillc},
@@ -65,9 +65,9 @@
 \draw[tr] (s11) to[loop below,looseness=4] node[lbl,below]{empty or bad delimiter} (s11);
 \node[con] (c11) at (0.85,-4) {16};
 \draw[tr] (s11) -- node[lbl,above=2pt]{bad, under\\8 bytes left} (c11);
-\draw[tr] (s12) -- node[lbl,above=1pt]{more\\MPDUs} (s13);
+\draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes remain} (s13);
 \draw[tr] (s13) -- node[lbl,left=1pt]{padding\\skipped} (s11);
-\node[con] (c12) at (5.5,-1.0) {16};
-\draw[tr] (s12.north west) -- node[lbl,left=1pt]{last byte} (c12);
+\node[con] (c12) at (6.6,-1.0) {16};
+\draw[tr] (s12.north) -- node[lbl,right=1pt]{last byte} (c12);
 \draw[tr] (s16) -- (s0);
 \end{tikzpicture}

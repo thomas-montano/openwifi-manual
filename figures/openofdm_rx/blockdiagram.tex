@@ -17,12 +17,12 @@
 \node[sub] (pt)  at (3.25,5.6) {power\\trigger};
 \node[sub] (ss)  at (4.75,5.6) {sync\_\\short};
 \node[sub,text width=11.5mm] (sl) at (6.25,5.6) {sync\_long\\+ FFT};
-\node[sub,text width=11.5mm] (ra) at (7.75,5.6) {rot\_after\\\_fft};
+\node[sub,text width=11.5mm] (ra) at (7.75,5.6) {rot\_after\_\\fft};
 \node[sub] (eq)  at (7.75,4.3) {equalizer};
-\node[sub] (od)  at (6.0,4.3)  {ofdm\_\\decoder};
-\node[sub] (fcs) at (4.25,4.3) {crc32\\(FCS)};
+\node[sub,text width=15mm] (od)  at (5.675,4.3) {ofdm\_decoder};
+\node[sub] (fcs) at (3.6,4.3) {crc32\\(FCS)};
 \node[sub] (fsm) at (3.6,2.6)  {state\\machine};
-\node[sub] (hc)  at (5.35,2.6) {ht\_sig\_\\crc};
+\node[sub,text width=14mm] (hc)  at (5.35,2.6) {ht\_sig\_crc};
 \node[sub,text width=13mm] (pl) at (7.35,2.6) {phy\_len\_\\calculation};
 \draw[arr] (pt) -- (ss);
 \draw[arr] (ss) -- (sl);
@@ -61,9 +61,9 @@
 
 % outputs
 \foreach \y in {6.1,5.0,3.9,2.9,1.9} {\draw[arr] (8.6,\y) -- (9.1,\y);}
-\node[outl] at (9.15,6.1) {\textbf{Status:} demod\_is\_ongoing, short\_preamble\_detected, long\_preamble\_detected};
-\node[outl] at (9.15,5.0) {\textbf{Header:} pkt\_header\_valid, pkt\_header\_valid\_strobe, pkt\_rate, pkt\_len, ht\_unsupport, ht\_aggr, ht\_aggr\_last, ht\_sgi};
-\node[outl] at (9.15,3.9) {\textbf{Bytes:} byte\_out, byte\_out\_strobe, byte\_count, fcs\_out\_strobe, fcs\_ok};
-\node[outl] at (9.15,2.9) {\textbf{Side channel:} csi, csi\_valid, equalizer, equalizer\_valid, ofdm\_symbol\_eq\_out\_pulse, phase\_offset\_taken};
-\node[outl] at (9.15,1.9) {\textbf{PHY length:} n\_ofdm\_sym, n\_bit\_in\_last\_sym, phy\_len\_valid};
+\node[outl] at (9.15,6.1) {\textbf{Status:} receive state and preamble flags};
+\node[outl] at (9.15,5.0) {\textbf{Header:} valid flags, rate, length and HT mode};
+\node[outl] at (9.15,3.9) {\textbf{Bytes:} decoded stream, byte count and FCS result};
+\node[outl] at (9.15,2.9) {\textbf{Side channel:} CSI, equalized constellation and CFO estimate};
+\node[outl] at (9.15,1.9) {\textbf{PHY length:} symbol count and final-symbol bits};
 \end{tikzpicture}

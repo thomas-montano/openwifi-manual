@@ -6,7 +6,7 @@
 
 The core decodes every packet it can detect. It does no address filtering and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
 
-The core grew out of the openofdm receiver written for the USRP N210 in 2017. The \texttt{dot11zynq} branch replaces the USRP setting registers with AXI4-Lite registers and adds LLR soft decoding weighted by the channel estimate, a signal watchdog, A-MPDU parsing, a post-FFT phase correction, side channel outputs and a PHY length calculator. \Cref{sec:orx-lineage} lists where the original documentation no longer applies.
+The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers. \Cref{sec:orx-commits} lists the differences between the commit documented here and the commit that openwifi-hw pins.
 
 \subsection{Supported modes and rates}
 \label{sec:orx-modes}
@@ -74,7 +74,7 @@ Supported features, with the RTL that implements them:
 
 \Cref{fig:orx-rxchain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 51 ports of \texttt{openofdm\_rx\_0}. The only ports left open are \port{para_valid} and \port{para_rx_sensitivity_th}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/rxchain}
   \caption[\texttt{openofdm\_rx} in the openwifi receive chain]{\texttt{openofdm\_rx} in the openwifi receive chain. Dashed boxes are outside the FPGA user logic.}
@@ -110,33 +110,6 @@ Supported features, with the RTL that implements them:
   \port{n_ofdm_sym}, \port{n_bit_in_last_sym}, \port{phy_len_valid} & \module{xpu}. \\
   \port{phase_offset_taken} & \module{side_ch} and \module{rx_intf}. \\*
   \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Lineage and differences from the original documentation}
-\label{sec:orx-lineage}
-
-The \file{docs/source/*.rst} pages describe the 2017 USRP N210 design. Use them for algorithm background only. \Cref{tab:orx-lineage} lists the points where they no longer match the RTL.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.38}L{0.44}@{}}
-  \caption{Original openofdm documentation compared with this IP.}\label{tab:orx-lineage}\\
-  \toprule
-  Topic & \file{docs/source} (USRP N210) & This IP \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Topic & \file{docs/source} (USRP N210) & This IP \\
-  \midrule
-  \endhead
-  Power trigger & \module{power_trigger} compares the I amplitude with a threshold (\src[docs/source/]{detection.rst}{15}) & An RSSI comparison inside \module{dot11} (\src{dot11.v}{292}). \file{power_trigger.v} is not instantiated. \\
-  Coarse CFO & Estimated from the short preamble with a lag of 16 (\srcr[docs/source/]{freq_offset.rst}{49}{58}) & Estimated from the L-LTF with a lag of 64 and a 32-sample average in \module{sync_long} (\srcr{sync_long.v}{126}{164}). \module{sync_short} only detects. \\
-  LTS correlation & 64 taps (\src[docs/source/]{sync_long.rst}{30}) & 32 taps in four passes of \module{stage_mult} (\srcr{sync_long.v}{532}{646}) \\
-  Configuration & USRP setting registers (\srcr[docs/source/]{setting.rst}{4}{29}) & AXI4-Lite registers, \cref{sec:orx-regs} \\
-  Soft decoding & Hard partition of the constellation & LLR weighted by $|H|^2/\sigma^2$ by default. The partition method is optional, see \regf{4}{4}. \\
-  Outputs & Bytes and FCS result & Also header flags, side channel data, PHY length and watchdog counters \\*
-  Simulation & Icarus Verilog through \file{verilog/Makefile} & Vivado simulator. The Makefile no longer builds (\cref{sec:orx-legacyflows}). \\
   \bottomrule
 \end{longtable}
 }

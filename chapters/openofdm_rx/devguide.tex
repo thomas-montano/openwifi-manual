@@ -30,7 +30,7 @@ The register file keeps the template code for all 32 slots, with the unused slot
   \item \textbf{Test} on the board with \texttt{./sdrctl dev sdr0 set reg rx 6 1} and \texttt{get reg rx 6}, and update the register map of this chapter.
 \end{enumerate}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\Needspace{20\baselineskip}% keep this lead-in with the block below
 After step 3 the active code for slot 6 reads:
 
 \begin{lstlisting}[style=verilog]
@@ -65,10 +65,8 @@ A read-only status register in slot 22 follows the same pattern with an input po
   \item \textbf{Keep downstream constants consistent.} A change of the equalizer scale must be followed in the demodulator constants (\srcr{demodulate.v}{26}{161}) and in the watchdog small-output test $|x| \le 2$ (\srcr{signal_watchdog.v}{197}{198}).
   \item \textbf{Keep the output contracts} of \cref{tab:orx-impact}, or change the core that depends on them in the same change.
   \item \textbf{Add the files to the build.} New RTL goes into the file list of \srcr[]{openofdm_rx.tcl}{276}{323}. The board flow uses the same project. A new Xilinx IP needs an \file{.xci} in both \file{verilog/Xilinx/zynq/} and \file{verilog/Xilinx/zynquplus/}, an entry in the file list, and its name in the \texttt{upgrade\_ip} and \texttt{export\_ip\_user\_files} lists (\srcr[]{openofdm_rx.tcl}{892}{893}).
-  \item \textbf{Regression test.} Simulate every vector of \file{testing_inputs/simulated/} with the metadata line before and after the change, and compare \file{byte_out.txt}, \file{fcs_out.txt} and \file{status_code.txt}. Add \texttt{\$fwrite} dumps for the new stage in \srcf{dot11_tb.v}.
+  \item \textbf{Regression test.} Choose simulated inputs that exercise the changed behavior and run them before and after the change, with the metadata line added where needed. Compare \file{byte_out.txt}, \file{fcs_out.txt} and \file{status_code.txt} with the intended result. Add \texttt{\$fwrite} dumps for the new stage in \srcf{dot11_tb.v}.
 \end{enumerate}
-
-The remote branch \texttt{dot11zynq\_hls} of \texttt{open-sdr/openofdm} holds a variant of the receiver with stages built with Vitis HLS. This chapter does not cover it.
 
 \Needspace{20\baselineskip}% keep heading, intro and first row group together
 \subsection{Change impact on neighboring cores}
@@ -169,7 +167,7 @@ done
   To test whether the watchdog causes the loss, set \regf{1}{13} and repeat.
   \item \textbf{Check the CFO and the carrier.} \texttt{get reg rx 21} returns \port{Fc_in_MHz} in the upper half and the CFO value in use in the lower half (\cref{reg:orx-21}). A CFO near the \reg{18} threshold points to a frequency error of the RF setup.
   \item \textbf{Reproduce in simulation.} Capture the I/Q samples of the failing packet, for example with the I/Q capture of the openwifi side channel. Convert them to one ``I Q'' line per sample at 20 Msps, add the metadata line with your carrier frequency in MHz as the eighth number, and simulate with \module{dot11_tb} (\cref{sec:orx-runsim}). \file{status_code.txt} names the failed check, and the dumps of \cref{tab:orx-dumps} locate the stage.
-  \item \textbf{Probe on hardware.} Rebuild with \texttt{openofdm\_rx ENABLE\_DBG} (\cref{sec:orx-package}). The nets marked with \sigfmt{DEBUG_PREFIX} in \srcf{dot11.v}, \srcf{sync_long.v}, \srcf{signal_watchdog.v} and \srcf{openofdm_rx.v} then survive synthesis for an ILA, including \sig{state}, \sig{power_trigger}, \sig{sample_in} and the watchdog events.
+  \item \textbf{Probe on hardware.} Rebuild with \texttt{openofdm\_rx ENABLE\_DBG} (\cref{sec:orx-package}). The nets marked with \sigfmt{DEBUG_PREFIX} in \srcf{dot11.v}, \srcf{sync_long.v}, \srcf{signal_watchdog.v} and \srcf{openofdm_rx.v} then survive synthesis for an ILA, including \sig{state}, \sig{power_trigger}, \sig{sample_in} and the watchdog events. Follow \wiki{FPGA-Development\#debugging-on-hardware}{Debugging on hardware} to insert the ILA, build the bitstream and its probe file, and capture the signals on the board.
 \end{enumerate}
 
 {\small
@@ -198,54 +196,24 @@ done
 \subsection{Known limitations and gotchas}
 \label{sec:orx-gotchas}
 
-\paragraph{Configuration}
-\begin{itemize}
-  \item The register reset values do not give a working receiver. \regf{2}{23:16} = 0 holds it in reset and \reg{18} = 0 aborts every packet with a nonzero CFO estimate (\cref{sec:orx-regs}).
-  \item Write \reg{2} with both fields. A write of the power threshold alone sets the DC threshold to 0 and stops the receiver.
-  \item On boards with \texttt{fpga\_size\_flag} = 0, setting \regf{4}{4} makes every soft value 0 and decoding fails (\srcr{demodulate.v}{1272}{1283}).
-  \item Watchdog events 3 and 4 never reset the receiver, although the driver comments say otherwise (\cref{sec:orx-stage-watchdog}).
-  \item The minimum length threshold \regf{4}{15:12} has 4 bits, so it cannot exceed 15 (\src{openofdm_rx.v}{185}).
-  \item The driver comment for \reg{1} names bit 1, but the driver sets bit 0 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{101}).
-  \item The driver rewrites \reg{2} after every RF tuning, so a direct write to \reg{2} does not last (\drvsrc{sdr.c}{263}).
-\end{itemize}
+This checklist points to the traps that can change a build, a register write or a packet result. The linked sections hold the details.
 
-\paragraph{Interface}
-\begin{itemize}
-  \item \port{byte_out_strobe} also pulses for L-SIG, HT-SIG, delimiter and pad bytes (\cref{sec:orx-conventions}).
-  \item \port{pkt_rate} becomes 0x0B at the start of every packet. Read it on the header strobe (\src{dot11.v}{691}).
-  \item An unsupported HT-SIG produces \port{ht_unsupport} and no header strobe (\cref{tab:orx-hdr-outcomes}).
-  \item For legacy 6 Mb/s packets the header strobe comes about one symbol later than for other rates (\cref{tab:orx-hdr-variants}).
-  \item \port{short_preamble_detected} is not gated by the state, so it can pulse while a packet is decoded (\src{dot11.v}{256}).
-  \item \port{phase_offset_taken} reports the estimate even when \reg{19} overrides it. \regf{21}{15:0} reports the value in use (\srcr{sync_long.v}{91}{92}).
-  \item A comment says \port{demod_is_ongoing} does not yet follow the RF activity exactly (\src{openofdm_rx.v}{35}).
-\end{itemize}
-
-\paragraph{Build and simulation}
-\begin{itemize}
-  \item \file{openofdm_rx_pre_def.v} accumulates macros in the board flow (\cref{sec:orx-package}).
-  \item \srcf[]{create_vivado_proj.sh} drops empty arguments, so you cannot skip the sample file to pass a macro (\src[]{create_vivado_proj.sh}{84}).
-  \item The scripts source fixed tool paths: \file{Vivado/2022.2} in \src[]{create_vivado_proj.sh}{46} and \file{Vitis/2022.2} in \hwsrc{boards/create_ip_repo.sh}{32}.
-  \item \hwfile{get_ip_openofdm_rx.sh} checks out the pinned commit \texttt{\OfdmPinCommitShort}, not \texttt{\OfdmCommitShort}. The \reg{20} slices are 4 bits wide there (\cref{tab:orx-commits}).
-  \item The Viterbi Decoder needs a license. An evaluation license stops reception after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
-  \item Test vectors other than the default lack the metadata line that sets \sigfmt{Fc_in_MHz} (\cref{sec:orx-vectors}).
-  \item The Icarus Verilog Makefile and the side channel simulation script do not work (\cref{sec:orx-legacyflows}).
-\end{itemize}
-
-\paragraph{RTL}
-\begin{itemize}
-  \item The FCS register in \module{crc32} has an asynchronous reset (\src{crc32.v}{61}), driven from the combinational \sig{fcs_reset} (\src{dot11.v}{338}). A glitch on that net resets the CRC.
-  \item \sig{state_changed} is used in \srcf{openofdm_rx.v} without a declaration (\src{openofdm_rx.v}{256}), so it is an implicit 1-bit net.
-  \item Bits [31:22] of \reg{30} have no driver (\src{openofdm_rx.v}{202}).
-  \item \sig{IQ_DATA_WIDTH} and \sig{RSSI_HALF_DB_WIDTH} do not reach \module{dot11}, which hard-codes 16 and 11 bits (\cref{tab:orx-params}).
-  \item \module{phy_len_calculation} uses a blocking assignment for \port{n_ofdm_sym} inside a clocked block (\src{phy_len_calculation.v}{110}).
-  \item The Viterbi input is delayed by one cycle, which a TODO comment calls temporary (\srcr{ofdm_decoder.v}{307}{315}). The decoder clock enable is tied to 1 to avoid a freeze seen on \texttt{adrv9364z7020} (\src{ofdm_decoder.v}{76}).
-  \item The HT-STF skip in \state{S_CHECK_HT_SIG} works around a decoder that runs slower than real time at 100 MHz (\srcr{dot11.v}{946}{955}). It depends on how many FFT symbols are loaded when the HT-SIG check ends.
-  \item \sig{timeout_counter} in \srcf{dot11.v} counts cycles in \state{S_DETECT_HT} for debugging and has no effect (\srcr{dot11.v}{140}{149}).
-\end{itemize}
-
-\paragraph{Numeric}
-\begin{itemize}
-  \item The FFT input wraps when a rotated sample reaches $2^{14}$ (\srcr{sync_long.v}{282}{283}).
-  \item The equalizer needs $|Y H^*| < 2^{22}$ and $|H|^2 < 2^{24}$, and its output wraps above $2^{15}$ (\cref{sec:orx-stage-eq}).
-  \item In the HT test the first comparison of each symbol always counts as rotated, because the magnitude registers start at 0 (\srcr{dot11.v}{767}{770}, \src{dot11.v}{802}).
-\end{itemize}
+{\small
+\begin{longtable}{@{}L{0.24}L{0.50}L{0.26}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Configuration & Program working register values after reset. Write both fields of \reg{2}. & \cref{sec:orx-init}, \cref{reg:orx-2} \\
+  Configuration & Do not select the old soft-bit method on boards that do not build it. Watchdog events 3 and 4 only count. & \cref{reg:orx-4}, \cref{sec:orx-stage-watchdog} \\
+  Interface & Count payload bytes only after the header strobe. Sample \port{pkt_rate} on that strobe. & \cref{sec:orx-conventions} \\
+  Interface & \port{short_preamble_detected} is not gated by the receive state. An unsupported HT-SIG has no header strobe. & \cref{tab:orx-hdr-outcomes} \\
+  Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-package}, \cref{sec:orx-standalone} \\
+  Simulation & Add the carrier-frequency metadata line to every vector that lacks it. & \cref{sec:orx-vectors} \\
+  Source version & The pinned commit stores 4-bit state-history slices, not the 5-bit slices documented here. & \cref{tab:orx-commits} \\
+  RTL & The HT-STF skip depends on decoder progress. The FCS reset is asynchronous. & \cref{sec:orx-fsm}, \cref{sec:orx-reset} \\
+  Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
