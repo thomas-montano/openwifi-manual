@@ -56,7 +56,7 @@
   FFT bins & 16-bit signed I and Q. The FFT input is 16 bits, the unscaled 23-bit output is cut to bits [22:7]. & \src{sync_long.v}{234} \\
   Channel estimate $H$, \port{csi} & 16-bit signed I and Q, same scale as the FFT bins. & \srcr{equalizer.v}{497}{536} \\
   Equalizer output, \port{equalizer} & 16-bit signed I and Q. The intended unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. Confirming this scale depends on the complex-product question below. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
-  Soft bit & 3 bits, offset binary: 0 is a confident 0, 7 a confident 1. & \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
+  Soft bit & 3 bits, offset binary. The LLR and hard-partition methods use 0 for a confident 1 and 7 for a confident 0. With \regf{4}{0} = 0, hard decisions use 0 for bit 0 and 7 for bit 1. & \srcr{demodulate.v}{354}{362}, \srcr{demodulate.v}{532}{547}, \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
   LLR weight & 34-bit unsigned $\lfloor 4\,|H|^2 / \max(1, \lfloor \sigma^2/128 \rfloor) \rfloor$. & \srcr{ofdm_decoder.v}{93}{101} \\*
   \port{rssi_half_db} & 11-bit signed, 0.5 dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
   \bottomrule
@@ -267,7 +267,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 16-bit magnitudes, 4-bit counters.
 
-\stagefield{Latency} 8 to 10 equalized subcarriers of the symbol. The magnitude registers start at 0, so the first comparison counts as $|Q| \ge |I|$. A source comment explains the $\ge$ as a guard against a stuck state (\src{dot11.v}{802}).
+\stagefield{Latency} 8 to 16 equalized subcarriers of the symbol. A symbol with only HT comparisons takes 8, and one with only legacy comparisons takes 9. Mixed comparisons can delay the decision to 16. The magnitude registers start at 0, so the first comparison counts as $|Q| \ge |I|$. A source comment explains the $\ge$ as a guard against a stuck state (\src{dot11.v}{802}).
 
 \stagefield{Throughput} Works on the equalizer output as it arrives. No limit of its own.
 
@@ -468,9 +468,9 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 15-bit symbol count, at most 20166 per the comment at \src{dot11.v}{112}. 20-bit bit count, of which \port{n_bit_in_last_sym} carries bits [9:0].
 
-\stagefield{Latency} $N_\mathrm{SYM}$ cycles including the start condition, or $N_\mathrm{SYM} - 1$ cycles after it. The start cycle handles a one-symbol packet directly. Every later cycle either subtracts $N_\mathrm{DBPS}$ or asserts \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
+\stagefield{Latency} A one-symbol packet asserts \port{phy_len_valid} in the start cycle. A multi-symbol packet asserts it $N_\mathrm{SYM}$ cycles after the start, which is $N_\mathrm{SYM} + 1$ cycles including both the start and valid cycles. Each intervening cycle subtracts $N_\mathrm{DBPS}$ or asserts \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
 
-\stagefield{Throughput} Once per packet, $N_\mathrm{SYM}$ cycles, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
+\stagefield{Throughput} Once per packet, at most $N_\mathrm{SYM} + 1$ cycles including both the start and valid cycles, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
 
 \stagefield{Configuration} None.
 

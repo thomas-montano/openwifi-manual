@@ -135,7 +135,7 @@ This chapter documents commit \texttt{\OfdmCommit} of \texttt{open-sdr/openofdm}
   \texttt{b91aacc} & 2025-07-11 & \reg{20} stores 5 bits per state instead of 4. At \texttt{\OfdmPinCommitShort}, decode \reg{20} in 4-bit slices. \\
   \texttt{01b56c3} & 2025-12-05 & Adds the \texttt{zcu102\_adrv9002} board to the build scripts. \\
   \texttt{232199c} & 2026-02-24 & \file{create_vivado_proj.sh} deletes \file{openofdm_rx_pre_def.v} before it creates the project. \\*
-  \texttt{0330d6a} & 2026-10-05 & Adds the \texttt{plutosky\_r2} board. \file{openofdm_rx.tcl} takes the synthesis flow year from the running Vivado. \\
+  \texttt{0330d6a} & 2026-10-05 & Adds the \texttt{plutosky\_r2} board. \file{openofdm_rx.tcl} takes the synthesis flow year from the running Vivado and invokes \file{get_git_rev.sh} through \texttt{bash} so that it also works on a Windows host. \\
   \bottomrule
 \end{longtable}
 }

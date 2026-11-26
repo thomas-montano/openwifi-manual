@@ -125,7 +125,7 @@ The cores that read the outputs of \texttt{openofdm\_rx} depend on more than the
   Threshold scale & \regf{1}{8} & 1 raises the correlation threshold from 0.375 to 0.75 of the power. & 0 \\
   FFT window shift & \regf{5}{3:0} & The window starts further into the cyclic prefix. & 4 \\
   CFO watchdog & \reg{18} & Larger CFO estimates are accepted. & 11 \\
-  DC watchdog & \regf{2}{23:16} & Fewer DC aborts. 65 and above disable it. & 64 \\
+  DC watchdog & \regf{2}{23:16} & Fewer DC aborts. 65 to 127 disable it. 128 to 255 always fire. & 64 \\
   Equalizer monitor & \regf{5}{9:4} & More small outputs are needed for an abort. & 48 \\*
   Watchdog off & \regf{1}{13} & 1 stops all watchdog resets. & 0 \\
   \bottomrule
@@ -145,7 +145,7 @@ v=0x$(./sdrctl dev sdr0 get reg rx 1 | awk '/reg  val/ {print $3}')
 ./sdrctl dev sdr0 set reg rx 1 $(( v | 0x100 ))
 \end{lstlisting}
   \item Measure the reception rate with real traffic and read the watchdog counters (\cref{sec:orx-debug}) after each change.
-  \item Set the power threshold through the driver, not through \reg{2}: the driver rewrites \reg{2} after every RF tuning (\drvsrc{sdr.c}{263}). All other values return to the driver defaults when the driver module loads again (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{171}).
+  \item Set the power threshold through the driver, not through \reg{2}: the driver rewrites \reg{2} after every RF tuning (\drvsrc{sdr.c}{263}). The other knobs in this table return to their driver values when \sigfmt{hw_init} runs, for example when the driver module loads again (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{171}).
 \end{enumerate}
 
 \subsection{Debug a packet that is not decoded}
@@ -183,7 +183,7 @@ done
   \endhead
   0, 1, 0 repeating & Power above the threshold, no short preamble. & Noise or interference above the power threshold, or a weak L-STF. Check the power threshold and \reg{3}. \\
   1, 2, 0 & Short preamble, no long preamble within 320 samples. & Poor signal or a false short preamble. Check \reg{3} and \regf{1}{8}. \\
-  2, 3, 0 & Abort while decoding the L-SIG. & Watchdog event 0 or 1. Read counters 0 and 1, and \reg{21}. \\
+  2, 3, 0 & Abort while decoding the L-SIG. & Watchdog event 0, 1 or 2. Read counters 0, 1 and 2, and \reg{21}. \\
   3, 4, 14, 0 & L-SIG check failed. & Low SNR or bad timing. Simulate the capture. \\
   5, 6, 7, 15, 0 & HT-SIG CRC failed. & Low SNR, or a non-HT packet misdetected as HT. \\
   7, 8, 15, 0 & HT-SIG unsupported. & The sender uses 40 MHz, MCS above 7, STBC or LDPC. Change the sender. \\
