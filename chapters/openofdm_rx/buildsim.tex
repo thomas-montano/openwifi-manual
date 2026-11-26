@@ -136,7 +136,7 @@ cd boards/zed_fmcs2
   \midrule
   \endhead
   \sigfmt{xfft_v9} & FFT 9.1 & 64 points, pipelined streaming, unscaled, truncation, 16-bit input, 23-bit output, natural order, \sigfmt{aresetn} & \module{sync_long} \\
-  \sigfmt{viterbi_v7_0} & Viterbi Decoder 9.1 & K = 7, traceback 84, 3-bit offset binary soft input, external puncturing, parallel, best state, \sigfmt{aclken} & \module{ofdm_decoder} \\
+  \sigfmt{viterbi_v7_0} & Viterbi Decoder 9.1 & K = 7, traceback 84, reduced latency, 3-bit offset binary soft input, external puncturing, parallel, best state, \sigfmt{aclken}, latency 189 & \module{ofdm_decoder} \\
   \sigfmt{complex_multiplier} & Complex Multiplier 6.0 & 16 by 16 bits, 32-bit output, truncate, latency 3, DSP multipliers & \module{complex_mult}, \module{stage_mult} \\
   \sigfmt{div_gen_div_gen_0_0} & Divider Generator 5.1 & Radix 2, signed, 32 by 24 bits, 24 fractional bits, latency 36. Wrapped by \sigfmt{div_gen}, which takes quotient bits [55:24]. & \module{divider} \\
   \sigfmt{div_for_rotafft} & Divider Generator 5.1 & Radix 2, signed, 32 by 40 bits, 28 fractional bits, latency 36 & \module{rot_after_fft} \\

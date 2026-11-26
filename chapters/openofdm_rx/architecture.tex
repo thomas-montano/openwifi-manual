@@ -329,7 +329,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Decode the rate 1/2, constraint length 7 convolutional code.
 
-\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The input is delayed by one cycle (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
+\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, reduced latency option, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The input is delayed by one cycle (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
 
 \stagefield{Inputs} Decoder input pairs, erase flags.
 
@@ -337,7 +337,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 3-bit soft input.
 
-\stagefield{Latency} \todo{Latency of the \sigfmt{viterbi_v7_0} core (Viterbi Decoder 9.1, parallel, traceback 84). The \file{.xci} file does not state it. Read it from the IP customization report or measure it in simulation.}
+\stagefield{Latency} 189 cycles of the core, from the first accepted input pair to the first decoded bit. This is a simulation measurement. The \file{.xci} sets traceback 84 with reduced latency enabled and output rate 2, and the vendor product guide PG027 gives only the approximation $2 \times 84 + 7 + 2 = 177$ for that option. It states that the true value must come from simulation. The one-cycle input register of \module{ofdm_decoder} (\srcr{ofdm_decoder.v}{307}{315}) is not part of the 189.
 
 \stagefield{Throughput} One input pair and one decoded bit per cycle. \module{ofdm_decoder} ignores the \sigfmt{s_axis_data_tready} output of the core (\srcr{ofdm_decoder.v}{206}{209}). A core configuration that can stall needs \module{ofdm_decoder} to honor it.
 

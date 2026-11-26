@@ -153,13 +153,16 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
   \module{demodulate} & 4 & \src{demodulate.v}{256} \\
   \module{descramble}, \module{bits_to_bytes}, \module{crc32} & 1 each & \srcf{descramble.v}, \srcf{bits_to_bytes.v}, \srcf{crc32.v} \\
   HT-SIG CRC check & 36 & \srcr{dot11.v}{876}{905} \\
-  \module{phy_len_calculation} & Same cycle for one symbol, otherwise $N_\mathrm{SYM}$ cycles after the start & \srcr{phy_len_calculation.v}{94}{112} \\*
-  \sigfmt{xfft_v9}, \module{viterbi_v7_0} & open, see stages 4 and 11 & \file{.xci} files \\
+  \module{phy_len_calculation} & Same cycle for one symbol, otherwise $N_\mathrm{SYM}$ cycles after the start & \srcr{phy_len_calculation.v}{94}{112} \\
+  \module{viterbi_v7_0} & 189, the core alone & Simulation. PG027 gives only $\approx177$ for the reduced latency option. See \cref{sec:orx-stage-viterbi}. \\*
+  \sigfmt{xfft_v9} & open, see stage 4 & \file{.xci} files \\
   \bottomrule
 \end{longtable}
 }
 
-\todo{End-to-end latency from the last input sample of an OFDM symbol to its last decoded byte, and from the end of a packet at the input to \port{fcs_out_strobe}. It depends on the FFT and Viterbi latencies, which the sources do not state. Measure it in \module{dot11_tb}: compare the sample index of the last nonzero input line with the index in \file{fcs_out.txt}.}
+The Viterbi core contributes 189 cycles to the end-to-end path below (\cref{sec:orx-stage-viterbi}).
+
+\todo{End-to-end latency from the last input sample of an OFDM symbol to its last decoded byte, and from the end of a packet at the input to \port{fcs_out_strobe}. The Viterbi latency is measured, so only the FFT latency of stage 4 is still missing. Measure the end-to-end figure in \module{dot11_tb}: compare the sample index of the last nonzero input line with the index in \file{fcs_out.txt}.}
 
 \subsection{Budgets}
 \label{sec:orx-budgets}
