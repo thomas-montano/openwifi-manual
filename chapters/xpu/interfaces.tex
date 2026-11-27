@@ -1,0 +1,313 @@
+% xpu: interfaces
+\section{Interfaces}
+\label{sec:xpu-interfaces}
+
+\subsection{Clocking and reset}
+\label{sec:xpu-reset}
+
+All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter, 100\,MHz on the openwifi boards. The only other clock is \port{ps_clk}, which clocks the input register of a 4-stage \sigfmt{xpm_cdc_array_single} that brings \port{spi0_csn} into aclk (\hwsrcr{ip/xpu/src/spi.v}{25}{37}). \port{spi0_sclk} and \port{spi0_mosi} pass to the outputs without a clock (\hwsrcr{ip/xpu/src/spi.v}{62}{64}). Every other input must be synchronous to aclk. In the board designs all of them come from cores on the same clock net.
+
+The core derives three time bases from aclk. \sigfmt{NUM_CLK_PER_US} comes from the generated \file{clock_speed.v} (\cref{sec:xpu-generated}).
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.26}L{0.50}@{}}
+  \caption{Time bases.}\label{tab:xpu-timebases}\\
+  \toprule
+  Time base & At 100\,MHz & Used for \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Time base & At 100\,MHz & Used for \\
+  \midrule
+  \endhead
+  aclk cycle & 10\,ns & State machines, the response wait. \\
+  \vdef{COUNT_SCALE} = \sigfmt{NUM_CLK_PER_US}/10 & 10 cycles, 0.1\,\textmu s & Register fields in 0.1\,\textmu s: \regf{6}{7:0}, \reg{10}, \reg{16}, \reg{17}, \reg{18} (\hwsrc{ip/board_def.v}{13}). \\
+  \port{tsf_pulse_1M} & One cycle every 100, 1\,\textmu s & TSF, NAV, DIFS, EIFS, backoff slots, time slices, the RTS NAV timeout (\hwsrcr{ip/xpu/src/tsf_timer.v}{35}{47}). \\*
+  \port{ddc_iq_valid} & One cycle every 5, 20\,Msps & RSSI measurement, the gain delay of \regf{7}{6:0}. \\
+  \bottomrule
+\end{longtable}
+}
+
+Every reset is synchronous and active low inside the modules. \Cref{tab:xpu-resets} lists what each source clears. \regf{0}{1} and bits [31:8] of \reg{0} have no effect.
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.46}L{0.30}@{}}
+  \caption{Reset sources.}\label{tab:xpu-resets}\\
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endhead
+  \port{s00_axi_aresetn} low & All registers to 0 (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}), every submodule, the TSF to 0 (\hwsrcr{ip/xpu/src/tsf_timer.v}{25}{31}), the SPI switch to its idle state (\hwsrc{ip/xpu/src/spi.v}{68}). & The window counts stored in \module{time_slice_gen} (\hwsrcr{ip/xpu/src/time_slice_gen.v}{62}{75}). \\
+  \regf{0}{0} & \module{tx_on_detection} (\hwsrc{ip/xpu/src/xpu.v}{427}). & \\
+  \regf{0}{2} & \module{pkt_filter_ctl} (\hwsrc{ip/xpu/src/xpu.v}{615}). & \\
+  \regf{0}{3} & \module{phy_rx_parse} (\hwsrc{ip/xpu/src/xpu.v}{649}). & \\
+  \regf{0}{4} & \module{rssi} and its pipeline. \port{rssi_half_db} is 0 meanwhile (\hwsrc{ip/xpu/src/xpu.v}{701}). & The gain delay FIFO, which \regf{7}{31} resets. \\
+  \regf{0}{5} & \module{tx_control} and \module{cw_exp} (\hwsrc{ip/xpu/src/xpu.v}{528}, \hwsrc{ip/xpu/src/xpu.v}{543}). & \\
+  \regf{0}{6} & \module{cca} and \module{csma_ca}, with the NAV (\hwsrc{ip/xpu/src/xpu.v}{449}, \hwsrc{ip/xpu/src/xpu.v}{470}). & \\
+  \regf{0}{7} & The four counters of \module{time_slice_gen}, so all windows restart together (\hwsrc{ip/xpu/src/xpu.v}{726}). & The stored window counts. \\
+  \regf{7}{31} & The FIFO that delays \port{gpio_status}, held for 4 more cycles after the bit falls (\hwsrc{ip/xpu/src/rssi.v}{84}, \hwsrcr{ip/xpu/src/rssi.v}{110}{123}). & \\
+  \port{pkt_header_valid_strobe}, valid or not & The fields of \module{phy_rx_parse} (\hwsrc{ip/xpu/src/xpu.v}{649}). It also restarts the NAV state machine (\hwsrcr{ip/xpu/src/csma_ca.v}{192}{200}). & \\*
+  \port{reset_backoff} & The backoff state machine and its EIFS flags (\hwsrc{ip/xpu/src/csma_ca.v}{304}). & The NAV. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Port tables}
+\label{sec:xpu-ports}
+
+The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.v}{27}{156}). Reset is the value while the driving submodule is in reset. ``Comb.'' marks an output that is a combinational function of registers or inputs.
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{Input ports from \texttt{openofdm\_rx}.}\label{tab:xpu-ports-orx}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{demod_is_ongoing} & in & 1 & aclk & n/a & The channel is busy while high (\hwsrc{ip/xpu/src/cca.v}{60}). Toggles \port{demod_is_ongoing_led}. \\
+  \portdef{pkt_header_valid} & in & 1 & aclk & n/a & Qualifies the header strobe: \sig{sig_valid} = strobe and valid (\hwsrc{ip/xpu/src/xpu.v}{346}). \\
+  \portdef{pkt_header_valid_strobe} & in & 1 & aclk & n/a & Every strobe clears the parsed header fields, restarts the NAV state machine and latches the signal level and gain (\cref{tab:xpu-resets}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). A strobe with \port{pkt_header_valid} high also starts the filter (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}) and ends the wait for the header of an ACK (\hwsrc{ip/xpu/src/tx_control.v}{544}). \\
+  \portdef{ht_unsupport} & in & 1 & aclk & n/a & The filter starts only while it is low (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}). \module{openofdm_rx} never raises it in the cycle of a header strobe (\cref{tab:orx-hdr-outcomes}), so this condition has no effect. \\
+  \portdef{pkt_rate} & in & [7:0] & aclk & n/a & Rate of the received frame, as in \cref{tab:orx-rates}. Sets the ACK air time for the NAV of a PS-Poll and the NAV timeout after an RTS (\hwsrcr{ip/xpu/src/csma_ca.v}{159}{164}). \\
+  \portdef{pkt_len} & in & [15:0] & aclk & n/a & Length including the FCS. ACK, RTS and Block ACK are recognized by the lengths 14, 20 and 32 (\hwsrcr{ip/xpu/src/tx_control.v}{171}{174}). The filter tests it (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{162}). \\
+  \portdef{byte_in} & in & [7:0] & aclk & n/a & Decoded byte, from \port[orx]{byte_out}. \\
+  \portdef{byte_in_strobe} & in & 1 & aclk & n/a & Byte strobe, from \port[orx]{byte_out_strobe}. \\
+  \portdef{byte_count} & in & [15:0] & aclk & n/a & Byte index within the current field. \module{phy_rx_parse} places each byte by this index (\hwsrc{ip/xpu/src/phy_rx_parse.v}{99}). \\
+  \portdef{fcs_in_strobe} & in & 1 & aclk & n/a & FCS result strobe, from \port[orx]{fcs_out_strobe}. Starts the response wait, updates the NAV and the EIFS flag, starts the forced idle time and completes an ACK reception (\cref{sec:xpu-timing}). \\
+  \portdef{fcs_ok} & in & 1 & aclk & n/a & \sig{fcs_valid} = strobe and ok (\hwsrc{ip/xpu/src/xpu.v}{345}). \\
+  \portdef{n_ofdm_sym} & in & [14:0] & aclk & n/a & No load. \\
+  \portdef{n_bit_in_last_sym} & in & [9:0] & aclk & n/a & Bits in the last OFDM symbol. Shortens the response wait (\hwsrcr{ip/xpu/src/xpu.v}{337}{338}, \cref{sec:xpu-timing-resp}). \\
+  \portdef{phy_len_valid} & in & 1 & aclk & n/a & No load. \\
+  \portdef{rx_ht_aggr} & in & 1 & aclk & n/a & The frame is an MPDU of an A-MPDU. Its FCS records a Block ACK bit instead of starting an ACK (\hwsrc{ip/xpu/src/tx_control.v}{339}). \\*
+  \portdef{rx_ht_aggr_last} & in & 1 & aclk & n/a & The last MPDU of an A-MPDU. Its FCS starts a Block ACK (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{325}) and the forced idle time (\hwsrc{ip/xpu/src/cca.v}{50}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{Receive side ports to \texttt{rx\_intf} and \texttt{openofdm\_rx}.}\label{tab:xpu-ports-rx}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{gpio_status} & in & [7:0] & aclk & n/a & AD9361 status from \module{rx_intf}: AGC gain in dB in [6:0], inverted AGC lock in [7] (\hwsrc{ip/rx_intf/src/gpio_status_rf_to_bb.v}{40}). \\
+  \portdef{ddc_i} & in & [15:0] signed & aclk & n/a & I of the antenna 0 sample that \module{openofdm_rx} receives. \\
+  \portdef{ddc_q} & in & [15:0] signed & aclk & n/a & Q of the same sample. \\
+  \portdef{ddc_iq_valid} & in & 1 & aclk & n/a & Sample strobe, 20\,Msps. \\
+  \portdef{rssi_half_db} & out & [10:0] signed & aclk & 0 & Signal level in 0.5\,dB steps, updated once per sample (\cref{sec:xpu-stage-rssi}). To \port[orx]{rssi_half_db} and \module{side_ch}. \\
+  \portdef{rssi_half_db_lock_by_sig_valid} & out & [10:0] signed & aclk & 0 & \port{rssi_half_db} latched at every header strobe, valid or not (\hwsrcr{ip/xpu/src/rssi.v}{125}{127}). \module{rx_intf} puts it in the DMA header of the frame (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). \\
+  \portdef{gpio_status_lock_by_sig_valid} & out & [7:0] & aclk & 0 & \port{gpio_status}, not delayed, latched at every header strobe (\hwsrc{ip/xpu/src/rssi.v}{128}). Also in the DMA header. \\
+  \portdef{mute_adc_out_to_bb} & out & 1 & aclk & comb. & 1 while the own frame, a CTS-to-self or a response is on the air, or the value of \regf{1}{31} when \regf{1}{0} is 1 (\hwsrc{ip/xpu/src/xpu.v}{348}). \module{rx_intf} sets the samples to 0 while it is high (\hwsrc{ip/rx_intf/src/rx_intf.v}{260}). \\
+  \portdef{block_rx_dma_to_ps} & out & 1 & aclk & comb. & 1 drops the frame. Valid with \port{block_rx_dma_to_ps_valid} and held until the filter restarts (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{134}). \regf{1}{2} forces 0 (\hwsrc{ip/xpu/src/xpu.v}{349}). \\
+  \portdef{block_rx_dma_to_ps_valid} & out & 1 & aclk & 0 & One-cycle pulse when the filter decides (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{296}, \hwsrc{ip/xpu/src/pkt_filter_ctl.v}{422}). \module{rx_intf} holds each frame until this pulse (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{237}{242}). \\
+  \portdef{tsf_runtime_val} & out & [63:0] & aclk & 0 & TSF in microseconds (\hwsrcr{ip/xpu/src/tsf_timer.v}{41}{52}). \\*
+  \portdef{tsf_pulse_1M} & out & 1 & aclk & 0 & One-cycle pulse per microsecond, in the cycle the TSF increments (\hwsrcr{ip/xpu/src/tsf_timer.v}{45}{47}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{Input ports from the transmit path.}\label{tab:xpu-ports-txin}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{phy_tx_start} & in & 1 & aclk & n/a & From \module{tx_intf}: a frame starts. Sets \sig{tx_core_is_ongoing} (\hwsrc{ip/xpu/src/tx_on_detection.v}{61}). \\
+  \portdef{phy_tx_started} & in & 1 & aclk & n/a & From \module{openofdm_tx}. Starts the search for the first I/Q sample (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{124}). \\
+  \portdef{phy_tx_done} & in & 1 & aclk & n/a & From \module{openofdm_tx}: the frame is generated. Clears \sig{tx_core_is_ongoing}, starts the ACK wait of an own frame and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). \\
+  \portdef{tx_iq_fifo_empty} & in & 1 & aclk & n/a & The I/Q FIFO of \module{tx_intf} is empty. Its edges mark the start and end of the baseband I/Q (\hwsrcr{ip/xpu/src/tx_on_detection.v}{123}{126}). \\
+  \portdef{tx_pkt_need_ack} & in & 1 & aclk & n/a & The frame just sent needs an ACK (\hwsrc{ip/xpu/src/tx_control.v}{359}). Masked by \regf{11}{5} (\hwsrc{ip/xpu/src/xpu.v}{550}). \\
+  \portdef{tx_pkt_retrans_limit} & in & [3:0] & aclk & n/a & Retry limit of the frame, unless \regf{11}{3} is set (\hwsrc{ip/xpu/src/tx_control.v}{165}). \\
+  \portdef{tx_ht_aggr} & in & 1 & aclk & n/a & The frame sent is an A-MPDU. No retry bit is written for it (\hwsrc{ip/xpu/src/tx_control.v}{507}). \\
+  \portdef{douta} & in & [63:0] & aclk & n/a & Read data of the \module{tx_intf} frame buffer at \port{addra}. Copied to \port{dina} with the retry bit set (\hwsrc{ip/xpu/src/tx_control.v}{509}). \\
+  \portdef{bram_addr} & in & [9:0] & aclk & n/a & Word address \module{tx_intf} reads while a response is sent. Selects the word on \port{dina} (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}). \\
+  \portdef{cts_toself_bb_is_ongoing} & in & 1 & aclk & n/a & A CTS-to-self is generated. Its \port{phy_tx_done} starts no ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{356}). \\
+  \portdef{cts_toself_rf_is_ongoing} & in & 1 & aclk & n/a & A CTS-to-self is on the air. Mutes the receiver and makes the channel busy (\hwsrc{ip/xpu/src/xpu.v}{348}, \hwsrc{ip/xpu/src/cca.v}{61}). \\
+  \portdef{high_trigger} & in & 1 & aclk & n/a & A new frame waits for the channel. Starts the backoff (\hwsrc{ip/xpu/src/csma_ca.v}{346}, \hwsrc{ip/xpu/src/csma_ca.v}{364}). \\
+  \portdef{quit_retrans} & in & 1 & aclk & n/a & Abandons the retransmission of the current frame (\hwsrcr{ip/xpu/src/tx_control.v}{376}{385}), resets the contention window (\hwsrc{ip/xpu/src/cw_exp.v}{65}) and restarts the backoff without random slots (\hwsrc{ip/xpu/src/csma_ca.v}{346}). \\
+  \portdef{reset_backoff} & in & 1 & aclk & n/a & Resets the backoff state machine (\hwsrc{ip/xpu/src/csma_ca.v}{304}). \\*
+  \portdef{tx_queue_idx} & in & [1:0] & aclk & n/a & Queue of the frame. Selects its contention window (\hwsrcr{ip/xpu/src/cw_exp.v}{34}{57}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{Output ports to the transmit path.}\label{tab:xpu-ports-txout}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{start_tx_ack} & out & 1 & aclk & 0 & One-cycle pulse that starts a response (\hwsrc{ip/xpu/src/tx_control.v}{457}). \module{tx_intf} takes it as the start pulse while \port{ack_tx_flag} is high (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
+  \portdef{ack_tx_flag} & out & 1 & aclk & 0 & High from the cycle after the first \state{PREP_ACK} cycle until the response ends (\hwsrc{ip/xpu/src/tx_control.v}{280}, \hwsrc{ip/xpu/src/tx_control.v}{409}). \module{tx_intf} then reads the frame from \port{dina} and starts no queued frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}). \\
+  \portdef{dina} & out & [63:0] & aclk & 0 & The word of the response frame selected by \port{bram_addr} (\cref{tab:xpu-respwords}), or the frame buffer word with the retry bit set. \\
+  \portdef{wea} & out & 1 & aclk & 0 & Write enable into the \module{tx_intf} frame buffer, for the retry bit (\hwsrc{ip/xpu/src/tx_control.v}{508}). \\
+  \portdef{addra} & out & [9:0] & aclk & 0 & Frame buffer word address, 2 during the ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{362}). \\
+  \portdef{start_retrans} & out & 1 & aclk & 0 & One-cycle pulse that starts a retransmission after its backoff (\hwsrc{ip/xpu/src/tx_control.v}{397}). \\
+  \portdef{retrans_in_progress} & out & 1 & aclk & 0 & High from the end of an own frame that needs an ACK until the frame is finished (\hwsrc{ip/xpu/src/tx_control.v}{364}). \\
+  \portdef{tx_try_complete} & out & 1 & aclk & 0 & One-cycle pulse when a frame is finished: ACK received, no ACK needed, retries used up, or abandoned (\hwsrc{ip/xpu/src/tx_control.v}{368}, \hwsrc{ip/xpu/src/tx_control.v}{599}, \hwsrc{ip/xpu/src/tx_control.v}{615}). \\
+  \portdef{tx_status} & out & [79:0] & aclk & 0 & Result of the last finished frame: Block ACK bitmap in [79:16], starting sequence number in [15:4], retries in [3:0] (\hwsrc{ip/xpu/src/tx_control.v}{266}). The bitmap is 1 for a received ACK and 0 when no ACK came. \\
+  \portdef{tx_control_state} & out & [3:0] & aclk & 0 & State of \module{tx_control} (\cref{tab:xpu-txstates}). Also to \module{side_ch}. \\
+  \portdef{tx_control_state_idle} & out & 1 & aclk & comb. & \state{IDLE} and no retransmission started (\hwsrc{ip/xpu/src/tx_control.v}{163}). \\
+  \portdef{backoff_done} & out & 1 & aclk & comb. & High while the backoff waits for the own frame to start (\hwsrc{ip/xpu/src/csma_ca.v}{147}). \\
+  \portdef{num_slot_random} & out & [9:0] & aclk & 0 & Random slot count of the last backoff, 2 cycles late (\hwsrcr{ip/xpu/src/csma_ca.v}{331}{332}). \\
+  \portdef{cw} & out & [3:0] & aclk & 0 & Contention window exponent of the last backoff, 2 cycles late (\hwsrcr{ip/xpu/src/csma_ca.v}{329}{330}). \\
+  \portdef{slice_en} & out & [3:0] & aclk & 1111 & Transmit enable of queues 3 to 0 (\hwsrcr{ip/xpu/src/time_slice_gen.v}{109}{112}). \\
+  \portdef{tx_bb_is_ongoing} & out & 1 & aclk & comb. & Baseband I/Q of the own frame flows, extended by 4 cycles (\hwsrc{ip/xpu/src/tx_on_detection.v}{64}). \\
+  \portdef{tx_rf_is_ongoing} & out & 1 & aclk & 0 & The own frame is on the air, delayed by \regf{10}{7:0} and extended by \regf{10}{14:8} (\hwsrcr{ip/xpu/src/tx_on_detection.v}{148}{151}). \\
+  \portdef{mac_addr} & out & [47:0] & aclk & comb. & \texttt{\{\sigfmt{slv_reg31[15:0]}, \sigfmt{slv_reg30}\}} (\hwsrc{ip/xpu/src/xpu.v}{353}). \\
+  \portdef{band} & out & [3:0] & aclk & comb. & \regf{4}{19:16} (\hwsrc{ip/xpu/src/xpu.v}{328}). \\*
+  \portdef{channel} & out & [15:0] & aclk & comb. & \regf{4}{15:0}, the receive LO in MHz (\hwsrc{ip/xpu/src/xpu.v}{329}). Also to \port[orx]{Fc_in_MHz}. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{Side channel output ports.}\label{tab:xpu-ports-side}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{FC_DI} & out & [31:0] & aclk & 0 & Duration in [31:16], frame control in [15:0] (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{102}{114}). \\
+  \portdef{FC_DI_valid} & out & 1 & aclk & 0 & High from the cycle after byte 3 until the cycle after byte 4 (\hwsrc{ip/xpu/src/phy_rx_parse.v}{113}, \hwsrc{ip/xpu/src/phy_rx_parse.v}{119}). \\
+  \portdef{addr1} & out & [47:0] & aclk & 0 & Address 1, bytes 4 to 9, first byte in [7:0] (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{117}{135}). \\
+  \portdef{addr1_valid} & out & 1 & aclk & 0 & High from byte 9 until byte 10. \\
+  \portdef{addr2} & out & [47:0] & aclk & 0 & Address 2, bytes 10 to 15 (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{139}{157}). \\
+  \portdef{addr2_valid} & out & 1 & aclk & 0 & High from byte 15 until byte 16, longer in BA and BAR frames (\cref{sec:xpu-stage-parse}). \\
+  \portdef{addr3} & out & [47:0] & aclk & 0 & Address 3, bytes 16 to 21, not parsed for BAR and BA frames (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{234}{253}). \\
+  \portdef{addr3_valid} & out & 1 & aclk & 0 & High from byte 21 until byte 22. \\
+  \portdef{pkt_for_me} & out & 1 & aclk & comb. & \port{addr1} equals \port{mac_addr} (\hwsrc{ip/xpu/src/xpu.v}{378}). \\*
+  \portdef{ch_idle_final} & out & 1 & aclk & comb. & Channel idle and NAV zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{SPI, LED, clock, reset and AXI4-Lite ports.}\label{tab:xpu-ports-axi}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{ps_clk} & in & 1 & n/a & n/a & Clock of the processing system SPI. Used only to register \port{spi0_csn} before its synchronizer. \\
+  \portdef{spi0_sclk} & in & 1 & none & n/a & SPI clock from the processing system. \\
+  \portdef{spi0_mosi} & in & 1 & none & n/a & SPI data from the processing system. \\
+  \portdef{spi0_csn} & in & 1 & \port{ps_clk} & n/a & SPI chip select from the processing system, active low. \\
+  \portdef{spi_sclk} & out & 1 & aclk & comb. & AD9361 SPI clock. From the core while its own chip select is low, otherwise \port{spi0_sclk} (\hwsrc{ip/xpu/src/spi.v}{62}). \\
+  \portdef{spi_mosi} & out & 1 & aclk & comb. & AD9361 SPI data, selected the same way (\hwsrc{ip/xpu/src/spi.v}{64}). \\
+  \portdef{spi_csn} & out & 1 & aclk & comb. & AD9361 SPI chip select, selected the same way (\hwsrc{ip/xpu/src/spi.v}{63}). \\
+  \portdef{demod_is_ongoing_led} & out & 1 & aclk & 0 & Toggles at each rising edge of \port{demod_is_ongoing} (\hwsrcr{ip/xpu/src/xpu.v}{416}{421}, \hwsrc{ip/xpu/src/edge_to_flip.v}{23}). \\
+  \portdef{cycle_start0_led} & out & 1 & aclk & 0 & Toggles at each start of the time slice cycle of queue 0. \\
+  \portdef{phy_tx_started_led} & out & 1 & aclk & 0 & Toggles at each \port{phy_tx_started}. \\
+  \portdef{sig_valid_led} & out & 1 & aclk & 0 & Toggles at each valid header. The four LED outputs are not driven when \vdef{XPU_DISCONNECT_LED} is defined (\hwsrc{ip/xpu/src/xpu.v}{394}). \\
+  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & aclk, the main clock. \\
+  \portdef{s00_axi_aresetn} & in & 1 & aclk & n/a & Synchronous reset, active low. See \cref{tab:xpu-resets}. \\
+  \portdef{s00_axi_awaddr} & in & [7:0] & aclk & n/a & Write byte address. Bits [7:2] select the register (\hwsrc{ip/xpu/src/xpu_s_axi.v}{452}). \\
+  \portdef{s00_axi_awprot} & in & [2:0] & aclk & n/a & Ignored. \\
+  \portdef{s00_axi_awvalid} & in & 1 & aclk & n/a & Write address valid. \\
+  \portdef{s00_axi_awready} & out & 1 & aclk & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{323}). \\
+  \portdef{s00_axi_wdata} & in & [31:0] & aclk & n/a & Write data. \\
+  \portdef{s00_axi_wstrb} & in & [3:0] & aclk & n/a & Byte enables, honored for every writable register. \\
+  \portdef{s00_axi_wvalid} & in & 1 & aclk & n/a & Write data valid. \\
+  \portdef{s00_axi_wready} & out & 1 & aclk & 0 & Same timing as \port{s00_axi_awready} (\hwsrc{ip/xpu/src/xpu_s_axi.v}{376}). \\
+  \portdef{s00_axi_bresp} & out & [1:0] & aclk & 0 & Always OKAY (\hwsrc{ip/xpu/src/xpu_s_axi.v}{863}). \\
+  \portdef{s00_axi_bvalid} & out & 1 & aclk & 0 & Write response valid, held until \port{s00_axi_bready}. \\
+  \portdef{s00_axi_bready} & in & 1 & aclk & n/a & Write response ready. \\
+  \portdef{s00_axi_araddr} & in & [7:0] & aclk & n/a & Read byte address. Bits [7:2] select the register (\hwsrc{ip/xpu/src/xpu_s_axi.v}{945}). \\
+  \portdef{s00_axi_arprot} & in & [2:0] & aclk & n/a & Ignored. \\
+  \portdef{s00_axi_arvalid} & in & 1 & aclk & n/a & Read address valid. \\
+  \portdef{s00_axi_arready} & out & 1 & aclk & 0 & One-cycle pulse after \port{s00_axi_arvalid} (\hwsrc{ip/xpu/src/xpu_s_axi.v}{896}). \\
+  \portdef{s00_axi_rdata} & out & [31:0] & aclk & 0 & Read data, registered (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1028}). Unimplemented slots read 0 (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1010}). \\
+  \portdef{s00_axi_rresp} & out & [1:0] & aclk & 0 & Always OKAY (\hwsrc{ip/xpu/src/xpu_s_axi.v}{928}). \\
+  \portdef{s00_axi_rvalid} & out & 1 & aclk & 0 & Read data valid, held until \port{s00_axi_rready}. \\*
+  \portdef{s00_axi_rready} & in & 1 & aclk & n/a & Read data ready. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Parameters}
+\label{sec:xpu-params}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.10}L{0.60}@{}}
+  \caption[Parameters of \texttt{xpu}]{Parameters of \texttt{xpu} (\hwsrcr{ip/xpu/src/xpu.v}{13}{26}).}\label{tab:xpu-params}\\
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endhead
+  \sig{GPIO_STATUS_WIDTH} & 8 & Width of \port{gpio_status}. \module{rssi} hard-codes the gain in [6:0] (\hwsrc{ip/xpu/src/rssi.v}{103}). Do not change. \\
+  \sig{DELAY_CTL_WIDTH} & 7 & Width of the gain delay field \regf{7}{6:0}, and depth $2^7$ of its FIFO (\hwsrc{ip/xpu/src/rssi.v}{82}). \\
+  \sig{RSSI_HALF_DB_WIDTH} & 11 & Width of \port{rssi_half_db} and of the thresholds. \module{openofdm_rx} hard-codes 11 bits. Do not change. \\
+  \sig{IQ_RSSI_HALF_DB_WIDTH} & 9 & Width of the I/Q level before the gain correction. \\
+  \sig{C_S00_AXIS_TDATA_WIDTH} & 64 & Width of \port{dina}, the frame buffer word of \module{tx_intf}. \\
+  \sig{IQ_DATA_WIDTH} & 16 & Width of \port{ddc_i} and \port{ddc_q}. \\
+  \sig{WIFI_TX_BRAM_DATA_WIDTH} & 64 & Width of \port{douta}. \\
+  \sig{C_S00_AXI_DATA_WIDTH} & 32 & AXI data width. \\
+  \sig{C_S00_AXI_ADDR_WIDTH} & 8 & AXI address width, 256 bytes. Bits [7:2] select one of 64 slots (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{167}{168}). \\
+  \sig{TSF_TIMER_WIDTH} & 64 & Width of the TSF. \reg{3} holds bits [63:32] of the load value, so the width must stay 64. \\*
+  \sig{WIFI_TX_BRAM_ADDR_WIDTH} & 10 & Width of \port{bram_addr}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Macros}
+\label{sec:xpu-macros}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.25}L{0.45}@{}}
+  \caption{Verilog macros used by \texttt{xpu}.}\label{tab:xpu-macros}\\
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endhead
+  \vdef{XPU_ENABLE_DBG} & \file{xpu_pre_def.v}, from a script argument & Adds \texttt{mark\_debug} and \texttt{DONT\_TOUCH} to the nets marked with \sigfmt{DEBUG_PREFIX} (\hwsrcr{ip/xpu/src/xpu.v}{5}{9}). \\
+  \vdef{XPU_DISCONNECT_LED} & \file{xpu_pre_def.v}, from a script argument & Removes the four LED toggles (\hwsrc{ip/xpu/src/xpu.v}{394}). \\
+  \sigfmt{<board name>} & \file{xpu_pre_def.v} & Defined by the scripts. Not tested in the \texttt{xpu} RTL. \\
+  \vdef{NUM_CLK_PER_US} & \file{clock_speed.v} & aclk cycles per microsecond, 100 from every script (\cref{sec:xpu-generated}). \\
+  \vdef{COUNT_SCALE}, \vdef{COUNT_TOP_1M} & \hwfile{ip/board_def.v} & \sigfmt{NUM_CLK_PER_US}/10 and \sigfmt{NUM_CLK_PER_US}$-1$ (\hwsrcr{ip/board_def.v}{12}{13}). \\
+  \vdef{SPI_HIGH}, \vdef{SPI_LOW} & \file{spi_command.v} & The two 24-bit AD9361 SPI words, 0x088A01 and 0x008A01 (\cref{sec:xpu-stage-spi}). \\
+  \vdef{OPENWIFI_HW_GIT_REV} & \file{openwifi_hw_git_rev.v} & Value of \reg{63}. \\*
+  \sigfmt{RTLXXXXXXXXX} & never defined & Disables an old filter block in \hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{434}{481}. That code is not part of the core. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Strobe and valid conventions}
+\label{sec:xpu-conventions}
+
+\begin{itemize}
+  \item Every strobe is active high and lasts one aclk cycle unless the port table says otherwise. The valid flags of the parsed header fields are high from the cycle after their last byte until the cycle after the next byte, not for one cycle.
+  \item The parsed fields are cleared by every header strobe and filled as the bytes arrive. Read a field only while its valid flag is high, or after it and before the next header strobe.
+  \item \module{phy_rx_parse} places bytes by \port{byte_count}, which \module{openofdm_rx} also counts for the L-SIG, the HT-SIG and the A-MPDU delimiters. Those bytes therefore enter the parser too. The L-SIG has only 3 bytes and is followed by the header strobe, so it sets no valid flag. The 6 bytes of an HT-SIG raise \port{FC_DI_valid} before the header strobe, and the 4 bytes of a delimiter raise it in the cycle of the header strobe, both with content that is not a MAC header. A consumer of \port{FC_DI_valid} must ignore it until the cycle after the header strobe of the frame.
+  \item Register fields in 0.1\,\textmu s are multiplied by \vdef{COUNT_SCALE} and counted in aclk cycles. Fields in microseconds are counted with \port{tsf_pulse_1M}, which runs freely. The first pulse of a wait can come in any cycle, so a wait of $k$\,\textmu s lasts between $k-1$ and $k$\,\textmu s.
+  \item AXI4-Lite: the same Xilinx template as \module{openofdm_rx}. The slave raises \port{s00_axi_awready} only when address and data are both valid (\cref{sec:orx-conventions}). Every write to any address also pulses \sig{slv_reg_wren_signal} one cycle later (\hwsrc{ip/xpu/src/xpu_s_axi.v}{449}), which loads the time slice registers (\cref{reg:xpu-20}).
+\end{itemize}

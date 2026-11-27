@@ -1,0 +1,96 @@
+% Quick reference for xpu. Placed right after the title page by main.tex.
+\chapter*{Quick reference: \texorpdfstring{\texttt{xpu}}{xpu}}
+\phantomsection
+\label{qr:xpu}
+\addcontentsline{toc}{chapter}{Quick reference: xpu}
+\markboth{Quick reference: xpu}{Quick reference: xpu}
+
+\begin{center}
+\input{figures/xpu/blockdiagram}
+\end{center}
+
+{\footnotesize
+\begin{longtable}{@{}L{0.17}L{0.83}@{}}
+  \toprule
+  Item & Value \\
+  \midrule
+  \endhead
+  Function & Real-time low MAC: signal level, MAC header parsing, receive filter, CCA and NAV, DCF backoff, ACK, CTS and Block ACK responses, ACK wait and retransmission, TSF timer, time slices, TX LO switching. \\
+  Response delay & \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, with $W$ from \reg{18} (51, so 5.1\,\textmu s) and $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}. Calibrated to SIFS, 16\,\textmu s, on the air (\cref{sec:xpu-timing-resp}). \\
+  Clock, reset & \port{s00_axi_aclk}, 100\,MHz. \port{s00_axi_aresetn} active low, synchronous. \reg{0} resets single submodules. \\
+  Time bases & 10\,ns cycles, 0.1\,\textmu s register units (\vdef{COUNT_SCALE}), 1\,\textmu s pulse \port{tsf_pulse_1M}. \\
+  Registers & AXI4-Lite, 8-bit byte address, 64 slots, 32 implemented (\cref{sec:xpu-regs}). Device tree compatible string \texttt{sdr,xpu}. Base 0x83C40000 on Zynq-7000 boards, 0xA0070000 on \texttt{zcu102\_fmcs2}. \\
+  Sub-IP & None. XPM FIFO and CDC macros only. \\*
+  Source & \texttt{open-sdr/openwifi-hw}, commit \texttt{\HwCommitShort}, \file{ip/xpu}. Top level \hwfile{ip/xpu/src/xpu.v}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Ports} (full tables in \cref{sec:xpu-ports})
+\begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
+  \toprule
+  Group & Ports & Peer in openwifi \\
+  \midrule
+  \endhead
+  Receiver & In: \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_rate}, \port{pkt_len}, \port{byte_in}, \port{byte_in_strobe}, \port{byte_count}, \port{fcs_in_strobe}, \port{fcs_ok}, \port{n_bit_in_last_sym}, \port{rx_ht_aggr}, \port{rx_ht_aggr_last}, \port{demod_is_ongoing}, \port{ht_unsupport}, \port{n_ofdm_sym}, \port{phy_len_valid}. Out: \port{rssi_half_db}, \port{channel}. & \module{openofdm_rx} \\
+  Receive interface & In: \port{ddc_i}, \port{ddc_q}, \port{ddc_iq_valid}, \port{gpio_status}. Out: \port{mute_adc_out_to_bb}, \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \port{tsf_runtime_val}, \port{tsf_pulse_1M}. & \module{rx_intf} \\
+  Transmit & In: \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, \port{tx_iq_fifo_empty}, \port{tx_pkt_need_ack}, \port{high_trigger}, \port{quit_retrans} and 8 more. Out: \port{start_tx_ack}, \port{ack_tx_flag}, \port{dina}, \port{backoff_done}, \port{slice_en}, \port{tx_status}, \port{tx_try_complete} and 12 more. & \module{tx_intf}, \module{openofdm_tx} \\
+  Side channel & \port{FC_DI}, \port{addr1} to \port{addr3} with valid flags, \port{pkt_for_me}, \port{ch_idle_final}. & \module{side_ch} \\
+  SPI, LEDs & \port{ps_clk}, \port{spi0_sclk}, \port{spi0_mosi}, \port{spi0_csn}, \port{spi_sclk}, \port{spi_mosi}, \port{spi_csn}, four LED toggles. & PS SPI 0, AD9361 \\*
+  Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*} & PS, through \sigfmt{axi_interconnect_1} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Registers} (full map in \cref{sec:xpu-regs}). Driver values from \drvsrcr[driver/xpu/]{xpu.c}{278}{404} and \file{driver/sdr.c}.
+\begin{longtable}{@{}L{0.13}L{0.08}L{0.08}L{0.45}L{0.26}@{}}
+  \toprule
+  Reg & Offset & Access & Function & Driver value \\
+  \midrule
+  \endhead
+  \reg{0}  & 0x00 & RW & [7:0] submodule resets & pulsed at init \\
+  \reg{1}  & 0x04 & RW & receive mute override, DMA filter bypass & not written \\
+  \reg{2}, \reg{3} & 0x08 & RW & TSF load value, load on falling [63] & 0 at start \\
+  \reg{4}  & 0x10 & RW & [24] short slot, [19:16] band, [15:0] RX LO MHz & after each tuning \\
+  \reg{5}  & 0x14 & RW & DIFS and backoff advance, maximum length & 0x06A40002 \\
+  \reg{6}  & 0x18 & RW & forced idle, NAV, DIFS, EIFS, CW controls & 0x0400004B \\
+  \reg{7}  & 0x1C & RW & gain delay, level offset & 0x00960027 \\
+  \reg{8}  & 0x20 & RW & channel busy threshold & $-62$\,dBm, after tuning \\
+  \reg{9}  & 0x24 & RW & interframe time override & 0 \\
+  \reg{10} & 0x28 & RW & transmit RF timing & 0x10001A09 \\
+  \reg{11} & 0x2C & RW & retry limit override, ACK disables & not written \\
+  \reg{12} & 0x30 & RW & Block ACK history, TID & not written \\
+  \reg{13} & 0x34 & RW & TX LO switching disable & 0 while running \\
+  \reg{16}, \reg{17} & 0x40 & RW & ACK timeouts, 2.4 and 5\,GHz & 0x8235000D \\
+  \reg{18} & 0x48 & RW & response delay $W$ & 0x00330033 \\
+  \reg{19} & 0x4C & RW & CW exponents per queue & from \texttt{mac80211} \\
+  \reg{20} to \reg{22} & 0x50 & RW & time slices & always open \\
+  \reg{26} & 0x68 & RW & response rate, extra duration, CTS disable & 0x000B0000 \\
+  \reg{27} & 0x6C & RW & receive filter flags and mask & from \texttt{mac80211} \\
+  \reg{28} to \reg{31} & 0x70 & RW & BSSID, own MAC address & from \texttt{mac80211} \\
+  \reg{57} & 0xE4 & RO & level, gain, busy flags & read only \\
+  \reg{58}, \reg{59} & 0xE8 & RO & TSF & read only \\
+  \reg{62} & 0xF8 & RO & address 2 read back & read only \\*
+  \reg{63} & 0xFC & RO & openwifi-hw git revision & read only \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\textbf{Where things are}
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \toprule
+  File & Contents \\
+  \midrule
+  \endhead
+  \hwfile{ip/xpu/src/xpu.v} & Top level. Register fields to signals, all instances. \\
+  \hwfile{ip/xpu/src/xpu_s_axi.v} & AXI4-Lite register file. \\
+  \hwfile{ip/xpu/src/tx_control.v} & Responses, ACK wait, retransmission. \\
+  \hwfile{ip/xpu/src/csma_ca.v}, \hwfile{ip/xpu/src/cw_exp.v}, \hwfile{ip/xpu/src/cca.v} & NAV, backoff, contention window, channel assessment. \\
+  \hwfile{ip/xpu/src/rssi.v} and helpers & Signal level. \\
+  \hwfile{ip/xpu/src/phy_rx_parse.v}, \hwfile{ip/xpu/src/pkt_filter_ctl.v} & Header parser, receive filter. \\
+  \hwfile{ip/xpu/xpu.tcl} & Project creation and generated files. \\*
+  \file{driver/xpu/xpu.c}, \file{driver/hw_def.h}, \file{driver/sdr.c} & Linux driver in \texttt{open-sdr/openwifi}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}

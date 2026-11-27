@@ -458,7 +458,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 16: PHY length calculation}
 \label{sec:orx-stage-phylen}
 
-\stagefield{Purpose} Tell \module{xpu} early how many OFDM symbols the PSDU has and how many bits are in the last one, for its decoding latency prediction (\srcr{phy_len_calculation.v}{3}{4}).
+\stagefield{Purpose} Tell \module{xpu} early how many OFDM symbols the PSDU has and how many bits are in the last one, for its decoding latency prediction (\srcr{phy_len_calculation.v}{3}{4}). \Cref{sec:orx-timing-ack} gives what \module{xpu} requires of it.
 
 \stagefield{Algorithm} $N_\mathrm{SYM} = \lceil (22 + 8\cdot\mathrm{LENGTH}) / N_\mathrm{DBPS} \rceil$ by repeated subtraction, one subtraction per cycle (\srcr{phy_len_calculation.v}{86}{114}). $N_\mathrm{DBPS}$ comes from a table indexed by \port{pkt_rate} (\srcr{phy_len_calculation.v}{28}{83}). The calculation starts when a legacy header is accepted, or when the state machine leaves \state{S_CHECK_HT_SIG} without error (\src{phy_len_calculation.v}{94}).
 

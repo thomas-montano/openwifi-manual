@@ -1,0 +1,30 @@
+% SIFS from the end of a received frame on the air to the start of its
+% response on the air, not to scale. Only the xpu wait is a setting
+% (slv_reg18, tx_control.v:271, 455-457). The other parts are fixed
+% latencies of the receive and transmit paths.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  seg/.style={draw,align=center,minimum height=10mm,inner sep=2pt,anchor=west},
+  ext/.style={seg,fill=white,dashed},
+  rx/.style={seg,fill=owfill},
+  me/.style={seg,fill=owfillb,thick},
+  tick/.style={semithick},
+  lab/.style={font=\tiny,align=center,inner sep=1pt},
+  brace/.style={decorate,decoration={brace,amplitude=4pt},semithick},
+]
+\node[ext,minimum width=30mm] (a) at (0,0)  {AD9361 receive,\\\texttt{rx\_intf}\\$T_\mathrm{rx}$};
+\node[rx, minimum width=40mm] (b) at (3,0)  {\texttt{openofdm\_rx}\\$T_0 + n$ cycles};
+\node[me, minimum width=40mm] (c) at (7,0)  {\texttt{xpu} wait\\$10\,(W - r) + 2$ cycles};
+\node[ext,minimum width=40mm] (d) at (11,0) {\texttt{tx\_intf}, \texttt{openofdm\_tx},\\AD9361 transmit\\$T_\mathrm{tx}$};
+
+% end points above the bar
+\node[lab,anchor=south west] at (0,0.6)  {end of the last symbol on the air};
+\node[lab,anchor=south east] at (15,0.6) {response starts on the air};
+\draw[brace] (0,1.05) -- node[lab,above=5pt]{SIFS: 16\,\textmu s in both bands} (15,1.05);
+
+% internal milestones below the bar
+\foreach \x/\t in {3/{last sample of the frame\\at \texttt{sample\_in}}, 7/{\texttt{fcs\_out\_strobe},\\cycle $F$}, 11/{\texttt{start\_tx\_ack},\\cycle $F + N + 2$}}{
+  \draw[tick] (\x,-0.5) -- (\x,-0.75);
+  \node[lab,anchor=north] at (\x,-0.78) {\t};
+}
+\draw[brace] (11,-1.55) -- node[lab,below=5pt]{$T_0 + 10\,W + 2 + e(n)$, with $e(n) = n - 10\,r$ between 1 and 15 cycles} (3,-1.55);
+\end{tikzpicture}

@@ -60,12 +60,25 @@ A read-only status register in slot 22 follows the same pattern with an input po
 \begin{enumerate}
   \item \textbf{Keep the stream contract.} Data on a bus and a one-cycle strobe in aclk, I in the upper half. The state machine and the next stages count strobes: \state{S_HT_STS} and \state{S_HT_LTS} wait for 64 FFT strobes (\srcr{dot11.v}{970}{985}), the equalizer expects 64 bins per symbol, and the parsing states count byte strobes. A replacement must produce the same number of strobes per symbol.
   \item \textbf{Keep the per-packet reset and enable.} Connect the reset as \texttt{reset | <stage>\_reset} and the enable from the state machine, as the existing instances do (\srcr{dot11.v}{358}{542}), and clear every counter on reset.
-  \item \textbf{Check latency assumptions.} The HT decision uses the equalizer output while the decoder takes a copy delayed by 17 cycles (\srcr{dot11.v}{463}{469}). Several decisions use the FFT symbol count: the HT-STF gating (\src{dot11.v}{435}), the HT-STF skip (\srcr{dot11.v}{946}{955}) and the symbol classes of \module{rot_after_fft} (\srcr{rot_after_fft.v}{115}{147}). Extra latency between the FFT and the equalizer moves these boundaries. Extra latency anywhere before \port{fcs_out_strobe} also delays the ACK, and extra cycles per sample or per symbol must fit the margins (\cref{sec:orx-budgets}).
+  \item \textbf{Check latency assumptions.} The HT decision uses the equalizer output while the decoder takes a copy delayed by 17 cycles (\srcr{dot11.v}{463}{469}). Several decisions use the FFT symbol count: the HT-STF gating (\src{dot11.v}{435}), the HT-STF skip (\srcr{dot11.v}{946}{955}) and the symbol classes of \module{rot_after_fft} (\srcr{rot_after_fft.v}{115}{147}). Extra latency between the FFT and the equalizer moves these boundaries. Extra latency anywhere before \port{fcs_out_strobe} also delays the ACK (\cref{sec:orx-timing-ack}), and extra cycles per sample or per symbol must fit the margins (\cref{sec:orx-budgets}).
   \item \textbf{Do not add users to shared resources.} \module{phase} serves \module{sync_long} in \state{S_SYNC_LONG} and the equalizer in every other state (\srcr{dot11.v}{224}{251}). Port A of \sigfmt{rot_lut} serves \module{sync_long} and \module{rot_after_fft} (\src{dot11.v}{194}). Give a new user its own instance.
   \item \textbf{Keep downstream constants consistent.} A change of the equalizer scale must be followed in the demodulator constants (\srcr{demodulate.v}{26}{161}) and in the watchdog small-output test $|x| \le 2$ (\srcr{signal_watchdog.v}{197}{198}).
   \item \textbf{Keep the output contracts} of \cref{tab:orx-impact}, or change the core that depends on them in the same change.
   \item \textbf{Add the files to the build.} New RTL goes into the file list of \srcr[]{openofdm_rx.tcl}{276}{323}. The board flow uses the same project. A new Xilinx IP needs an \file{.xci} in both \file{verilog/Xilinx/zynq/} and \file{verilog/Xilinx/zynquplus/}, an entry in the file list, and its name in the \texttt{upgrade\_ip} and \texttt{export\_ip\_user\_files} lists (\srcr[]{openofdm_rx.tcl}{892}{893}).
   \item \textbf{Regression test.} Choose simulated inputs that exercise the changed behavior and run them before and after the change, with the metadata line added where needed. Compare \file{byte_out.txt}, \file{fcs_out.txt} and \file{status_code.txt} with the intended result. Add \texttt{\$fwrite} dumps for the new stage in \srcf{dot11_tb.v}.
+\end{enumerate}
+
+\subsection{Check the ACK timing after a change}
+\label{sec:orx-acktiming-check}
+
+Run these steps after any change that can move \port{fcs_out_strobe} relative to the end of the frame (\cref{tab:orx-ack-changes}). Steps 1 to 3 need the Xilinx simulation models, steps 4 and 5 a board and a peer.
+
+\begin{enumerate}
+  \item \textbf{Simulate before and after the change.} Run \module{dot11_tb} on the vectors of one rate with different lengths, for example \file{ht_mcs7_gi0_aggr0_len14_pre100_post200_openwifi.txt} and the same file with \texttt{len1537} and \texttt{len4000}, which give $n$ = 134, 98 and 42. Repeat with the three lengths at 6 and 54\,Mb/s (\cref{sec:orx-vectors}). Add the metadata line where it is missing.
+  \item \textbf{Measure $T_0 + n$.} For each run, take the sample index of the last nonzero input line and the index in \file{fcs_out.txt}. Their difference, times 5 cycles, is the latency to within one sample. For cycle resolution, add a cycle counter to the \texttt{\$fwrite} of \file{fcs_out.txt} at \src{dot11_tb.v}{418}.
+  \item \textbf{Compare.} The latency must grow by one cycle per bit of $n$ within each rate, before and after the change. The difference between before and after is the change of $T_0$.
+  \item \textbf{Correct \module{xpu}.} Lower $W$ by the change of $T_0$ in 0.1\,\textmu s, rounded, and measure the response gap on the air with the procedure of \cref{sec:xpu-ackmeasure}. If the header of 6\,Mb/s frames or the decoding of a 14-byte frame got slower, raise the ACK timeouts as well (\cref{reg:xpu-16}).
+  \item \textbf{Record it} as a new term with a comment in the driver expression of $W$ (\drvsrc[driver/xpu/]{xpu.c}{392}), as the driver did for the earlier LLR change of this core (\cref{tab:xpu-wterms}).
 \end{enumerate}
 
 \Needspace{20\baselineskip}% keep heading, intro and first row group together
@@ -86,7 +99,7 @@ The cores that read the outputs of \texttt{openofdm\_rx} depend on more than the
   \midrule
   \endhead
   \port{pkt_header_valid_strobe}, \port{pkt_header_valid} & \module{rx_intf} & The strobe with valid high starts the DMA of a packet (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}) and resets the byte packer (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}), so it must come before the first data byte. \\*
-  & \module{xpu} & The strobe resets the packet filter and the NAV state machine, and latches the RSSI reported with the packet (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{440}, \hwsrc{ip/xpu/src/csma_ca.v}{192}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). \\*
+  & \module{xpu} & Every strobe clears the parsed MAC header, restarts the NAV state machine and latches the RSSI reported with the packet. A strobe with valid high also starts the receive filter (\cref{tab:xpu-resets}, \hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). \\*
   & \module{side_ch} & A strobe with valid low, or with \port{ht_unsupport}, ends the capture. For HT, the strobe restarts the symbol count (\hwsrcr{ip/side_ch/src/side_ch_control.v}{447}{454}). \\
   \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{ht_unsupport}, \port{phase_offset_taken} & \module{rx_intf} & Valid in the cycle of the header strobe, when they are copied into the DMA header word. Only \port{pkt_rate}[7] and [3:0] and \port{phase_offset_taken}[7:0] are kept. DMA happens only with \port{ht_unsupport} at 0 and $14 \le$ \port{pkt_len} $\le$ \module{rx_intf} \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). \\*
   & \module{xpu} & \port{pkt_len} includes the FCS: ACK, RTS and Block ACK frames are recognized by lengths 14, 20 and 32 (\hwsrcr{ip/xpu/src/tx_control.v}{171}{174}). \port{ht_aggr} and \port{ht_aggr_last} at the FCS strobe select the response and end the busy time after decoding (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/cca.v}{50}). \\*
@@ -94,9 +107,9 @@ The cores that read the outputs of \texttt{openofdm\_rx} depend on more than the
   \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} & \port{byte_count} is 0 on the first data byte of each MPDU and counts up by one, because the packer places bytes in 64-bit words by \port{byte_count}[2:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{72}{88}). \\*
   & \module{xpu} & Takes the MAC header fields by \port{byte_count} (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{128}). \\
   \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf} & \port{fcs_out_strobe} comes exactly 2 cycles after the last byte strobe. The packer delays bytes by 2 cycles and replaces the byte that meets \port{fcs_out_strobe} with \texttt{\{fcs\_ok, sequence number\}}, so the last byte in the DMA buffer carries the FCS result (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}{36}). \\*
-  & \module{xpu} & Starts the ACK decision and the wait of \cref{tab:orx-budgets}, and updates NAV and EIFS (\hwsrcr{ip/xpu/src/tx_control.v}{309}{351}, \hwsrc{ip/xpu/src/csma_ca.v}{226}, \hwsrc{ip/xpu/src/csma_ca.v}{326}). \\*
+  & \module{xpu} & Starts the response decision and its wait, and updates NAV and EIFS (\cref{sec:orx-timing-ack}, \hwsrcr{ip/xpu/src/tx_control.v}{309}{351}, \hwsrc{ip/xpu/src/csma_ca.v}{226}, \hwsrc{ip/xpu/src/csma_ca.v}{326}). \\*
   & \module{tx_intf} & No queued transmission starts in the cycle of \port{fcs_out_strobe} or the two after it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{239}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}). \\
-  \port{n_bit_in_last_sym} & \module{xpu} & Valid when \port{fcs_out_strobe} comes. It shortens the ACK wait (\cref{sec:orx-budgets}). \port{n_ofdm_sym} and \port{phy_len_valid} have no load in \module{xpu} (\hwsrc{ip/xpu/src/xpu.v}{61}, \hwsrc{ip/xpu/src/xpu.v}{63}). \\
+  \port{n_bit_in_last_sym} & \module{xpu} & Final in the cycle before \port{fcs_out_strobe}. It shortens the response wait by about one cycle per bit (\cref{sec:orx-timing-ack}). \port{n_ofdm_sym} and \port{phy_len_valid} have no load in \module{xpu} (\hwsrc{ip/xpu/src/xpu.v}{61}, \hwsrc{ip/xpu/src/xpu.v}{63}). \\
   \port{demod_is_ongoing} & \module{xpu} & The channel counts as busy while it is high (\hwsrc{ip/xpu/src/cca.v}{60}). \\*
   & \module{side_ch} & Its rising edge starts a packet (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}). \\
   \port{csi}, \port{csi_valid} & \module{side_ch} & The 64 bins come in consecutive cycles. The capture switches from CSI to equalizer output at the first falling edge of \port{csi_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{480}{482}). \\
@@ -213,6 +226,7 @@ This checklist points to the traps that can change a build, a register write or 
   Source version & The pinned commit stores 4-bit state-history slices, not the 5-bit slices documented here. & \cref{tab:orx-commits} \\
   RTL & The HT-STF skip depends on decoder progress. The FCS reset is asynchronous. & \cref{sec:orx-fsm}, \cref{sec:orx-reset} \\
   Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
+  ACK timing & Every cycle added before \port{fcs_out_strobe} delays the ACK of \module{xpu}. Recalibrate its register 18 after the change. & \cref{sec:orx-timing-ack}, \cref{sec:orx-acktiming-check} \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

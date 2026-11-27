@@ -1,0 +1,30 @@
+% Cycle-accurate response timing of tx_control.v, derived from the RTL.
+% F is the cycle with fcs_in_strobe. N = 10 (W - r).
+% (a) tx_control.v:309-351 (IDLE locks N and moves to PREP_ACK),
+%     403-409 (ack_tx_flag), 455 (counter).
+% (b) tx_control.v:455-457 (end of the wait), 461-466 (SEND_DFL_ACK).
+% Both panels span six cycles and share the label width of
+% ack_timeout_count, so they are the same size.
+{\raggedright
+\textbf{(a) The FCS strobe locks the wait}\par\smallskip
+\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+  aclk                 & HLHLHLHLHLHL \\
+  cycle                & 2D{F-1} 2D{F} 2D{F+1} 2D{F+2} 2D{F+3} 2D{F+4} \\
+  fcs\_in\_strobe       & 2L 2H 8L \\
+  fcs\_ok              & 2L 2H 8L \\
+  tx\_control\_state    & 4D{0} 8D{1} \\
+  ack\_timeout\_count   & 6D{0} 2D{1} 2D{2} 2D{3} \\
+  ack\_tx\_flag         & 6L 6H \\
+  start\_tx\_ack        & 12L \\
+\end{tikztimingtable}\par\medskip
+\textbf{(b) The end of the wait}\par\smallskip
+\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+  aclk                 & HLHLHLHLHLHL \\
+  cycle                & 2D{F+N-1} 2D{F+N} 2D{F+N+1} 2D{F+N+2} 2D{F+N+3} 2D{F+N+4} \\
+  fcs\_in\_strobe       & 12L \\
+  fcs\_ok              & 12L \\
+  tx\_control\_state    & 6D{1} 6D{2} \\
+  ack\_timeout\_count   & 2D{N-2} 2D{N-1} 8D{N} \\
+  ack\_tx\_flag         & 12H \\
+  start\_tx\_ack        & 6L 2H 4L \\
+\end{tikztimingtable}\par}

@@ -1,0 +1,162 @@
+% xpu: build and simulation
+\section{Build and simulation}
+\label{sec:xpu-build}
+
+\subsection{Source tree}
+\label{sec:xpu-tree}
+
+Paths are relative to \file{ip/xpu} of openwifi-hw.
+
+{\small
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \caption{Source tree.}\label{tab:xpu-tree}\\
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endhead
+  \file{src/*.v} & RTL. The project uses the 20 files of \hwsrcr{ip/xpu/xpu.tcl}{248}{269}. \file{src/mv_avg.v} is not in that list and has no instance, only its unit test uses it. \\
+  \hwfile{ip/xpu/xpu.tcl} & Project creation and generated files. \\
+  \file{unit_test/fifo_sample_delay/}, \file{unit_test/mv_avg/} & Unit tests of two helper modules (\cref{sec:xpu-tb}). \\
+  \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared by all openwifi-hw cores: clock macros, board list, project wrapper. \\*
+  \hwfile{get_git_rev.sh} & Commit hash for \reg{63}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Generated files}
+\label{sec:xpu-generated}
+
+\file{xpu.tcl} writes these files into \file{src/} each time it runs. None of them is in git, and openwifi-hw has no \file{.gitignore}, so they show as untracked files after a build.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \toprule
+  File & How it is written \\
+  \midrule
+  \endhead
+  \file{xpu_pre_def.v} & Appended, not rewritten (\hwsrc{ip/xpu/xpu.tcl}{57}): one \texttt{\textasciigrave define XPU\_<ARG>} per argument 3 to 7, a blank line for each missing one, and \texttt{\textasciigrave define <board>} (\hwsrcr{ip/xpu/xpu.tcl}{58}{83}). \\
+  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/xpu/xpu.tcl}{98}{101}). \\
+  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/xpu/xpu.tcl}{102}). \\
+  \file{openwifi_hw_git_rev.v} & Rewritten with \vdef{OPENWIFI_HW_GIT_REV} (\hwsrcr{ip/xpu/xpu.tcl}{105}{110}). \\
+  \file{spi_command.v} & Rewritten with \vdef{SPI_HIGH} and \vdef{SPI_LOW}. \sigfmt{grounded_rf_port} = 0 selects the TX LO words (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}). \\*
+  \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Board flow only, copied by \file{ip_repo_gen.tcl} (\hwsrcr{boards/ip_repo_gen.tcl}{86}{87}). Not used by \texttt{xpu}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Standalone project}
+\label{sec:xpu-standalone}
+
+\begin{warnbox}
+\file{xpu.tcl} appends to \file{src/xpu_pre_def.v}, and \file{create_vivado_proj.sh} does not delete it. Every standalone run adds its macros to those of the runs before. Delete \file{src/xpu_pre_def.v} before each run, or a debug macro of an earlier run stays in effect.
+\end{warnbox}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+\file{xpu.tcl} uses paths relative to \file{ip/xpu} (\hwsrc{ip/xpu/xpu.tcl}{54}, \hwsrc{ip/xpu/xpu.tcl}{102}, \hwsrc{ip/xpu/xpu.tcl}{107}), so start it from there, with \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
+
+\begin{lstlisting}[style=shell]
+cd ip/xpu
+rm -f src/xpu_pre_def.v
+../create_vivado_proj.sh $XILINX_DIR xpu.tcl zcu102_fmcs2 100 ENABLE_DBG
+\end{lstlisting}
+
+The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\hwsrc{ip/create_vivado_proj.sh}{44}) and passes its arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{77}), so an empty argument shifts the ones after it. \file{xpu.tcl} takes the flow names from the running Vivado (\hwsrc{ip/xpu/xpu.tcl}{25}). It creates \file{xpu/xpu.xpr} with \module{xpu} as synthesis and simulation top (\hwsrc{ip/xpu/xpu.tcl}{286}, \hwsrc{ip/xpu/xpu.tcl}{328}) and does not run synthesis.
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
+  \caption{Arguments of \texttt{create\_vivado\_proj.sh} for \texttt{xpu}.}\label{tab:xpu-projargs}\\
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endhead
+  1 & \texttt{XILINX\_DIR} & Required. \\
+  2 & Tcl file & Required: \file{xpu.tcl}. \\
+  3 & Board name & \texttt{zed\_fmcs2} (\hwsrcr{ip/xpu/xpu.tcl}{41}{46}). Valid names in \hwfile{ip/parse_board_name.tcl}. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 (\hwsrcr{ip/xpu/xpu.tcl}{47}{52}). Changes every time base of the core, but not the decoding model of the response delay (\cref{sec:xpu-gotchas}). \\*
+  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define XPU\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Packaging into an openwifi bitstream}
+\label{sec:xpu-package}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+The board flow packages \texttt{xpu} together with the other cores (\cref{sec:orx-package}). To build it with macros:
+
+\begin{lstlisting}[style=shell]
+cd boards/zed_fmcs2
+../create_ip_repo.sh $XILINX_DIR xpu ENABLE_DBG
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/xpu_pre_def.v} with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define XPU\_<DEF>} per argument after \texttt{xpu} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}).
+  \item \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with \sigfmt{NUM_CLK_PER_US} = 100 and \file{spi_command.v} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{67}), and copies them, the git revision and \file{ip_config/xpu_pre_def.v} into \file{ip/xpu/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}).
+  \item \hwfile{boards/package_ip_complex.tcl} sources \file{xpu.tcl} with the board name as only argument and packages the project as \texttt{user.org:user:xpu:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{xpu.tcl} rewrites \file{clock_speed.v} with its default of 100 and appends to the fresh copy of \file{xpu_pre_def.v}, so the board name is defined twice there.
+\end{enumerate}
+
+\subsection{Sub-IP}
+\label{sec:xpu-subip}
+
+\texttt{xpu} uses no Xilinx IP core and has no \file{.xci} file. It uses two Xilinx parameterized macros, the same for every device family (\hwsrc{ip/xpu/xpu.tcl}{235}):
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.40}L{0.30}@{}}
+  \toprule
+  Macro & Configuration & Used by \\
+  \midrule
+  \endhead
+  \sigfmt{xpm_fifo_sync} & First word fall through, read latency 0, write count enabled. Depth 128 for the DC average and the gain delay, 32 for the level average & \module{mv_avg_dual_ch}, \module{fifo_sample_delay} \\*
+  \sigfmt{xpm_cdc_array_single} & 4 destination stages, registered input, 1 bit & \module{spi_module} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Resource use and timing slack}
+\label{sec:xpu-resources}
+
+No synthesis or implementation results are recorded. \todo{Measure resource use and worst negative slack of \texttt{xpu} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs and worst negative slack.}
+
+\subsection{Testbenches}
+\label{sec:xpu-tb}
+
+There is no testbench for \module{xpu} as a whole. The simulation top of the project is \module{xpu} itself, which has no stimulus. Two unit tests cover helper modules. Both project scripts hard-code the part \texttt{xczu9eg-ffvb1156-2-e} and the flow names of Vivado 2018 (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{90}, \hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{399}).
+
+{\small
+\begin{longtable}{@{}L{0.26}L{0.40}L{0.34}@{}}
+  \caption{Unit tests.}\label{tab:xpu-unittests}\\
+  \toprule
+  Test & Stimulus & Output \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Test & Stimulus & Output \\
+  \midrule
+  \endhead
+  \file{fifo_sample_delay_tb} & A counter, one strobe every 5 cycles at 100\,MHz, delay 4, 1000 samples (\hwsrcr{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.v}{54}{79}). & Waveform only. \\*
+  \file{mv_avg_tb} & \file{test_vec/data_in.txt}, 2000 numbers, into \module{mv_avg} (32 samples) and \module{mv_avg_dual_ch} (16 samples) (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.v}{46}, \hwsrcr{ip/xpu/unit_test/mv_avg/mv_avg_tb.v}{190}{200}). & \file{data_out_new.txt} and \file{data_out_dual_ch.txt}. \file{test_data_in_out.m} plots the first against a MATLAB moving average. There is no pass criterion. \\
+  \bottomrule
+\end{longtable}
+}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+To run a unit test, create its project from its own folder and run the simulation:
+
+\begin{lstlisting}[style=tcl]
+# Vivado Tcl console, working directory ip/xpu/unit_test/mv_avg
+source mv_avg_tb.tcl
+launch_simulation
+run all
+\end{lstlisting}
+
+The timing of \cref{sec:xpu-timing} is derived from the RTL. \todo{Confirm in simulation that \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe} for $n$ = 1 to 260 (\cref{tab:xpu-resp-milestones}), and the ACK timeouts of \cref{tab:xpu-ackrx}. No testbench exists for this. One must drive \module{xpu} with the receiver outputs of a frame addressed to \reg{30} and \reg{31}, with the driver register values.}

@@ -3,14 +3,23 @@
 \label{app:glossary}
 
 \begin{description}[style=nextline,leftmargin=2.2em,itemsep=2pt]
-  \item[aclk] The AXI clock of a core, \texttt{s00\_axi\_aclk}. In \texttt{openofdm\_rx} it is the only clock.
+  \item[aclk] The AXI clock of a core, \texttt{s00\_axi\_aclk}. In \texttt{openofdm\_rx} it is the only clock, in \texttt{xpu} the main one.
   \item[A-MPDU] Aggregate MPDU. Several MPDUs in one PSDU, each preceded by a 4-byte delimiter and padded to a 4-byte boundary.
   \item[AXI4-Lite] The register bus between the processor and the cores. Single-beat reads and writes.
+  \item[BAR] Block ACK Request, a control frame that asks for a Block ACK.
   \item[BCC] Binary convolutional code, the rate 1/2, constraint length 7 code of 802.11, punctured for higher rates.
+  \item[Block ACK] An ACK for several MPDUs of an A-MPDU, with a bitmap of the received sequence numbers.
+  \item[BSSID] The address that identifies a basic service set, the MAC address of its access point.
+  \item[CCA] Clear channel assessment, the decision whether the medium is idle.
   \item[CFO] Carrier frequency offset between transmitter and receiver.
   \item[CPE] Common phase error, the phase rotation shared by all subcarriers of one OFDM symbol.
   \item[CSI] Channel state information. Here the channel estimate $H[k]$ per subcarrier.
+  \item[CW] Contention window. The random backoff is a number of slots from 0 to CW.
+  \item[DCF] Distributed coordination function, the 802.11 channel access by CSMA/CA with random backoff.
   \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8 and the signature 0x4E.
+  \item[DIFS] DCF interframe space, SIFS plus two slots. A station waits it before it accesses an idle channel.
+  \item[EIFS] Extended interframe space, used instead of DIFS after a frame with a wrong FCS.
+  \item[ERP] Extended rate PHY, the 802.11g OFDM PHY in the 2.4\,GHz band.
   \item[FCS] Frame check sequence, the CRC-32 at the end of an MPDU.
   \item[GI] Guard interval, the cyclic prefix of an OFDM symbol: 16 samples, or 8 with short GI.
   \item[HT] High throughput, the 802.11n PHY. This core decodes the mixed format only.
@@ -20,21 +29,30 @@
   \item[L-LTF, L-STF] Legacy long and short training fields of the preamble. The L-STF is ten repetitions of 16 samples, the L-LTF two repetitions of 64 samples after a 32-sample prefix.
   \item[L-SIG] Legacy signal field: RATE, LENGTH, parity and tail.
   \item[LDPC] Low-density parity-check code, an optional 802.11n code. Not supported.
+  \item[LFSR] Linear feedback shift register, here the random number source of the backoff.
   \item[LLR] Log-likelihood ratio of a coded bit.
   \item[LTS] Long training sequence, the name the RTL uses for the L-LTF and its symbols.
   \item[MCS] Modulation and coding scheme index of an HT packet.
   \item[MPDU] MAC protocol data unit, one 802.11 frame including its FCS.
+  \item[NAV] Network allocation vector, the time for which other stations reserved the channel with their Duration field.
   \item[$N_\mathrm{DBPS}$] Data bits per OFDM symbol for a rate or MCS.
   \item[Ness] Number of extension spatial streams, an HT-SIG field. Must be 0 here.
   \item[PSDU] PHY service data unit, the bytes carried in the data field of a packet.
   \item[QBPSK] BPSK rotated by $90^\circ$, used for the HT-SIG so that a receiver can tell HT from legacy.
+  \item[QoS] Quality of service. QoS data frames carry a TID and an ACK policy.
   \item[RSSI] Received signal strength indicator. \texttt{xpu} provides it in 0.5 dB steps.
+  \item[RTS, CTS] Request to send and clear to send, the control frames that reserve the channel before a data frame.
   \item[\texttt{rx\_intf}] The openwifi core that brings ADC samples to \texttt{openofdm\_rx} and takes the decoded bytes to the processor by DMA.
   \item[SERVICE] The first 16 bits of the data field, used to seed the descrambler. The core removes them.
   \item[\texttt{side\_ch}] The openwifi side channel core. It collects CSI, equalizer output and other receiver data for user space.
+  \item[SIFS] Short interframe space, the gap between a frame and its ACK, CTS or Block ACK: 16\,\textmu s after the last OFDM symbol in both bands.
+  \item[signal extension] A 6\,\textmu s period of no transmission after each ERP-OFDM frame at 2.4\,GHz, which makes its SIFS end 16\,\textmu s after the last symbol.
+  \item[slot] The unit of the random backoff, 9\,\textmu s, or 20\,\textmu s at 2.4\,GHz without short slot.
   \item[STBC] Space-time block coding. Not supported.
   \item[STS] Short training sequence, the name the RTL uses for the L-STF and HT-STF.
+  \item[TID] Traffic identifier, the QoS class of a frame. A Block ACK answers the MPDUs of one TID.
+  \item[TSF] Timing synchronization function, the 64-bit microsecond timer of a station.
   \item[\texttt{tx\_intf}] The openwifi core that feeds \texttt{openofdm\_tx} and drives the DAC.
   \item[XPM] Xilinx parameterized macros, such as \texttt{xpm\_fifo\_sync}, used by the moving average and delay modules.
-  \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, RSSI.
+  \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, RSSI (\cref{ch:xpu}).
 \end{description}

@@ -1,0 +1,33 @@
+% State machine of tx_control.v (states at tx_control.v:92-98, transitions
+% at tx_control.v:278-642). Reset (s00_axi_aresetn low or slv_reg0[5])
+% forces state 0.
+\begin{tikzpicture}[x=1.09cm,y=1cm,font=\scriptsize,
+  st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=25mm,
+             minimum height=8mm,inner sep=1.5pt,font=\tiny\ttfamily},
+  idle/.style={st,fill=white},
+  wt/.style={st,fill=owfillb},
+  tr/.style={-{Stealth[length=1.5mm]},semithick},
+  lbl/.style={font=\tiny,fill=white,inner sep=0.6pt,align=center},
+]
+\node[idle] (s0) at (0,0)     {\textbf{0}\\IDLE};
+\node[st]   (s1) at (4,1.4)   {\textbf{1}\\PREP\_ACK};
+\node[st]   (s2) at (8.4,2.2) {\textbf{2}\\SEND\_DFL\_ACK};
+\node[st]   (s3) at (8.4,0.6) {\textbf{3}\\SEND\_BLK\_ACK};
+\node[wt]   (s4) at (4,-1.6)  {\textbf{4}\\RECV\_ACK\_WAIT\_TX\_BB\_DONE};
+\node[wt]   (s5) at (8.4,-1.6) {\textbf{5}\\RECV\_ACK\_WAIT\_SIG\_VALID};
+\node[wt]   (s6) at (12.6,-1.6) {\textbf{6}\\RECV\_ACK};
+
+% responses
+\draw[tr] (s0) to[bend left=10] node[lbl,above left=0pt]{frame to\\answer} (s1);
+\draw[tr] (s1.east) -- (5.75,1.4) |- node[lbl,pos=0.75,above=1pt]{$N$ cycles,\\ACK or CTS} (s2.west);
+\draw[tr] (s1.east) -- (5.75,1.4) |- node[lbl,pos=0.75,below=1pt]{$N$ cycles,\\Block ACK} (s3.west);
+\draw[tr] (s1) to[bend left=10] node[lbl,pos=0.45,below right=1pt]{TX started:\\no response} (s0);
+\draw[semithick] (s3.east) -- (10.6,0.6) -- (10.6,2.2);
+\draw[tr] (s2.east) -- (10.6,2.2) -- (10.6,3.2) -| node[lbl,pos=0.25,above=1pt]{\texttt{phy\_tx\_done} of the response} (s0.north);
+% ACK wait
+\draw[tr] (s0) -- node[lbl,below left=0pt]{own frame\\done, ACK\\needed} (s4);
+\draw[tr] (s4) -- node[lbl,above=1pt]{baseband\\end} (s5);
+\draw[tr] (s5) -- node[lbl,above=1pt]{ACK\\header} (s6);
+\draw[tr] (s5.south) -- ++(0,-0.9) -| node[lbl,pos=0.25,above=1pt]{header timeout: retry or end} ([xshift=3mm]s0.south);
+\draw[tr] (s6.south) -- ++(0,-1.4) -| node[lbl,pos=0.25,above=1pt]{ACK received, or FCS timeout: retry or end} ([xshift=-3mm]s0.south);
+\end{tikzpicture}

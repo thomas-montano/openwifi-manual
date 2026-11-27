@@ -1,0 +1,57 @@
+% Internal structure of xpu (xpu.v:424-865). Numbers match the stage
+% subsections of the architecture section.
+\begin{tikzpicture}[x=1.0cm,y=1cm,font=\scriptsize,
+  stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt,
+              minimum height=9mm,text width=21mm},
+  aux/.style={stg,fill=owfillc},
+  arr/.style={-{Stealth[length=1.4mm]},semithick},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=0.8pt},
+]
+% column A: receive side
+\node[stg] (rssi)  at (2.4,3.3)  {\textbf{1} Signal level\\\texttt{rssi.v}};
+\node[stg] (parse) at (2.4,1.6)  {\textbf{2} Header parser\\\texttt{phy\_rx\_parse.v}};
+\node[stg] (filt)  at (2.4,-0.1) {\textbf{3} Receive filter\\\texttt{pkt\_filter\_ctl.v}};
+% column B: channel access
+\node[stg] (cca)   at (6.2,3.3)  {\textbf{4} CCA\\\texttt{cca.v}};
+\node[stg,minimum height=11mm] (csma) at (6.2,1.6) {\textbf{5, 6} NAV, backoff\\\texttt{csma\_ca.v}};
+\node[stg] (cw)    at (6.2,-0.1) {\textbf{6} CW\\\texttt{cw\_exp.v}};
+% column C: transmit side
+\node[stg] (txon)  at (10.0,3.3) {\textbf{8} TX tracking\\\texttt{tx\_on\_}\\\texttt{detection.v}};
+\node[stg,minimum height=11mm] (txc) at (10.0,1.6) {\textbf{7} Responses, ACK wait\\\texttt{tx\_control.v}};
+\node[stg] (spi)   at (13.5,3.3) {\textbf{9} TX LO switch\\\texttt{spi.v}};
+% bottom row: timers and registers
+\node[aux] (axi)   at (2.4,-1.9) {Registers\\\texttt{xpu\_s\_axi.v}};
+\node[aux] (tsf)   at (10.0,-1.9) {\textbf{10} TSF timer\\\texttt{tsf\_timer.v}};
+\node[aux] (slice) at (13.5,-1.9) {\textbf{11} Time slices\\\texttt{time\_slice\_gen.v}};
+
+% inputs from the left
+\draw[arr] (-0.2,3.3) -- node[lab,above=1pt]{I/Q, gain} (rssi.west);
+\draw[arr] (-0.2,1.6) -- node[lab,above=1pt]{bytes,\\header,\\FCS} (parse.west);
+\draw[arr] (filt.west) -- node[lab,below=1pt]{drop\\decision to\\\texttt{rx\_intf}} (-0.2,-0.1);
+\draw[arr] (-0.2,-1.9) -- node[lab,above=1pt]{AXI4-Lite} (axi.west);
+% signal level
+\draw[arr] (rssi.north) -- ++(0,0.45) node[lab,above]{to \texttt{openofdm\_rx}};
+\draw[arr] (rssi.east) -- node[lab,above=1pt]{level} (cca.west);
+% header fields
+\draw[arr] (parse.south) -- node[lab,right=1pt]{addresses} (filt.north);
+\draw[arr] (parse.east) -- node[lab,above=1pt]{Duration,\\address 1} (csma.west);
+\draw[arr] ([yshift=-3mm]parse.east) -- ++(0.55,0) |- (8.0,0.75) -| node[lab,pos=0.25,above=1pt]{fields} ([xshift=-4mm]txc.south);
+% channel access
+\draw[arr] (cca.south) -- node[lab,right=1pt]{idle} (csma.north);
+\draw[arr] (cw.north) -- node[lab,pos=0.2,right=1pt]{$e$} (csma.south);
+\draw[arr] ([yshift=2.5mm]csma.east) -- node[lab,above=1pt]{backoff\\done} ([yshift=2.5mm]txc.west);
+\draw[arr] ([yshift=-2.5mm]txc.west) -- node[lab,below=1pt]{retry} ([yshift=-2.5mm]csma.east);
+\draw[arr] ([xshift=5mm]txc.south) |- node[lab,pos=0.75,below=1pt]{result} (cw.east);
+% transmit side
+\draw[arr] ([yshift=5mm]txon.north) node[lab,above]{TX status from \texttt{tx\_intf}, \texttt{openofdm\_tx}} -- (txon.north);
+\draw[arr] (txon.west) -- node[lab,above=1pt]{on air} (cca.east);
+\draw[arr] (txon.south) -- node[lab,right=1pt]{start, end} (txc.north);
+\draw[arr] (txon.east) -- node[lab,above=1pt]{chain\\on} (spi.west);
+\draw[arr] (spi.east) -- ++(0.6,0) node[lab,right]{AD9361\\SPI};
+\draw[arr] (txc.east) -- node[lab,above=1pt]{response,} node[lab,below=1pt]{retry, status} (15.4,1.6) node[lab,right]{to\\\texttt{tx\_intf}};
+% timers
+\draw[arr] (tsf.east) -- node[lab,above=1pt]{1\,\textmu s} (slice.west);
+\draw[arr] (slice.east) -- ++(0.6,0) node[lab,right]{slice\\enables};
+\draw[arr] (tsf.south) -- ++(0,-0.5) node[lab,below]{TSF and 1\,\textmu s pulse to the timers of 5, 6, 7 and to \texttt{rx\_intf}, \texttt{tx\_intf}};
+\draw[arr] (axi.east) -- node[lab,above=1pt]{fields to all blocks} (7.0,-1.9);
+\end{tikzpicture}

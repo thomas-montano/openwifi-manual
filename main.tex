@@ -46,6 +46,7 @@
 \makeatother
 
 \IPCore{openofdm_rx}{orx}{the 802.11a/g/n OFDM receiver}
+\IPCore{xpu}{xpu}{the real-time MAC core}
 
 % ---------------------------------------------------------------- packages
 \usepackage[T1]{fontenc}
@@ -63,7 +64,7 @@
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
 \usepackage{tikz-timing}
 \usepackage{fancyhdr}
 \usepackage{caption}
@@ -235,6 +236,8 @@
 %   \srcf[dir]{file}              openofdm, a whole file
 %   \hwsrc{path}{line}, \hwfile{path}           openwifi-hw
 %   \drvsrc[dir]{file}{line}, \drvsrcr[dir]{file}{from}{to}   openwifi driver
+%   \drvfile[dir]{file}           openwifi driver repository, a whole file, for
+%                                 example \drvfile[doc/app_notes/]{iq_ack_timing.md}
 \NewDocumentCommand{\src}{O{verilog/}mm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
 \NewDocumentCommand{\srcr}{O{verilog/}mmm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
 \NewDocumentCommand{\srcf}{O{verilog/}m}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2}{\sigfmt{#2}}}
@@ -243,6 +246,7 @@
 \NewDocumentCommand{\hwfile}{m}{\href{\HwRepoURL/blob/\HwCommit/#1}{\sigfmt{#1}}}
 \NewDocumentCommand{\drvsrc}{O{driver/}mm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
 \NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
+\NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
 \NewDocumentCommand{\wiki}{mm}{\href{\WikiURL/#1/}{#2}}
 
 % Stage template. Every processing stage uses these fields in this order:
@@ -304,7 +308,7 @@
       Repository and role & Commit \\
       \midrule
       \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
-      \texttt{open-sdr/openwifi-hw}: integration and board designs & {\footnotesize\texttt{\HwCommit}} \\
+      \texttt{open-sdr/openwifi-hw}: the \texttt{xpu} IP, integration and board designs & {\footnotesize\texttt{\HwCommit}} \\
       \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
     \end{tabular}\par\medskip

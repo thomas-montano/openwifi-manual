@@ -114,7 +114,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \portdef{equalizer_valid} & out & 1 & aclk & 0 & One pulse per data subcarrier: 48 per legacy symbol, 52 per HT symbol, in FFT bin order (subcarriers $+1$ upwards, then $-26$ or $-28$ upwards). \\
   \portdef{ofdm_symbol_eq_out_pulse} & out & 1 & aclk & 0 & One-cycle pulse after the last equalized subcarrier of each symbol (\src{dot11.v}{159}). \\
   \portdef{n_ofdm_sym} & out & [14:0] & aclk & 1 & Number of data OFDM symbols of the PSDU. Valid while \port{phy_len_valid} is high. \\
-  \portdef{n_bit_in_last_sym} & out & [9:0] & aclk & 130 & Data bits in the last symbol, including service and tail bits. Valid while \port{phy_len_valid} is high. \\*
+  \portdef{n_bit_in_last_sym} & out & [9:0] & aclk & 130 & Data bits in the last symbol, including service and tail bits. Valid while \port{phy_len_valid} is high. \module{xpu} reads it in the cycle before \port{fcs_out_strobe} to time the ACK (\cref{sec:orx-timing-ack}). \\*
   \portdef{phy_len_valid} & out & 1 & aclk & 0 & Level. Rises when \module{phy_len_calculation} finishes and stays high until the next \port{long_preamble_detected} (\srcr{phy_len_calculation.v}{86}{114}). \\
   \bottomrule
 \end{longtable}
