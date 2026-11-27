@@ -101,9 +101,10 @@
 \setcounter{tocdepth}{2}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt plus 1pt}
-% Long typewriter names may not break where TeX wants. Allow looser lines
-% instead of letting them run into the margin.
-\setlength{\emergencystretch}{3em}
+% Short typewriter names never break (see \sigfmt). A line that holds several
+% of them can then only be set looser. 8em lets TeX do that instead of
+% running the line into the margin. 3em leaves overfull lines.
+\setlength{\emergencystretch}{8em}
 % Never leave the first line of a paragraph alone at the bottom of a page
 % (club) or its last line alone at the top (widow). Lists restore
 % \clubpenalty from \@clubpenalty, so set that copy too. Pages may end a
@@ -185,18 +186,40 @@
 \newcommand*{\WikiURL}{https://thomas-montano.github.io/OpenWifi-Wiki}
 
 % ---------------------------------------------------------------- macros
-% \sigfmt{name}: typewriter name with break points after "_", "/", ":" and "-".
+% \sigfmt{name}: typewriter name that stays on one line where possible.
+%   * A name of up to \c__owm_short_len_int characters, such as PREP_ACK or
+%     S_WAIT_POWER_TRIGGER, never breaks after "_" or "-". A citation or
+%     path of that length can break after ":" or "/" as a last resort
+%     (penalty \c__owm_short_penalty_int), for narrow Source columns.
+%   * A longer name can break after "/" freely, and after "_", ":" and "-"
+%     only as a last resort (penalty \c__owm_long_penalty_int), so that it
+%     fits a table column narrower than the name.
+% \emergencystretch above lets TeX loosen a line of short names instead.
+% A short name wider than its table column gives an overfull box: widen the
+% column or reword the cell. Do not lower \c__owm_short_len_int.
 \ExplSyntaxOn
 \tl_new:N \l__owm_fmt_tl
+\int_const:Nn \c__owm_short_len_int { 20 }
+\int_const:Nn \c__owm_short_penalty_int { 9000 }
+\int_const:Nn \c__owm_long_penalty_int { 5000 }
+\cs_new_protected:Npn \__owm_short_brk: { \tex_penalty:D \c__owm_short_penalty_int \scan_stop: }
+\cs_new_protected:Npn \__owm_long_brk: { \tex_penalty:D \c__owm_long_penalty_int \scan_stop: }
+% #1: break after "_" and "-". #2: after ":". #3: after "/".
+\cs_new_protected:Npn \__owm_breaks:nnn #1#2#3
+  {
+    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_underscore_str }
+      { \textunderscore #1 }
+    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_colon_str }
+      { \c_colon_str #2 }
+    \tl_replace_all:Nnn \l__owm_fmt_tl { - } { - #1 }
+    \tl_replace_all:Nnn \l__owm_fmt_tl { / } { / #3 }
+  }
 \cs_new_protected:Npn \owm_fmt:n #1
   {
     \tl_set:Nx \l__owm_fmt_tl { \tl_to_str:n {#1} }
-    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_underscore_str }
-      { \textunderscore \allowbreak }
-    \exp_args:NNo \tl_replace_all:Nnn \l__owm_fmt_tl { \c_colon_str }
-      { \c_colon_str \allowbreak }
-    \tl_replace_all:Nnn \l__owm_fmt_tl { / } { / \allowbreak }
-    \tl_replace_all:Nnn \l__owm_fmt_tl { - } { - \allowbreak }
+    \int_compare:nNnTF { \str_count:N \l__owm_fmt_tl } > { \c__owm_short_len_int }
+      { \__owm_breaks:nnn { \__owm_long_brk: } { \__owm_long_brk: } { \allowbreak } }
+      { \__owm_breaks:nnn { } { \__owm_short_brk: } { \__owm_short_brk: } }
     \texttt { \l__owm_fmt_tl }
   }
 \NewDocumentCommand \sigfmt { m } { \owm_fmt:n {#1} }

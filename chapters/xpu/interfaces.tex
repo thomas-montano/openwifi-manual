@@ -63,7 +63,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
-  \caption{Input ports from \texttt{openofdm\_rx}.}\label{tab:xpu-ports-orx}\\
+  \caption{Input ports from \sigfmt{openofdm_rx}.}\label{tab:xpu-ports-orx}\\
   \toprule
   Port & Dir & Width & Clock & Reset & Description \\
   \midrule
@@ -76,7 +76,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \portdef{pkt_header_valid} & in & 1 & aclk & n/a & Qualifies the header strobe: \sig{sig_valid} = strobe and valid (\hwsrc{ip/xpu/src/xpu.v}{346}). \\
   \portdef{pkt_header_valid_strobe} & in & 1 & aclk & n/a & Every strobe clears the parsed header fields, restarts the NAV state machine and latches the signal level and gain (\cref{tab:xpu-resets}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). A strobe with \port{pkt_header_valid} high also starts the filter (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}) and ends the wait for the header of an ACK (\hwsrc{ip/xpu/src/tx_control.v}{544}). \\
   \portdef{ht_unsupport} & in & 1 & aclk & n/a & The filter starts only while it is low (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}). \module{openofdm_rx} never raises it in the cycle of a header strobe (\cref{tab:orx-hdr-outcomes}), so this condition has no effect. \\
-  \portdef{pkt_rate} & in & [7:0] & aclk & n/a & Rate of the received frame, as in \cref{tab:orx-rates}. Sets the ACK air time for the NAV of a PS-Poll and the NAV timeout after an RTS (\hwsrcr{ip/xpu/src/csma_ca.v}{159}{164}). \\
+  \portdef{pkt_rate} & in & [7:0] & aclk & n/a & Rate of the received frame, as in \cref{tab:orx-rates}. Sets the CTS air time in the NAV timeout after an RTS (\hwsrcr{ip/xpu/src/csma_ca.v}{159}{164}). \\
   \portdef{pkt_len} & in & [15:0] & aclk & n/a & Length including the FCS. ACK, RTS and Block ACK are recognized by the lengths 14, 20 and 32 (\hwsrcr{ip/xpu/src/tx_control.v}{171}{174}). The filter tests it (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{162}). \\
   \portdef{byte_in} & in & [7:0] & aclk & n/a & Decoded byte, from \port[orx]{byte_out}. \\
   \portdef{byte_in_strobe} & in & 1 & aclk & n/a & Byte strobe, from \port[orx]{byte_out_strobe}. \\
@@ -92,7 +92,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
 \end{longtable}
 
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
-  \caption{Receive side ports to \texttt{rx\_intf} and \texttt{openofdm\_rx}.}\label{tab:xpu-ports-rx}\\
+  \caption{Receive side ports to \sigfmt{rx_intf} and \sigfmt{openofdm_rx}.}\label{tab:xpu-ports-rx}\\
   \toprule
   Port & Dir & Width & Clock & Reset & Description \\
   \midrule
@@ -162,7 +162,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \portdef{start_retrans} & out & 1 & aclk & 0 & One-cycle pulse that starts a retransmission after its backoff (\hwsrc{ip/xpu/src/tx_control.v}{397}). \\
   \portdef{retrans_in_progress} & out & 1 & aclk & 0 & High from the end of an own frame that needs an ACK until the frame is finished (\hwsrc{ip/xpu/src/tx_control.v}{364}). \\
   \portdef{tx_try_complete} & out & 1 & aclk & 0 & One-cycle pulse when a frame is finished: ACK received, no ACK needed, retries used up, or abandoned (\hwsrc{ip/xpu/src/tx_control.v}{368}, \hwsrc{ip/xpu/src/tx_control.v}{599}, \hwsrc{ip/xpu/src/tx_control.v}{615}). \\
-  \portdef{tx_status} & out & [79:0] & aclk & 0 & Result of the last finished frame: Block ACK bitmap in [79:16], starting sequence number in [15:4], retries in [3:0] (\hwsrc{ip/xpu/src/tx_control.v}{266}). The bitmap is 1 for a received ACK and 0 when no ACK came. \\
+  \portdef{tx_status} & out & [79:0] & aclk & 0 & Result of the last finished frame: Block ACK bitmap in [79:16], starting sequence number in [15:4], retries in [3:0]. The bitmap is 1 for a received ACK and 0 when no ACK came. The port is registered from the result (\hwsrc{ip/xpu/src/tx_control.v}{266}), so it takes the new value one cycle after the \port{tx_try_complete} pulse. \\
   \portdef{tx_control_state} & out & [3:0] & aclk & 0 & State of \module{tx_control} (\cref{tab:xpu-txstates}). Also to \module{side_ch}. \\
   \portdef{tx_control_state_idle} & out & 1 & aclk & comb. & \state{IDLE} and no retransmission started (\hwsrc{ip/xpu/src/tx_control.v}{163}). \\
   \portdef{backoff_done} & out & 1 & aclk & comb. & High while the backoff waits for the own frame to start (\hwsrc{ip/xpu/src/csma_ca.v}{147}). \\
@@ -226,7 +226,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \portdef{s00_axi_awaddr} & in & [7:0] & aclk & n/a & Write byte address. Bits [7:2] select the register (\hwsrc{ip/xpu/src/xpu_s_axi.v}{452}). \\
   \portdef{s00_axi_awprot} & in & [2:0] & aclk & n/a & Ignored. \\
   \portdef{s00_axi_awvalid} & in & 1 & aclk & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & aclk & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{323}). \\
+  \portdef{s00_axi_awready} & out & 1 & aclk & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high and the previous write response has been accepted (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{328}). \\
   \portdef{s00_axi_wdata} & in & [31:0] & aclk & n/a & Write data. \\
   \portdef{s00_axi_wstrb} & in & [3:0] & aclk & n/a & Byte enables, honored for every writable register. \\
   \portdef{s00_axi_wvalid} & in & 1 & aclk & n/a & Write data valid. \\
@@ -309,5 +309,5 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \item The parsed fields are cleared by every header strobe and filled as the bytes arrive. Read a field only while its valid flag is high, or after it and before the next header strobe.
   \item \module{phy_rx_parse} places bytes by \port{byte_count}, which \module{openofdm_rx} also counts for the L-SIG, the HT-SIG and the A-MPDU delimiters. Those bytes therefore enter the parser too. The L-SIG has only 3 bytes and is followed by the header strobe, so it sets no valid flag. The 6 bytes of an HT-SIG raise \port{FC_DI_valid} before the header strobe, and the 4 bytes of a delimiter raise it in the cycle of the header strobe, both with content that is not a MAC header. A consumer of \port{FC_DI_valid} must ignore it until the cycle after the header strobe of the frame.
   \item Register fields in 0.1\,\textmu s are multiplied by \vdef{COUNT_SCALE} and counted in aclk cycles. Fields in microseconds are counted with \port{tsf_pulse_1M}, which runs freely. The first pulse of a wait can come in any cycle, so a wait of $k$\,\textmu s lasts between $k-1$ and $k$\,\textmu s.
-  \item AXI4-Lite: the same Xilinx template as \module{openofdm_rx}. The slave raises \port{s00_axi_awready} only when address and data are both valid (\cref{sec:orx-conventions}). Every write to any address also pulses \sig{slv_reg_wren_signal} one cycle later (\hwsrc{ip/xpu/src/xpu_s_axi.v}{449}), which loads the time slice registers (\cref{reg:xpu-20}).
+  \item AXI4-Lite: the Xilinx template, in a newer version than the one of \module{openofdm_rx}. As there, the slave raises \port{s00_axi_awready} only when address and data are both valid (\cref{sec:orx-conventions}). It also takes no new write address until the master has accepted the previous write response (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{328}). Every write to any address also pulses \sig{slv_reg_wren_signal} one cycle later (\hwsrc{ip/xpu/src/xpu_s_axi.v}{449}), which loads the time slice registers (\cref{reg:xpu-20}).
 \end{itemize}

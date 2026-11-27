@@ -129,7 +129,7 @@ These rules apply to everything under `chapters/` and `figures/`, to the comment
 
 ### Macros
 
-Never type a signal, port, register, state, module or file name as raw `\texttt`. The macros below add break points after `_`, link to the definition and add an index entry. All of them are defined in `main.tex`, each with a usage comment.
+Never type a signal, port, register, state, module or file name as raw `\texttt`. The macros below keep names on one line where TeX can (see the comment at `\sigfmt` in `main.tex`), link to the definition and add an index entry. All of them are defined in `main.tex`, each with a usage comment.
 
 | Macro | Use |
 |---|---|
@@ -139,7 +139,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 | `\reg[core]{n}`, `\regf[core]{n}{bits}` | Register n, or a field such as `\regf{4}{15:12}`. Links to the register map. |
 | `\state[core]{S_NAME}` | A state of the state machine. Links to the state table. |
 | `\module{name}`, `\file{path}`, `\vdef{NAME}` | A Verilog module, a file or path, a `` `define `` macro. |
-| `\sigfmt{text}` | Typewriter text with break points, no link and no index entry. Use it in captions, headers and short captions. |
+| `\sigfmt{text}` | Typewriter text with the same line-break rule, no link and no index entry. Use it in captions, headers and short captions. |
 | `\src[dir]{file}{line}`, `\srcr[dir]{file}{from}{to}`, `\srcf[dir]{file}` | Citation into openofdm at `\OfdmCommit`. `dir` defaults to `verilog/`. Pass `[]` for the repository root. |
 | `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. |
 | `\drvsrc[dir]{file}{line}`, `\drvsrcr[dir]{file}{from}{to}` | Citation into the openwifi repository at `\DrvCommit`. `dir` defaults to `driver/`. |
@@ -169,6 +169,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 `main.tex` holds the page-break rules, each with a comment that explains it. Keep to them.
 
+- `\sigfmt` never breaks a name of up to 20 characters after `_` or `-`, and breaks longer names only as a last resort. A line full of short names is set looser instead (`\emergencystretch`). An overfull box in a table cell means the column is narrower than a short name: widen the column or reword the cell. Do not lower the length limit in `main.tex`.
 - Use `\Needspace`, never `\needspace`. With the lowercase form, a longtable that has already started puts a copy of its header above the heading.
 - A lead-in line that ends with a colon gets `\Needspace{9\baselineskip}% keep this lead-in with the block below` in front of it, so it stays on the page of its table, list or listing.
 - `main.tex` forbids widows and orphans. Do not lower those penalties to fix a page. Move a figure, reword, or reserve space instead.

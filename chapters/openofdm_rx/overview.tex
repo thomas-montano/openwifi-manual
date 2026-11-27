@@ -2,7 +2,7 @@
 \section{Overview}
 \label{sec:orx-overview}
 
-\texttt{openofdm\_rx} is the receive PHY of openwifi. It takes one stream of 16-bit I and Q samples at 20 Msps from \module{rx_intf}, detects 802.11 OFDM packets, and decodes them to bytes. Along with the bytes it reports the header fields (rate, length, HT flags), the FCS result, and a PHY length estimate. For the side channel it exports the channel estimate, the equalized constellation and the CFO estimate.
+\sigfmt{openofdm_rx} is the receive PHY of openwifi. It takes one stream of 16-bit I and Q samples at 20 Msps from \module{rx_intf}, detects 802.11 OFDM packets, and decodes them to bytes. Along with the bytes it reports the header fields (rate, length, HT flags), the FCS result, and a PHY length estimate. For the side channel it exports the channel estimate, the equalized constellation and the CFO estimate.
 
 The core decodes every packet it can detect. It does no address filtering and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
 
@@ -15,7 +15,7 @@ The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers. \
 
 {\small
 \begin{longtable}{@{}L{0.17}L{0.15}L{0.14}L{0.16}L{0.14}L{0.24}@{}}
-  \caption{Rates decoded by \texttt{openofdm\_rx}.}\label{tab:orx-rates}\\
+  \caption{Rates decoded by \sigfmt{openofdm_rx}.}\label{tab:orx-rates}\\
   \toprule
   Mode & RATE or MCS & \sigfmt{pkt_rate} & Modulation & Code rate & $N_\mathrm{DBPS}$ (bits per symbol) \\
   \midrule
@@ -72,18 +72,18 @@ Supported features, with the RTL that implements them:
 \subsection{Position in the openwifi receive chain}
 \label{sec:orx-chain}
 
-\Cref{fig:orx-rxchain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 51 ports of \texttt{openofdm\_rx\_0}. The only ports left open are \port{para_valid} and \port{para_rx_sensitivity_th}.
+\Cref{fig:orx-rxchain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 51 ports of \sigfmt{openofdm_rx_0}. The only ports left open are \port{para_valid} and \port{para_rx_sensitivity_th}.
 
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/rxchain}
-  \caption[\texttt{openofdm\_rx} in the openwifi receive chain]{\texttt{openofdm\_rx} in the openwifi receive chain. Dashed boxes are outside the FPGA user logic.}
+  \caption[\sigfmt{openofdm_rx} in the openwifi receive chain]{\sigfmt{openofdm_rx} in the openwifi receive chain. Dashed boxes are outside the FPGA user logic.}
   \label{fig:orx-rxchain}
 \end{figure}
 
 {\small
 \begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \caption{Board-level connections of \texttt{openofdm\_rx\_0}.}\label{tab:orx-bdnets}\\
+  \caption{Board-level connections of \sigfmt{openofdm_rx_0}.}\label{tab:orx-bdnets}\\
   \toprule
   Port & Connected to \\
   \midrule
@@ -99,7 +99,7 @@ Supported features, with the RTL that implements them:
   \port{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
   \port{para_valid}, \port{para_rx_sensitivity_th} & Not connected. \\
   \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
-  \port{s00_axi_aclk} & The \texttt{openwifi\_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{adrv9364z7020} and \texttt{antsdr}. \todo{\texttt{zcu102\_fmcs2} does not set \sigfmt{CLKOUT1_REQUESTED_OUT_FREQ} of \sigfmt{clk_wiz_0} in its \file{system.bd}, so it uses the Clocking Wizard default. Confirm that the default is 100 MHz in the generated design.} \\
+  \port{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{adrv9364z7020} and \texttt{antsdr}. \todo{\texttt{zcu102\_fmcs2} does not set \sigfmt{CLKOUT1_REQUESTED_OUT_FREQ} of \sigfmt{clk_wiz_0} in its \file{system.bd}, so it uses the Clocking Wizard default. Confirm that the default is 100 MHz in the generated design.} \\
   \port{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
   \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} and \module{xpu}. \\
   \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_len}, \port{pkt_rate}, \port{ht_unsupport} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\

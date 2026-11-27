@@ -66,7 +66,7 @@ The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{cr
 
 {\small
 \begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \texttt{create\_vivado\_proj.sh} for \texttt{openofdm\_rx}.}\label{tab:orx-projargs}\\
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{openofdm_rx}.}\label{tab:orx-projargs}\\
   \toprule
   Position & Meaning & Default and notes \\
   \midrule
@@ -103,7 +103,7 @@ In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the so
 \end{warnbox}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-The board flow packages every openwifi core, \texttt{openofdm\_rx} first, and then builds the top level:
+The board flow packages every openwifi core, \sigfmt{openofdm_rx} first, and then builds the top level:
 
 \begin{lstlisting}[style=shell]
 cd boards/zed_fmcs2
@@ -150,7 +150,7 @@ cd boards/zed_fmcs2
 
 {\small
 \begin{longtable}{@{}L{0.26}L{0.30}L{0.18}L{0.26}@{}}
-  \caption{Boards in \texttt{parse\_board\_name.tcl}.}\label{tab:orx-boards}\\
+  \caption{Boards in \sigfmt{parse_board_name.tcl}.}\label{tab:orx-boards}\\
   \toprule
   Board & Part & Sub-IP family & \texttt{fpga\_size\_flag} \\
   \midrule
@@ -182,11 +182,11 @@ No synthesis or implementation results are recorded for the two device families.
 \label{sec:orx-tb}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\srcf{dot11_tb.v} instantiates \module{dot11} directly, not the \texttt{openofdm\_rx} top level, so the AXI register file is not in the loop. It also instantiates its own \module{signal_watchdog}. Both get fixed settings that match the driver defaults in most places:
+\srcf{dot11_tb.v} instantiates \module{dot11} directly, not the \sigfmt{openofdm_rx} top level, so the AXI register file is not in the loop. It also instantiates its own \module{signal_watchdog}. Both get fixed settings that match the driver defaults in most places:
 
 {\small
 \begin{longtable}{@{}L{0.32}L{0.18}L{0.50}@{}}
-  \caption{Fixed settings in \texttt{dot11\_tb.v}.}\label{tab:orx-tbsettings}\\
+  \caption{Fixed settings in \sigfmt{dot11_tb.v}.}\label{tab:orx-tbsettings}\\
   \toprule
   Setting & Value & Source and driver equivalent \\
   \midrule
@@ -266,7 +266,7 @@ For the default vector, \file{fcs_out.txt} must hold exactly one line that ends 
 8b 01 02 07 0e 00 86 f0 01 00 01 02 03 04 05 06 07 08 09 46 d7 6c 45
 \end{lstlisting}
 
-The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file{fcs_out.txt} for a passing run (\wiki{FPGA-Simulation}{FPGA Simulation}). The byte stream passes every check of the RTL, which this manual verified by hand with the bit positions of \cref{tab:orx-sigfields}:
+The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file{fcs_out.txt} for a passing run (\wiki{FPGA-Simulation}{FPGA Simulation}). With the bit positions of \cref{tab:orx-sigfields}, the bytes decode as follows and pass every check of the RTL:
 
 \begin{itemize}
   \item \texttt{8b 01 02} is the L-SIG: RATE 1011 (6 Mb/s), reserved 0, LENGTH 12, parity 1 with an even count over bits 0 to 17, tail 0.
@@ -284,7 +284,7 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
 
 {\small
 \begin{longtable}{@{}L{0.33}L{0.09}L{0.58}@{}}
-  \caption{Main dump files of \texttt{dot11\_tb.v}, in stage order.}\label{tab:orx-dumps}\\
+  \caption{Main dump files of \sigfmt{dot11_tb.v}, in stage order.}\label{tab:orx-dumps}\\
   \toprule
   File & Stage & Content after the sample index \\
   \midrule

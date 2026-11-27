@@ -41,33 +41,33 @@
 \draw[tr] (s1.north) to[out=140,in=40] node[lbl,above]{no power\_trigger} (s0.north east);
 \draw[tr] (s2.north) to[out=150,in=30] node[lbl,above]{more than 320 samples} (s0.north);
 % legacy SIGNAL
-\draw[tr] (s4) -- node[lbl,right=1pt]{check\\fails} (s14);
+\draw[tr] (s4) -- node[lbl,right=2pt]{check\\fails} (s14);
 \node[con] (c14) at (11.4,1.9) {0};
 \draw[tr] (s14) -- (c14);
-\draw[tr] (s4) -- node[lbl,right=1pt]{RATE =\\6 Mb/s} (s5);
-\draw[tr] (s4.south west) -- node[lbl,pos=0.5]{other valid RATE} (s12.north east);
+\draw[tr] (s4) -- node[lbl,right=2pt]{RATE =\\6 Mb/s} (s5);
+\draw[tr] (s4.south west) -- node[lbl,pos=0.5,anchor=south east,xshift=-0.5mm,yshift=0.5mm]{other valid RATE} (s12.north east);
 \draw[tr] (s5) -- node[lbl,above=1pt]{legacy} (s12);
 % HT
-\draw[tr] (s5) -- node[lbl,right=1pt]{QBPSK\\(HT)} (s6);
-\draw[tr] (s6) -- node[lbl,right=1pt]{6 bytes} (s7);
+\draw[tr] (s5) -- node[lbl,right=2pt]{QBPSK\\(HT)} (s6);
+\draw[tr] (s6) -- node[lbl,right=2pt]{6 bytes} (s7);
 \draw[tr] (s7) -- node[lbl,above=1pt]{CRC fails} (s15);
-\draw[tr] (s7.north west) -- node[lbl,pos=0.45]{CRC ok} (s8.south east);
-\draw[tr] (s8) -- node[lbl,right=1pt]{unsup-\\ported} (s15);
+\draw[tr] (s7.north west) -- node[lbl,pos=0.5,anchor=west,xshift=2mm]{CRC ok} (s8.south east);
+\draw[tr] (s8) -- node[lbl,right=2pt]{unsup-\\ported} (s15);
 \node[con] (c15) at (9.9,-7.05) {0};
 \draw[tr] (s15) -- (c15);
 \draw[tr] (s8) -- node[lbl,above=1pt]{otherwise} (s10);
-\draw[tr] (s8.south west) -- node[lbl,pos=0.5]{5 symbols\\loaded} (s9.north east);
-\draw[tr] (s9) -- node[lbl,left=1pt]{64 FFT\\outputs} (s10);
-\draw[tr] (s10) -- node[lbl,right=1pt]{not\\aggregated} (s12);
+\draw[tr] (s8.south west) -- node[lbl,pos=0.5,anchor=west,xshift=2.5mm]{5 symbols\\loaded} (s9.north east);
+\draw[tr] (s9) -- node[lbl,left=2pt]{64 FFT\\outputs} (s10);
+\draw[tr] (s10) -- node[lbl,right=2pt]{not\\aggregated} (s12);
 \draw[tr] (s10) -- node[lbl,above=1pt]{aggregated} (s11);
 % A-MPDU and data
-\draw[tr] (s11.north east) -- node[lbl,pos=0.5]{valid\\delimiter} (s12.south west);
-\draw[tr] (s11) to[loop below,looseness=4] node[lbl,below]{empty or bad delimiter} (s11);
-\node[con] (c11) at (0.85,-4) {16};
+\draw[tr] (s11.north east) -- node[lbl,pos=0.5,anchor=east,xshift=-2.5mm]{valid\\delimiter} (s12.south west);
+\draw[tr] ([xshift=-3mm]s11.south) .. controls +(-0.1,-0.6) and +(0.1,-0.6) .. node[lbl,below=1pt]{empty or bad delimiter} ([xshift=3mm]s11.south);
+\node[con] (c11) at (0.5,-4) {16};
 \draw[tr] (s11) -- node[lbl,above=2pt]{bad, under\\8 bytes left} (c11);
-\draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes remain} (s13);
-\draw[tr] (s13) -- node[lbl,left=1pt]{padding\\skipped} (s11);
+\draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes\\remain} (s13);
+\draw[tr] (s13) -- node[lbl,left=2pt]{padding\\skipped} (s11);
 \node[con] (c12) at (6.6,-1.0) {16};
-\draw[tr] (s12.north) -- node[lbl,right=1pt]{last byte} (c12);
+\draw[tr] (s12.north) -- node[lbl,right=3pt]{last byte} (c12);
 \draw[tr] (s16) -- (s0);
 \end{tikzpicture}

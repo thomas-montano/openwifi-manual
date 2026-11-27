@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:orx-reset}
 
-All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port{s00_axi_aclk} of \texttt{openofdm\_rx\_0}.
+All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port{s00_axi_aclk} of \sigfmt{openofdm_rx_0}.
 
 Every reset in the core is synchronous and active high inside \module{dot11}, except the FCS register in \module{crc32}, which has an asynchronous reset (\src{crc32.v}{61}). \Cref{tab:orx-resets} lists what each reset source clears.
 
@@ -74,7 +74,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \portdef{pkt_rate} & out & [7:0] & aclk & 0, hold & Legacy: \texttt{\{0000, RATE\}}. HT: \texttt{\{1, MCS\}}. See \cref{tab:orx-rates}. Set to 0x0B when the long preamble is found (\src{dot11.v}{691}), then to the decoded value (\src{dot11.v}{736}, \src{dot11.v}{863}). Read it on the header strobe. \\
   \portdef{pkt_len} & out & [15:0] & aclk & 0, hold & Bytes in the PSDU including the FCS. Legacy: L-SIG LENGTH (\src{dot11.v}{737}). HT: HT-SIG LENGTH (\src{dot11.v}{865}). In an A-MPDU: the MPDU length of the current delimiter (\srcr{dot11.v}{1068}{1072}). \\
   \portdef{ht_aggr} & out & 1 & aclk & 0 & HT-SIG aggregation bit (\src{dot11.v}{315}). Valid from the HT-SIG decode until the state machine returns to idle. \\
-  \portdef{ht_aggr_last} & out & 1 & aclk & 0 & 1 while the last MPDU of an A-MPDU is decoded. Set with that MPDU's header strobe (\srcr{dot11.v}{1037}{1043}), cleared in \state{S_DECODE_DONE} (\src{dot11.v}{1175}). \\*
+  \portdef{ht_aggr_last} & out & 1 & aclk & 0 & 1 while the last MPDU of an A-MPDU is decoded. Set with that MPDU's header strobe (\srcr{dot11.v}{1037}{1043}), or with the \port{fcs_out_strobe} that ends a failed delimiter search (\src{dot11.v}{1049}). Cleared in \state{S_DECODE_DONE} (\src{dot11.v}{1175}). \\*
   \portdef{ht_sgi} & out & 1 & aclk & 0 & HT-SIG short GI bit (\src{dot11.v}{318}). Same validity as \port{ht_aggr}. \\
   \bottomrule
 \end{longtable}
@@ -159,7 +159,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
 
 {\small
 \begin{longtable}{@{}L{0.30}L{0.10}L{0.60}@{}}
-  \caption[Parameters of \texttt{openofdm\_rx}]{Parameters of \texttt{openofdm\_rx} (\srcr{openofdm_rx.v}{15}{21}).}\label{tab:orx-params}\\
+  \caption[Parameters of \sigfmt{openofdm_rx}]{Parameters of \sigfmt{openofdm_rx} (\srcr{openofdm_rx.v}{15}{21}).}\label{tab:orx-params}\\
   \toprule
   Parameter & Default & Effect and limits \\
   \midrule
@@ -237,7 +237,7 @@ Local parameters shared by all modules are in \srcf{common_params.v}: \sig{PI} =
   L-SIG check failed & strobe = 1, valid = 0 & Parity, reserved bit, tail or RATE failed. State \state{S_SIGNAL_ERROR}. No data bytes. \\
   HT-SIG CRC failed & strobe = 1, valid = 0 & State \state{S_HT_SIG_ERROR}. \port{ht_unsupport} stays 0. No data bytes. \\
   HT-SIG unsupported & \port{ht_unsupport} = 1, no header strobe & State \state{S_HT_SIG_ERROR}. \port{pkt_rate} and \port{pkt_len} hold the HT-SIG values. \\
-  A-MPDU delimiter lost & \port{fcs_out_strobe} = 1, \port{fcs_ok} = 0, no header strobe for it & Fewer than 8 bytes were left when a delimiter failed (\srcr{dot11.v}{1047}{1053}). \\*
+  A-MPDU delimiter lost & \port{fcs_out_strobe} = 1, \port{fcs_ok} = 0, \port{ht_aggr_last} = 1, no header strobe for it & Fewer than 8 bytes were left when a delimiter failed (\srcr{dot11.v}{1047}{1053}). \module{xpu} answers with a Block ACK if an earlier MPDU of the A-MPDU was correct (\hwsrcr{ip/xpu/src/tx_control.v}{325}{332}). \\*
   Aborted before the header & none & No long preamble within 320 samples, power lost during the short preamble, a watchdog reset, or \regf{0}{0}. \\
   \bottomrule
 \end{longtable}

@@ -11,7 +11,7 @@ The reset values do not give a working receiver. With \regf{2}{23:16} at 0 the D
 \end{warnbox}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\paragraph{Access from Linux.} The driver module \texttt{openofdm\_rx.ko} maps the region given by the device tree node with compatible string \texttt{sdr,openofdm\_rx} (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{65}{68}, \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{158}{162}). From user space, \texttt{sdrctl} reads and writes a register by index (category \texttt{rx}). It takes the index and the value in decimal (\drvsrc[user_space/sdrctl_src/]{cmd.c}{80}, \drvsrc[user_space/sdrctl_src/]{cmd.c}{87}) and prints the value in hex:
+\paragraph{Access from Linux.} The driver module \sigfmt{openofdm_rx.ko} maps the region given by the device tree node with compatible string \texttt{sdr,openofdm\_rx} (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{65}{68}, \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{158}{162}). From user space, \texttt{sdrctl} reads and writes a register by index (category \texttt{rx}). It takes the index and the value in decimal (\drvsrc[user_space/sdrctl_src/]{cmd.c}{80}, \drvsrc[user_space/sdrctl_src/]{cmd.c}{87}) and prints the value in hex:
 
 \begin{lstlisting}[style=shell]
 # read register 20 (state history)

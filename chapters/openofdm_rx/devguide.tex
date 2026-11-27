@@ -85,7 +85,7 @@ Run these steps after any change that can move \port{fcs_out_strobe} relative to
 \subsection{Change impact on neighboring cores}
 \label{sec:orx-impact}
 
-The cores that read the outputs of \texttt{openofdm\_rx} depend on more than the port widths. \Cref{tab:orx-impact} lists what each one assumes, at openwifi-hw \texttt{\HwCommitShort}. A change that breaks an assumption needs a matching change in that core.
+The cores that read the outputs of \sigfmt{openofdm_rx} depend on more than the port widths. \Cref{tab:orx-impact} lists what each one assumes, at openwifi-hw \texttt{\HwCommitShort}. A change that breaks an assumption needs a matching change in that core.
 
 {\small
 \begin{longtable}{@{}L{0.22}L{0.11}L{0.67}@{}}
@@ -194,13 +194,13 @@ done
   Newest states & Meaning & Next step \\
   \midrule
   \endhead
-  0, 1, 0 repeating & Power above the threshold, no short preamble. & Noise or interference above the power threshold, or a weak L-STF. Check the power threshold and \reg{3}. \\
-  1, 2, 0 & Short preamble, no long preamble within 320 samples. & Poor signal or a false short preamble. Check \reg{3} and \regf{1}{8}. \\
+  0, 1, 0 repeating & Power above the threshold, no short preamble, or a DC watchdog abort. & Noise or interference above the power threshold, or a weak L-STF. Check the power threshold and \reg{3}. Read watchdog counter 2. \\
+  1, 2, 0 & Short preamble, no long preamble within 320 samples, or a DC watchdog abort. & Poor signal or a false short preamble. Check \reg{3} and \regf{1}{8}. Read watchdog counter 2. \\
   2, 3, 0 & Abort while decoding the L-SIG. & Watchdog event 0, 1 or 2. Read counters 0, 1 and 2, and \reg{21}. \\
   3, 4, 14, 0 & L-SIG check failed. & Low SNR or bad timing. Simulate the capture. \\
   5, 6, 7, 15, 0 & HT-SIG CRC failed. & Low SNR, or a non-HT packet misdetected as HT. \\
   7, 8, 15, 0 & HT-SIG unsupported. & The sender uses 40 MHz, MCS above 7, STBC or LDPC. Change the sender. \\
-  11, 11, \ldots{}, 16, 0 & A-MPDU delimiters not found. & Bit errors in the payload. \\*
+  11, 16, 0 & A-MPDU delimiter search gave up. Retries stay in state 11 and add no entry (\src{dot11.v}{293}). & Bit errors in the payload. \\*
   12, 16, 0 & Packet decoded to the end. & Check \port{fcs_ok}, then frame filtering in \module{xpu} and the driver. \\
   \bottomrule
 \end{longtable}

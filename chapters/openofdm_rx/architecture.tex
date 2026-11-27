@@ -7,7 +7,7 @@
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/datapath}
-  \caption[Receive datapath]{Receive datapath. Stage 13 parses signal fields, stage 14 A-MPDU delimiters and stage 15 data. After each MPDU the flow returns from stage 15 to stage 14. Stage 16 sends the PHY length to \module{xpu}. Stage 17 watches stages 1, 3, 7, 13 and 14, and resets stages 1 to 15 but not stage 16 (\src{dot11.v}{531}). Every block except \texttt{viterbi\_v7\_0} is a Verilog file of the IP. Shared resources are covered in \cref{sec:orx-addstage}.}
+  \caption[Receive datapath]{Receive datapath. Stage 13 parses signal fields, stage 14 A-MPDU delimiters and stage 15 data. After each MPDU the flow returns from stage 15 to stage 14. Stage 16 sends the PHY length to \module{xpu}. Stage 17 watches the input samples and stages 1, 3, 7, 13 and 14, and resets stages 1 to 15 but not stage 16 (\src{dot11.v}{531}). Every block except \sigfmt{viterbi_v7_0} is a Verilog file of the IP. Shared resources are covered in \cref{sec:orx-addstage}.}
   \label{fig:orx-datapath}
 \end{figure}
 
@@ -267,7 +267,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 16-bit magnitudes, 4-bit counters.
 
-\stagefield{Latency} 8 to 16 equalized subcarriers of the symbol. A symbol with only HT comparisons takes 8, and one with only legacy comparisons takes 9. Mixed comparisons can delay the decision to 16. The magnitude registers start at 0, so the first comparison counts as $|Q| \ge |I|$. A source comment explains the $\ge$ as a guard against a stuck state (\src{dot11.v}{802}).
+\stagefield{Latency} 8 to 16 equalizer outputs of the symbol. The magnitude registers start at 0, so the first comparison always counts as $|Q| \ge |I|$. A symbol with only HT comparisons then decides after 8 outputs, and one with only legacy comparisons after 10. Mixed comparisons can delay the decision to 16. A source comment explains the $\ge$ as a guard against a stuck state (\src{dot11.v}{802}).
 
 \stagefield{Throughput} Works on the equalizer output as it arrives. No limit of its own.
 
@@ -377,7 +377,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 {\small
 \begin{longtable}{@{}L{0.28}L{0.24}L{0.48}@{}}
-  \caption{Signal field bit positions in \texttt{dot11.v}.}\label{tab:orx-sigfields}\\
+  \caption{Signal field bit positions in \sigfmt{dot11.v}.}\label{tab:orx-sigfields}\\
   \toprule
   Field & Bits & Source \\
   \midrule
@@ -416,7 +416,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Split an A-MPDU into MPDUs.
 
-\stagefield{Algorithm} \state{S_MPDU_DELIM} reads 4 bytes. The MPDU length is bits [7:4] of byte 0 and all of byte 1, 12 bits in total. Byte 2 is the delimiter CRC-8 over the first 16 bits, byte 3 must be 0x4E (\srcr{dot11.v}{1013}{1092}). A valid delimiter with a nonzero length starts the MPDU: header strobe, \port{pkt_len} set to the MPDU length, \state{S_DECODE_DATA}. A zero length moves to the next delimiter. An invalid delimiter moves 4 bytes on and tries again while at least 8 bytes of the A-MPDU remain. Otherwise it gives up with \port{fcs_out_strobe} and \port{fcs_ok} low. After each MPDU, \state{S_MPDU_PAD} skips the pad to the next 4-byte boundary (\srcr{dot11.v}{1074}{1081}, \srcr{dot11.v}{1148}{1164}). The remaining length starts at the HT-SIG LENGTH, and \port{ht_aggr_last} is set when no further delimiter fits (\srcr{dot11.v}{1036}{1043}).
+\stagefield{Algorithm} \state{S_MPDU_DELIM} reads 4 bytes. The MPDU length is bits [7:4] of byte 0 and all of byte 1, 12 bits in total. Byte 2 is the delimiter CRC-8 over the first 16 bits, byte 3 must be 0x4E (\srcr{dot11.v}{1013}{1092}). A valid delimiter with a nonzero length starts the MPDU: header strobe, \port{pkt_len} set to the MPDU length, \state{S_DECODE_DATA}. A zero length moves to the next delimiter. An invalid delimiter moves 4 bytes on and tries again while at least 8 bytes of the A-MPDU remain. Otherwise it gives up: \port{fcs_out_strobe} with \port{fcs_ok} low and \port{ht_aggr_last} high. After each MPDU, \state{S_MPDU_PAD} skips the pad to the next 4-byte boundary (\srcr{dot11.v}{1074}{1081}, \srcr{dot11.v}{1148}{1164}). The remaining length starts at the HT-SIG LENGTH, and \port{ht_aggr_last} is set when no further delimiter fits (\srcr{dot11.v}{1036}{1043}).
 
 \stagefield{Inputs} \port{byte_out}, \port{byte_out_strobe}, the HT-SIG LENGTH.
 
@@ -460,7 +460,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Tell \module{xpu} early how many OFDM symbols the PSDU has and how many bits are in the last one, for its decoding latency prediction (\srcr{phy_len_calculation.v}{3}{4}). \Cref{sec:orx-timing-ack} gives what \module{xpu} requires of it.
 
-\stagefield{Algorithm} $N_\mathrm{SYM} = \lceil (22 + 8\cdot\mathrm{LENGTH}) / N_\mathrm{DBPS} \rceil$ by repeated subtraction, one subtraction per cycle (\srcr{phy_len_calculation.v}{86}{114}). $N_\mathrm{DBPS}$ comes from a table indexed by \port{pkt_rate} (\srcr{phy_len_calculation.v}{28}{83}). The calculation starts when a legacy header is accepted, or when the state machine leaves \state{S_CHECK_HT_SIG} without error (\src{phy_len_calculation.v}{94}).
+\stagefield{Algorithm} $N_\mathrm{SYM} = \lceil (22 + 8\cdot\mathrm{LENGTH}) / N_\mathrm{DBPS} \rceil$ by repeated subtraction, one subtraction per cycle (\srcr{phy_len_calculation.v}{86}{114}). $N_\mathrm{DBPS}$ comes from a table indexed by \port{pkt_rate} (\srcr{phy_len_calculation.v}{28}{83}). The calculation starts in cycle $S$: the first cycle of \state{S_DECODE_DATA} after a legacy header, which is the cycle of the header strobe, or the first cycle after \state{S_CHECK_HT_SIG} without error (\src{phy_len_calculation.v}{94}).
 
 \stagefield{Inputs} \sig{state}, \sig{old_state}, \sig{num_bits_to_decode}, \port{pkt_rate}.
 
@@ -468,9 +468,9 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 15-bit symbol count, at most 20166 per the comment at \src{dot11.v}{112}. 20-bit bit count, of which \port{n_bit_in_last_sym} carries bits [9:0].
 
-\stagefield{Latency} A one-symbol packet asserts \port{phy_len_valid} in the start cycle. A multi-symbol packet asserts it $N_\mathrm{SYM}$ cycles after the start, which is $N_\mathrm{SYM} + 1$ cycles including both the start and valid cycles. Each intervening cycle subtracts $N_\mathrm{DBPS}$ or asserts \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
+\stagefield{Latency} \port{phy_len_valid} rises at $S{+}1$ for a one-symbol packet and at $S + N_\mathrm{SYM} + 1$ otherwise. Cycle $S$ registers the bit count, and each later cycle subtracts $N_\mathrm{DBPS}$ or sets \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
 
-\stagefield{Throughput} Once per packet, at most $N_\mathrm{SYM} + 1$ cycles including both the start and valid cycles, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
+\stagefield{Throughput} Once per packet, at most $N_\mathrm{SYM} + 1$ cycles after $S$, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
 
 \stagefield{Configuration} None.
 
@@ -531,13 +531,13 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/statemachine}
-  \caption[Receive state machine of \texttt{dot11.v}]{Receive state machine of \texttt{dot11.v}. Blue states acquire and parse, green states carry data, orange states are errors. A circled number is a jump to that state.}
+  \caption[Receive state machine of \sigfmt{dot11.v}]{Receive state machine of \sigfmt{dot11.v}. Blue states acquire and parse, green states carry data, orange states are errors. A circled number is a jump to that state.}
   \label{fig:orx-fsm}
 \end{figure}
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.25}L{0.36}L{0.31}@{}}
-  \caption{States of \texttt{dot11.v}.}\label{tab:orx-states}\\
+  \caption{States of \sigfmt{dot11.v}.}\label{tab:orx-states}\\
   \toprule
   Code & State & Action & Exit \\
   \midrule

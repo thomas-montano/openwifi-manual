@@ -9,39 +9,40 @@
   cl/.style={semithick,dashed},
   both/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]},semithick},
   wire/.style={semithick},
+  gap/.style={preaction={draw,white,line width=2.5pt,shorten <=1.5pt,shorten >=1.5pt}},
   inl/.style={anchor=east,align=right,font=\scriptsize,text width=3.4cm},
   outl/.style={anchor=west,align=left,font=\scriptsize,text width=3.45cm},
   lab/.style={font=\tiny,align=center,inner sep=1pt,fill=white},
   junction/.style={circle,fill,inner sep=0.65pt},
 ]
 % core outline and titles
-\draw[core] (0,0) rectangle (9.25,7.75);
-\node[anchor=north east,font=\small\bfseries\ttfamily] at (9.18,7.70) {openofdm\_rx};
+\draw[core] (-0.30,0) rectangle (9.25,8.15);
+\node[anchor=north east,font=\small\bfseries\ttfamily] at (9.18,8.10) {openofdm\_rx};
 
 % dot11 receiver
-\draw[blk] (2.85,1.85) rectangle (8.95,7.25);
-\node[anchor=south west,font=\scriptsize\bfseries\ttfamily] at (2.90,7.27) {dot11};
+\draw[blk] (2.85,1.85) rectangle (8.95,7.65);
+\node[anchor=south west,font=\scriptsize\bfseries\ttfamily] at (2.90,7.67) {dot11};
 \node[sub] (pt) at (3.60,6.00) {power\\trigger};
 \node[sub] (ss) at (4.90,6.00) {sync\_\\short};
 \node[sub,text width=13mm] (sl) at (6.35,6.00) {sync\_long\\+ FFT};
 \node[sub,text width=13mm] (ra) at (8.00,6.00) {rot\_after\_\\fft};
-\node[sub,text width=12mm] (eq) at (8.00,4.35) {equalizer};
-\node[sub,text width=18mm] (od) at (5.85,4.35) {ofdm\_decoder};
+\node[sub,text width=11mm] (eq) at (8.00,4.35) {equalizer};
+\node[sub,text width=18mm] (od) at (6.05,4.35) {ofdm\_decoder};
 \node[sub,text width=12mm] (fcs) at (3.75,4.35) {crc32\\(FCS)};
 \node[sub,text width=12mm] (fsm) at (3.75,2.80) {state\\machine};
-\node[sub,text width=15mm] (hc) at (5.45,2.80) {ht\_sig\_crc};
+\node[sub,text width=15mm] (hc) at (5.65,2.80) {ht\_sig\_crc};
 \node[sub,text width=14mm] (pl) at (7.65,2.80) {phy\_len\_\\calculation};
 
 % Sample and byte datapath (dot11.v:337-349, 358-527, 716-718).
 \draw[arr] (sl) -- (ra);
 \draw[arr] (ra) -- (eq);
 \draw[arr] (eq) -- (od);
-\draw[arr] (od) -- node[lab,above]{data} (fcs);
-\draw[arr] (fcs) -- node[lab,right,pos=0.75]{pkt\_fcs} (fsm);
+\draw[arr] (od) -- node[lab,above=1pt]{data} (fcs);
+\draw[arr] (fcs) -- node[lab,right=1pt,pos=0.3]{pkt\_fcs} (fsm);
 \draw[both] (fsm) -- (hc);
-\draw[arr] (fsm.south) -- ++(0,-0.25) -| node[lab,pos=0.25,above]{rate, length} (pl.south);
+\draw[arr] (fsm.south) -- ++(0,-0.35) -| node[lab,pos=0.25,above=1pt]{rate, length} (pl.south);
 \draw[both] (od.south) -- ++(0,-0.40) -| ([xshift=5mm]fsm.north);
-\node[lab,anchor=south] at (5.15,3.58) {bytes, control};
+\node[lab,anchor=west] at (6.12,3.75) {bytes, control};
 
 % Power and preamble detection control the state machine (dot11.v:292, 641-705).
 \draw[cl] ([xshift=2mm]pt.south) -- ([xshift=2mm]pt.south |- 0,5.25);
@@ -51,43 +52,47 @@
 \foreach \p in {3.80,4.90,6.35} {\node[junction] at (\p,5.25) {};}
 
 % watchdog, setting agent, register file
-\node[blk,font=\scriptsize,minimum width=20mm,minimum height=16mm] (wd) at (1.30,4.30) {signal\_\\watchdog\\{\tiny samples, power,}\\{\tiny CFO, EQ, headers}};
-\node[blk,minimum width=20mm,minimum height=12mm] (sa) at (1.30,2.75) {dot11\_\\setting\_agent};
+\node[blk,font=\scriptsize,minimum width=20mm,minimum height=16mm] (wd) at (1.00,4.30) {signal\_\\watchdog\\{\tiny samples, power,}\\{\tiny CFO, EQ, headers}};
+\node[blk,minimum width=20mm,minimum height=12mm] (sa) at (1.00,2.75) {dot11\_\\setting\_agent};
 \node[blk,minimum width=85mm,minimum height=10mm] (rf) at (4.55,0.65) {openofdm\_rx\_s\_axi\\32 AXI4-Lite register slots (13 implemented)};
-\draw[arr,preaction={draw,white,line width=2.5pt}] (wd.east) -- node[lab,above]{rst*} (2.85,4.30);
 \draw[arr] (5.30,1.15) -- node[lab,left]{config} (5.30,1.85);
 \draw[arr] (6.90,1.85) -- node[lab,right]{status} (6.90,1.15);
-\draw[arr] (2.05,1.15) -| (2.68,3.50) -- (2.30,3.50);
 
 % Threshold setting and threshold-mode selection reach the power trigger
-% (openofdm_rx.v:148, 156-166, 217).
-\draw[arr] (sa.east) -- (2.50,2.75) -- (2.50,5.45) -- (3.35,5.45) -- ([xshift=-2.5mm]pt.south);
-\draw[wire] (-0.10,1.95) -- (2.50,1.95);
-\node[junction] at (2.50,1.95) {};
-\node[inl] at (-0.15,1.95) {trigger\_mode\_setting\_en};
+% (openofdm_rx.v:148, 156-166, 217). trigger_mode_setting_en joins the lane
+% of the setting agent.
+\draw[wire] (-0.40,1.95) -- (2.15,1.95) -- (2.15,2.75);
+\draw[arr] (sa.east) -- (2.15,2.75) -- (2.15,5.45) -- (3.35,5.45) -- ([xshift=-2.5mm]pt.south);
+\node[junction] at (2.15,2.75) {};
+\node[inl] at (-0.45,1.95) {trigger\_mode\_setting\_en};
+
+% Watchdog reset and watchdog settings from the registers. Both cross the
+% lane above, so they are drawn after it with a white gap.
+\draw[arr,gap] (wd.east) -- node[lab,above=1pt,pos=0.62]{rst*} (2.85,4.30);
+\draw[arr,gap] (2.35,1.15) -- (2.35,3.75) -- (wd.east |- 0,3.75);
 
 % Inputs use separate lanes above the processing blocks.
-\draw[wire] (-0.10,6.65) -- (6.35,6.65);
-\draw[arr] (4.90,6.65) -- (ss.north);
-\draw[arr] (6.35,6.65) -- (sl.north);
-\node[junction] at (4.90,6.65) {};
-\node[inl] at (-0.15,6.65) {sample\_in[31:0]\\sample\_in\_strobe};
-\draw[arr,preaction={draw,white,line width=2.5pt}] (1.30,6.65) -- (wd.north);
-\node[junction] at (1.30,6.65) {};
-\draw[arr] (-0.10,6.00) -- (pt.west);
-\node[inl] at (-0.15,6.00) {rssi\_half\_db[10:0]};
-\draw[wire] (-0.10,7.00) -- (8.00,7.00);
-\draw[arr] (8.00,7.00) -- (ra.north);
-\node[inl] at (-0.15,7.00) {Fc\_in\_MHz[15:0]};
-\draw[arr] (-0.10,2.75) -- (sa.west);
-\node[inl] at (-0.15,2.75) {para\_valid\\para\_rx\_sensitivity\_th[9:0]};
-\draw[arr] (-0.10,0.65) -- (rf.west);
-\node[inl] at (-0.15,0.65) {s00\_axi (AXI4-Lite)};
+\draw[wire] (-0.40,6.70) -- (6.35,6.70);
+\draw[arr] (4.90,6.70) -- (ss.north);
+\draw[arr] (6.35,6.70) -- (sl.north);
+\node[junction] at (4.90,6.70) {};
+\node[inl] at (-0.45,6.70) {sample\_in[31:0]\\sample\_in\_strobe};
+\draw[arr] (-0.40,6.00) -- (pt.west);
+\node[inl] at (-0.45,6.00) {rssi\_half\_db[10:0]};
+\draw[arr,gap] (1.00,6.70) -- (wd.north);
+\node[junction] at (1.00,6.70) {};
+\draw[wire] (-0.40,7.35) -- (8.00,7.35);
+\draw[arr] (8.00,7.35) -- (ra.north);
+\node[inl] at (-0.45,7.35) {Fc\_in\_MHz[15:0]};
+\draw[arr] (-0.40,2.75) -- (sa.west);
+\node[inl] at (-0.45,2.75) {para\_valid\\para\_rx\_sensitivity\_th[9:0]};
+\draw[arr] (-0.40,0.65) -- (rf.west);
+\node[inl] at (-0.45,0.65) {s00\_axi (AXI4-Lite)};
 
 % Clock and reset reach every block (openofdm_rx.v:156-178, 209-215, 323-347).
-\draw[arr] (-0.10,1.50) -- (0.20,1.50);
-\node[inl] at (-0.15,1.50) {s00\_axi\_aclk\\s00\_axi\_aresetn};
-\node[anchor=west,font=\tiny,align=left] at (0.28,1.50) {clock and reset\\to all blocks};
+\draw[arr] (-0.40,1.40) -- (-0.05,1.40);
+\node[inl] at (-0.45,1.40) {s00\_axi\_aclk\\s00\_axi\_aresetn};
+\node[anchor=west,font=\tiny,align=left] at (0.00,1.40) {clock and reset\\to all blocks};
 
 % Outputs cross the core outline and terminate clear of it.
 \foreach \y in {6.10,5.05,4.00,2.95,1.90} {\draw[arr] (8.95,\y) -- (9.50,\y);}
@@ -96,5 +101,5 @@
 \node[outl] at (9.60,4.00) {\textbf{Bytes:} decoded stream, byte count and FCS result};
 \node[outl] at (9.60,2.95) {\textbf{Side channel:}\\CSI, equalized constellation\\and CFO estimate};
 \node[outl] at (9.60,1.90) {\textbf{PHY length:} symbol count and final-symbol bits};
-\node[font=\scriptsize,anchor=north] at (4.62,-0.12) {solid: samples and bytes, dashed: control, rst*: not PHY length or state history};
+\node[font=\scriptsize,anchor=north] at (4.47,-0.12) {solid: samples and bytes, dashed: control, rst*: not PHY length or state history};
 \end{tikzpicture}

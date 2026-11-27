@@ -2,16 +2,16 @@
 \section{Register map}
 \label{sec:xpu-regs}
 
-The register file is \hwfile{ip/xpu/src/xpu_s_axi.v}, generated from the Xilinx AXI4-Lite slave template like the one of \module{openofdm_rx}. Address bits [7:2] select one of 64 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{167}{168}). Only bits [7:0] of the address are decoded, so the 256-byte map repeats through the 64\,KB window.
+The register file is \hwfile{ip/xpu/src/xpu_s_axi.v}, generated from the Xilinx AXI4-Lite slave template, in a newer version than the one of \module{openofdm_rx} (\cref{sec:xpu-conventions}). Address bits [7:2] select one of 64 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{167}{168}). Only bits [7:0] of the address are decoded, so the 256-byte map repeats through the 64\,KB window.
 
 Writable registers reset to 0 on \port{s00_axi_aresetn} (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}) and read back what was written. Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{1036}{1074}). Unimplemented slots read 0 and ignore writes (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1010}). Every write to any slot also pulses \sig{slv_reg_wren_signal} (\cref{sec:xpu-conventions}).
 
 \begin{warnbox}
-The reset values do not give a working MAC. With \reg{18} at 0 the response wait underflows and ACKs go out hundreds of microseconds late (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0 every own frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0 \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
+The reset values do not give a working MAC. With \reg{18} at 0 the response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0 every own frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0 \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
 \end{warnbox}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\paragraph{Access from Linux.} The driver module \texttt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings: index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
+\paragraph{Access from Linux.} The driver module \sigfmt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings: index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
 
 \begin{lstlisting}[style=shell]
 # read register 57 (status word)

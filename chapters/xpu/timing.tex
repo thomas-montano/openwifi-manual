@@ -40,7 +40,7 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
 \begin{figure}[H]
   \centering
   \input{figures/xpu/wave_ack}
-  \caption[Response timing in \texttt{tx\_control}]{Response timing in \texttt{tx\_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. \texttt{tx\_control\_state} 0 is \state{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \texttt{ack\_timeout\_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
+  \caption[Response timing in \sigfmt{tx_control}]{Response timing in \sigfmt{tx_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. \sigfmt{tx_control_state} 0 is \state{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \sigfmt{ack_timeout_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
   \label{fig:xpu-wave-ack}
 \end{figure}
 
@@ -91,7 +91,7 @@ in cycles, where $T_0$ is the receiver latency for a last symbol without bits. F
   \midrule
   \endhead
   $W \ge 25$ & $W - r$ must not be negative for any frame. $r$ reaches 25 for $n = 260$, a full last symbol at HT MCS 7. Below that, $10\,(W - r)$ wraps in the 15-bit counter and the response comes $2^{15} - 10\,(r - W)$ cycles late, more than 300\,\textmu s (\hwsrc{ip/xpu/src/tx_control.v}{271}). \\
-  $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. With a shorter wait the upper bitmap bits are sent before they are copied. \\*
+  $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. The copy runs only in \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{436}{437}). With a shorter wait the upper bitmap bits are never copied and go out with stale values from the previous response or transmit result. \\*
   $W$ fits SIFS & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n) = 16$\,\textmu s. This is what the driver value was calibrated to. \\
   \bottomrule
 \end{longtable}
@@ -221,7 +221,7 @@ Sources: \hwsrcr{ip/xpu/src/xpu.v}{331}{335}, \hwsrcr{ip/xpu/src/csma_ca.v}{143}
   \endhead
   Response start & SIFS, 16\,\textmu s on the air, set by IEEE 802.11 (Clauses 17 and 18) and by the ACK timeout of the peer. & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n)$. & Set to zero by the calibration of $W$. A slower receive or transmit path can be compensated by lowering $W$ down to 32, that is by up to 1.9\,\textmu s. \\
   Block ACK bitmap & The $N + 1$ cycles of \state{PREP_ACK}, at least 261 with $W = 51$. & 64 cycles. & 197 cycles. \\
-  $n$ before the FCS & Until $F-1$. & \module{openofdm_rx} has it $N_\mathrm{SYM}$ cycles after the header (\cref{sec:orx-stage-phylen}). & Almost the whole data field. \\
+  $n$ before the FCS & Until $F-1$. & \module{openofdm_rx} has it at most $N_\mathrm{SYM} + 1$ cycles after it checks the signal field (\cref{sec:orx-stage-phylen}). & Almost the whole data field. \\
   ACK header & 56.5\,\textmu s from the end of the own I/Q. & 40\,\textmu s of air time plus the latencies. & Open question, \cref{sec:xpu-timing-ackrx}. \\
   ACK FCS & 25.3\,\textmu s from the header strobe of the ACK. & About 20\,\textmu s of air time plus the latency difference. & Open question, \cref{sec:xpu-timing-ackrx}. \\*
   Level per sample & 5 cycles per sample. & 4 cycles in \module{iq_rssi_to_db}. & 1 cycle. \\

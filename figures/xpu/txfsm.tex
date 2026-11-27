@@ -19,8 +19,8 @@
 
 % responses
 \draw[tr] (s0) to[bend left=10] node[lbl,above left=0pt]{frame to\\answer} (s1);
-\draw[tr] (s1.east) -- (5.75,1.4) |- node[lbl,pos=0.75,above=1pt]{$N$ cycles,\\ACK or CTS} (s2.west);
-\draw[tr] (s1.east) -- (5.75,1.4) |- node[lbl,pos=0.75,below=1pt]{$N$ cycles,\\Block ACK} (s3.west);
+\draw[tr] (s1.east) -- (5.55,1.4) |- node[lbl,pos=0.75,above=1pt]{$N$ cycles,\\ACK or CTS} (s2.west);
+\draw[tr] (s1.east) -- (5.55,1.4) |- node[lbl,pos=0.75,below=1pt]{$N$ cycles,\\Block ACK} (s3.west);
 \draw[tr] (s1) to[bend left=10] node[lbl,pos=0.45,below right=1pt]{TX started:\\no response} (s0);
 \draw[semithick] (s3.east) -- (10.6,0.6) -- (10.6,2.2);
 \draw[tr] (s2.east) -- (10.6,2.2) -- (10.6,3.2) -| node[lbl,pos=0.25,above=1pt]{\texttt{phy\_tx\_done} of the response} (s0.north);

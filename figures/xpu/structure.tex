@@ -38,7 +38,7 @@
 \draw[arr] ([yshift=-3mm]parse.east) -- ++(0.55,0) |- (8.0,0.75) -| node[lab,pos=0.25,above=1pt]{fields} ([xshift=-4mm]txc.south);
 % channel access
 \draw[arr] (cca.south) -- node[lab,right=1pt]{idle} (csma.north);
-\draw[arr] (cw.north) -- node[lab,pos=0.2,right=1pt]{$e$} (csma.south);
+\draw[arr] (cw.north) -- node[lab,pos=0.2,right=1pt]{exponent $e$} (csma.south);
 \draw[arr] ([yshift=2.5mm]csma.east) -- node[lab,above=1pt]{backoff\\done} ([yshift=2.5mm]txc.west);
 \draw[arr] ([yshift=-2.5mm]txc.west) -- node[lab,below=1pt]{retry} ([yshift=-2.5mm]csma.east);
 \draw[arr] ([xshift=5mm]txc.south) |- node[lab,pos=0.75,below=1pt]{result} (cw.east);
@@ -48,7 +48,7 @@
 \draw[arr] (txon.south) -- node[lab,right=1pt]{start, end} (txc.north);
 \draw[arr] (txon.east) -- node[lab,above=1pt]{chain\\on} (spi.west);
 \draw[arr] (spi.east) -- ++(0.6,0) node[lab,right]{AD9361\\SPI};
-\draw[arr] (txc.east) -- node[lab,above=1pt]{response,} node[lab,below=1pt]{retry, status} (15.4,1.6) node[lab,right]{to\\\texttt{tx\_intf}};
+\draw[arr] (txc.east) -- node[lab,above=1pt]{response,\\retry, status} (15.4,1.6) node[lab,right]{to\\\texttt{tx\_intf}};
 % timers
 \draw[arr] (tsf.east) -- node[lab,above=1pt]{1\,\textmu s} (slice.west);
 \draw[arr] (slice.east) -- ++(0.6,0) node[lab,right]{slice\\enables};

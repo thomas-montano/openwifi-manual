@@ -4,7 +4,7 @@
 
 \texttt{xpu} is the low MAC of openwifi. It does the work that must happen within microseconds of an event on the air, which the Linux driver and \texttt{mac80211} cannot do in time. It measures the received signal level, parses the MAC header of each received frame, decides which frames reach the processor, decides when the channel is idle, runs the 802.11 DCF backoff, answers received frames with ACK, CTS or Block ACK a fixed time after their FCS, waits for the ACK of its own frames and starts retransmissions, and keeps the 64-bit TSF timer.
 
-The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AGC gain from \module{rx_intf}, and on status signals of the transmit path (\module{tx_intf} and \module{openofdm_tx}). It does not touch the decoded bytes on their way to the processor. It only tells \module{rx_intf} whether to drop a frame. The driver configures it through 32 AXI4-Lite registers (\cref{sec:xpu-regs}).
+The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AGC gain from \module{rx_intf}, and on status signals of the transmit path (\module{tx_intf} and \module{openofdm_tx}). It does not touch the decoded bytes on their way to the processor. It only tells \module{rx_intf} whether to drop a frame. The driver configures it through 27 writable AXI4-Lite registers. Five more are read-only (\cref{sec:xpu-regs}).
 
 \subsection{Functions}
 \label{sec:xpu-modes}
@@ -38,10 +38,10 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
 \subsection{Position in openwifi}
 \label{sec:xpu-chain}
 
-\Cref{fig:xpu-chain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 81 functional ports of \texttt{xpu\_0} and differ only in the LED outputs.
+\Cref{fig:xpu-chain} shows the neighbors of the core. The connections below come from the board block designs \hwfile{boards/zed_fmcs2/src/system.bd} and \hwfile{boards/zcu102_fmcs2/src/system.bd}. All twelve board designs at openwifi-hw \texttt{\HwCommitShort} connect the same 81 functional ports of \sigfmt{xpu_0} and differ only in the LED outputs.
 
 \begin{warnbox}
-\hwfile{ip/openwifi_ip.tcl} also connects \texttt{xpu\_0}, but it does not match \file{xpu.v} at this commit. For example, it connects \sigfmt{high_tx_allowed0} to \sigfmt{high_tx_allowed3}, which \module{xpu} does not have. Take the connections from the \file{system.bd} of the board.
+\hwfile{ip/openwifi_ip.tcl} also connects \sigfmt{xpu_0}, but it does not match \file{xpu.v} at this commit. For example, it connects \sigfmt{high_tx_allowed0} to \sigfmt{high_tx_allowed3}, which \module{xpu} does not have. Take the connections from the \file{system.bd} of the board.
 \end{warnbox}
 
 \begin{figure}[H]
@@ -53,7 +53,7 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
 
 {\small
 \begin{longtable}{@{}L{0.18}L{0.82}@{}}
-  \caption{Board-level connections of \texttt{xpu\_0}, by peer.}\label{tab:xpu-bdnets}\\
+  \caption{Board-level connections of \sigfmt{xpu_0}, by peer.}\label{tab:xpu-bdnets}\\
   \toprule
   Peer & Ports \\
   \midrule

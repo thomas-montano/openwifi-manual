@@ -7,7 +7,7 @@
 \begin{figure}[H]
   \centering
   \input{figures/xpu/structure}
-  \caption[Internal structure of \texttt{xpu}]{Internal structure of \texttt{xpu}. Arrows on the left come from \texttt{openofdm\_rx} and \texttt{rx\_intf}, arrows on the right go to \texttt{tx\_intf}. The header and FCS strobes of \texttt{openofdm\_rx} reach blocks 2 to 7 directly and are not drawn. \texttt{backoff\_done} also goes to \texttt{tx\_intf}.}
+  \caption[Internal structure of \texttt{xpu}]{Internal structure of \texttt{xpu}. Arrows on the left come from \sigfmt{openofdm_rx} and \sigfmt{rx_intf}, arrows on the right go to \sigfmt{tx_intf}. The header and FCS strobes of \sigfmt{openofdm_rx} reach blocks 2 to 7 directly and are not drawn. \sigfmt{backoff_done} also goes to \sigfmt{tx_intf}.}
   \label{fig:xpu-structure}
 \end{figure}
 
@@ -70,7 +70,7 @@
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.16}L{0.28}L{0.32}@{}}
-  \caption{Fields parsed by \texttt{phy\_rx\_parse}.}\label{tab:xpu-parse}\\
+  \caption{Fields parsed by \sigfmt{phy_rx_parse}.}\label{tab:xpu-parse}\\
   \toprule
   Field & Bytes & Condition & Source \\
   \midrule
@@ -159,7 +159,7 @@
 
 \stagefield{Purpose} Decide in every cycle whether the medium is idle.
 
-\stagefield{Algorithm} The channel is idle when \port{rssi_half_db} is at most \regf{8}{10:0}, \port{demod_is_ongoing} is low, and neither the own frame, a CTS-to-self nor a response is on the air (\hwsrcr{ip/xpu/src/cca.v}{60}{61}). After the FCS strobe of a frame that is not part of an A-MPDU, or of the last MPDU, the level and receiver conditions are ignored for \regf{6}{7:0} times 0.1\,\textmu s (\hwsrcr{ip/xpu/src/cca.v}{49}{56}). The driver comment gives the reason: the AGC and the signal do not settle at once after a frame (\drvsrc[driver/xpu/]{xpu.c}{381}). \module{csma_ca} adds the NAV: \port{ch_idle_final} is idle and NAV zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}).
+\stagefield{Algorithm} The channel is idle when \port{rssi_half_db} is at most \regf{8}{10:0}, \port{demod_is_ongoing} is low, and neither the own frame, a CTS-to-self nor a response is on the air (\hwsrcr{ip/xpu/src/cca.v}{60}{61}). After the FCS strobe of a frame that is not part of an A-MPDU, or of the last MPDU, the level and receiver conditions are ignored for \regf{6}{7:0} times 0.1\,\textmu s (\hwsrcr{ip/xpu/src/cca.v}{49}{56}). \Cref{reg:xpu-6} gives the driver value and its reason. \module{csma_ca} adds the NAV: \port{ch_idle_final} is idle and NAV zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}).
 
 \stagefield{Inputs} \port{rssi_half_db}, \port{demod_is_ongoing}, \port{fcs_in_strobe}, \port{rx_ht_aggr}, \port{rx_ht_aggr_last}, \port{tx_rf_is_ongoing}, \port{cts_toself_rf_is_ongoing}, \sig{ack_cts_is_ongoing}.
 
@@ -181,11 +181,11 @@
 
 \stagefield{Purpose} Virtual carrier sense: keep the channel busy for the time other stations reserve with the Duration field.
 
-\stagefield{Algorithm} A valid header strobe starts the NAV state machine (\cref{tab:xpu-navstates}). When the Duration has bit 15 clear and address 1 is not ours, a correct FCS sets the NAV to the larger of its current value and the Duration in microseconds (\hwsrc{ip/xpu/src/csma_ca.v}{185}, \hwsrc{ip/xpu/src/csma_ca.v}{231}). For a PS-Poll the new value is the ACK time plus SIFS instead (\hwsrc{ip/xpu/src/csma_ca.v}{229}). The NAV counts down once per microsecond (\hwsrc{ip/xpu/src/csma_ca.v}{187}). After an RTS that set the NAV, a counter runs for $2\,\mathrm{SIFS} + T_\mathrm{CTS} + T_\mathrm{RXstart} + 2\,\mathrm{slot}$ microseconds and then resets the NAV, unless a later frame other than an RTS reaches \state{NAV_UPDATE} with a correct FCS first (\hwsrcr{ip/xpu/src/csma_ca.v}{203}{204}, \hwsrcr{ip/xpu/src/csma_ca.v}{234}{241}). The comments cite IEEE 802.11-2012, 9.3.2.4 (\hwsrc{ip/xpu/src/csma_ca.v}{221}). $T_\mathrm{CTS}$ and the PS-Poll ACK time are $\mathit{preamble} + N \cdot \mathit{symbol}$, with $N$ the data symbols of a 14-byte frame at the received rate (\hwsrc{ip/xpu/src/csma_ca.v}{140}, \hwfile{ip/xpu/src/n_sym_len14_pkt.v}).
+\stagefield{Algorithm} A valid header strobe starts the NAV state machine (\cref{tab:xpu-navstates}). When the Duration has bit 15 clear and address 1 is not ours, a correct FCS sets the NAV to the larger of its current value and the Duration in microseconds (\hwsrc{ip/xpu/src/csma_ca.v}{185}, \hwsrc{ip/xpu/src/csma_ca.v}{231}). The code sets the new value for a PS-Poll to the ACK time plus SIFS (\hwsrc{ip/xpu/src/csma_ca.v}{229}). A standard PS-Poll never reaches that line: it carries the AID in its Duration/ID field with bits 14 and 15 set (IEEE Std 802.11-2020, 9.2.4.2), so the NAV state machine stays in \state{NAV_WAIT_FOR_DURATION} and the PS-Poll does not change the NAV. The NAV counts down once per microsecond (\hwsrc{ip/xpu/src/csma_ca.v}{187}). After an RTS that set the NAV, a counter runs for $2\,\mathrm{SIFS} + T_\mathrm{CTS} + T_\mathrm{RXstart} + 2\,\mathrm{slot}$ microseconds and then resets the NAV, unless a later frame other than an RTS reaches \state{NAV_UPDATE} with a correct FCS first (\hwsrcr{ip/xpu/src/csma_ca.v}{203}{204}, \hwsrcr{ip/xpu/src/csma_ca.v}{234}{241}). The comments cite IEEE 802.11-2012, 9.3.2.4 (\hwsrc{ip/xpu/src/csma_ca.v}{221}). $T_\mathrm{CTS}$ is $\mathit{preamble} + N \cdot \mathit{symbol}$, with $N$ the data symbols of a 14-byte frame at the received rate (\hwsrc{ip/xpu/src/csma_ca.v}{140}, \hwfile{ip/xpu/src/n_sym_len14_pkt.v}).
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.30}L{0.62}@{}}
-  \caption[NAV states of \texttt{csma\_ca.v}]{NAV states of \texttt{csma\_ca.v} (\hwsrcr{ip/xpu/src/csma_ca.v}{84}{87}).}\label{tab:xpu-navstates}\\
+  \caption[NAV states of \sigfmt{csma_ca.v}]{NAV states of \sigfmt{csma_ca.v} (\hwsrcr{ip/xpu/src/csma_ca.v}{84}{87}).}\label{tab:xpu-navstates}\\
   \toprule
   Code & State & Action and exit \\
   \midrule
@@ -228,7 +228,7 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.30}L{0.62}@{}}
-  \caption[Backoff states of \texttt{csma\_ca.v}]{Backoff states of \texttt{csma\_ca.v} (\hwsrcr{ip/xpu/src/csma_ca.v}{76}{82}).}\label{tab:xpu-backoffstates}\\
+  \caption[Backoff states of \sigfmt{csma_ca.v}]{Backoff states of \sigfmt{csma_ca.v} (\hwsrcr{ip/xpu/src/csma_ca.v}{76}{82}).}\label{tab:xpu-backoffstates}\\
   \toprule
   Code & State & Action and exit \\
   \midrule
@@ -251,7 +251,7 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
 \begin{figure}[H]
   \centering
   \input{figures/xpu/backoff}
-  \caption[Backoff state machine of \texttt{csma\_ca.v}]{Backoff state machine of \texttt{csma\_ca.v}. ``idle'' and ``busy'' refer to \texttt{ch\_idle\_final}. Left out: \texttt{quit\_retrans} from states 3 to 5, and the step from 4 to 1 when the channel turns busy with the count at 0 (\cref{tab:xpu-backoffstates}).}
+  \caption[Backoff state machine of \sigfmt{csma_ca.v}]{Backoff state machine of \sigfmt{csma_ca.v}. ``idle'' and ``busy'' refer to \sigfmt{ch_idle_final}. Left out: \sigfmt{quit_retrans} from states 3 to 5, and the step from 4 to 1 when the channel turns busy with the count at 0 (\cref{tab:xpu-backoffstates}).}
   \label{fig:xpu-backoff}
 \end{figure}
 
@@ -292,7 +292,7 @@ After an own frame that needs an ACK, the state machine sets the retry bit of th
 
 {\small
 \begin{longtable}{@{}L{0.12}L{0.44}L{0.44}@{}}
-  \caption[Response frame words on \texttt{dina}]{Response frame words on \texttt{dina}, by \texttt{bram\_addr} (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}).}\label{tab:xpu-respwords}\\
+  \caption[Response frame words on \texttt{dina}]{Response frame words on \texttt{dina}, by \sigfmt{bram_addr} (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}).}\label{tab:xpu-respwords}\\
   \toprule
   Word & ACK and CTS (14 bytes) & Block ACK (32 bytes) \\
   \midrule
@@ -424,13 +424,13 @@ After an own frame that needs an ACK, the state machine sets the retry bit of th
 \begin{figure}[H]
   \centering
   \input{figures/xpu/txfsm}
-  \caption[State machine of \texttt{tx\_control.v}]{State machine of \texttt{tx\_control.v}. Blue states answer a received frame, green states wait for the ACK of an own frame. A reset forces state 0.}
+  \caption[State machine of \sigfmt{tx_control.v}]{State machine of \sigfmt{tx_control.v}. Blue states answer a received frame, green states wait for the ACK of an own frame. A reset forces state 0.}
   \label{fig:xpu-txfsm}
 \end{figure}
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.30}L{0.33}L{0.29}@{}}
-  \caption{States of \texttt{tx\_control.v}.}\label{tab:xpu-txstates}\\
+  \caption{States of \sigfmt{tx_control.v}.}\label{tab:xpu-txstates}\\
   \toprule
   Code & State & Action & Exit \\
   \midrule
@@ -455,7 +455,7 @@ After an own frame that needs an ACK, the state machine sets the retry bit of th
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.26}L{0.66}@{}}
-  \caption[States of \texttt{pkt\_filter\_ctl.v}]{States of \texttt{pkt\_filter\_ctl.v} (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{88}{93}).}\label{tab:xpu-filterstates}\\
+  \caption[States of \sigfmt{pkt_filter_ctl.v}]{States of \sigfmt{pkt_filter_ctl.v} (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{88}{93}).}\label{tab:xpu-filterstates}\\
   \toprule
   Code & State & Action and exit \\
   \midrule

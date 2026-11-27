@@ -28,7 +28,7 @@
 \node[stg] (n15) at (12.8,-4) {FCS check\\\texttt{crc32.v}};
 % supervision and bookkeeping
 \node[aux] (n16) at (6.4,-6.4)  {PHY length\\\texttt{phy\_len\_}\\\texttt{calculation.v}};
-\node[stg,fill=white,text width=20mm] (xpu) at (9.6,-6.4) {\texttt{xpu}};
+\node[stg,fill=white,text width=20mm] (xpu) at (2.4,-6.4) {\texttt{xpu}};
 \node[aux] (n17) at (12.8,-6.4) {Signal watchdog\\\texttt{signal\_watchdog.v}};
 
 \foreach \n/\k in {n1/1,n2/2,n3/3,n4/4,n5/5,n6/6,n7/7,n8/8,n9/9,n10/10,n11/11,n12/12,n13/13,n14/14,n15/15,n16/16,n17/17}
@@ -56,9 +56,9 @@
 % Stage 16 takes the rate and length from stage 13 and feeds only output
 % ports (n_ofdm_sym, n_bit_in_last_sym, phy_len_valid), which go to xpu.
 \draw[arr,dashed] (n13.south) -- node[lab,left=1pt]{rate, length} (n16.north);
-\draw[arr,dashed] (n16.east) -- node[lab,above=1pt]{PHY length} (xpu.west);
-% Stage 17 watches stages 1, 3, 7, 13 and 14. Its receiver_rst resets dot11
+\draw[arr,dashed] (n16.west) -- node[lab,above=1pt]{PHY length} (xpu.east);
+% Stage 17 watches the input samples (DC event) and stages 1, 3, 7, 13 and 14. Its receiver_rst resets dot11
 % except phy_len_calculation (openofdm_rx.v:166-214, dot11.v:531).
 \draw[arr,dashed] (n17.north) -- node[lab,right=1pt]{reset 1 to 15} (n15.south);
-\node[lab,below=1pt,align=center] at (n17.south) {watches 1, 3, 7, 13 and 14};
+\node[lab,below=1pt,align=center] at (n17.south) {watches the input samples\\and stages 1, 3, 7, 13 and 14};
 \end{tikzpicture}

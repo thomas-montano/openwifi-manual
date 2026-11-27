@@ -31,5 +31,5 @@
 \draw[tr] ([xshift=-5mm]b4.south) -- node[lbl,left=1pt]{busy} ([xshift=-5mm]b5.north);
 \draw[tr] ([xshift=5mm]b5.north) -- node[lbl,right=1pt]{idle} ([xshift=5mm]b4.south);
 \draw[tr] (b6.north) -- ++(0,0.6) -| node[lbl,pos=0.25,above=1pt]{own frame starts} (b0.north);
-\draw[tr] (b6.south west) -- node[lbl,pos=0.45]{response\\starts} (b1.north east);
+\draw[tr] (b6.south west) -- node[lbl,pos=0.5,anchor=west,xshift=2.5mm]{response\\starts} (b1.north east);
 \end{tikzpicture}

@@ -29,7 +29,7 @@
 \draw[arr] (otx.west) -- node[lab,above=1pt]{started, done} (xpu.east |- otx.west);
 \draw[arr] (xpu.east |- sch.west) -- node[lab,above=1pt]{header fields, state} (sch.west);
 % control and SPI
-\draw[arr] (lnx.south) -- node[lab,pos=0.3,left=1pt]{AXI4-Lite} (xpu.north);
+\draw[arr] (lnx.south) -- node[lab,pos=0.3,right=1pt]{AXI4-Lite} (xpu.north);
 \draw[arr] (ps.south) |- node[lab,pos=0.75,above=1pt]{SPI from the processor} ([xshift=6mm]xpu.north |- 0,2.65) -- ([xshift=6mm]xpu.north);
 \draw[arr] ([xshift=-6mm]xpu.north) -- ([xshift=-6mm]xpu.north |- 0,2.65) -| node[lab,pos=0.25,above=1pt]{SPI, TX LO on and off} (rf.south);
 \end{tikzpicture}

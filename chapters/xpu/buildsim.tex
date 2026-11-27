@@ -69,7 +69,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\hwsrc{i
 
 {\small
 \begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \texttt{create\_vivado\_proj.sh} for \texttt{xpu}.}\label{tab:xpu-projargs}\\
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \texttt{xpu}.}\label{tab:xpu-projargs}\\
   \toprule
   Position & Meaning & Default and notes \\
   \midrule
@@ -130,7 +130,7 @@ No synthesis or implementation results are recorded. \todo{Measure resource use 
 \subsection{Testbenches}
 \label{sec:xpu-tb}
 
-There is no testbench for \module{xpu} as a whole. The simulation top of the project is \module{xpu} itself, which has no stimulus. Two unit tests cover helper modules. Both project scripts hard-code the part \texttt{xczu9eg-ffvb1156-2-e} and the flow names of Vivado 2018 (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{90}, \hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{399}).
+There is no testbench for \module{xpu} as a whole. The simulation top of the project is \module{xpu} itself, which has no stimulus. Two unit tests cover helper modules. Both project scripts hard-code the part \texttt{xczu9eg-ffvb1156-2-e} and the flow names of Vivado 2018 (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{90}, \hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{399}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{70}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{284}).
 
 {\small
 \begin{longtable}{@{}L{0.26}L{0.40}L{0.34}@{}}

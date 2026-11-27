@@ -54,7 +54,7 @@ insmod side_ch.ko iq_len_init=8187
 \begin{lstlisting}[style=shell]
 for n in {20..60}; do ping 192.168.13.1 -s $n -c 1; sleep 0.3; done
 \end{lstlisting}
-  \item \textbf{Read the gap.} \texttt{test\_iq\_file\_ack\_timing\_display.m} shows the gap from the end of each received frame to the start of the own ACK. It should be 16\,\textmu s, 320 samples, for every length and rate.
+  \item \textbf{Read the gap.} \sigfmt{test_iq_file_ack_timing_display.m} shows the gap from the end of each received frame to the start of the own ACK. It should be 16\,\textmu s, 320 samples, for every length and rate.
   \item \textbf{Correct $W$ at run time.} A gap of $16 + d$ microseconds needs $W$ lower by $10\,d$, rounded. Keep $W \ge 32$ (\cref{tab:xpu-wlimits}). Write it for both bands and repeat steps 2 to 4:
 \begin{lstlisting}[style=shell]
 W=49
@@ -70,7 +70,7 @@ W=49
 The cores that read the outputs of \texttt{xpu} depend on more than the port widths. \Cref{tab:xpu-impact} lists what each one assumes. A change that breaks an assumption needs a matching change in that core.
 
 {\small
-\begin{longtable}{@{}L{0.24}L{0.12}L{0.64}@{}}
+\begin{longtable}{@{}L{0.23}L{0.15}L{0.62}@{}}
   \caption{What the neighboring cores assume about the outputs.}\label{tab:xpu-impact}\\
   \toprule
   Output & Consumer & Assumption \\
@@ -91,7 +91,7 @@ The cores that read the outputs of \texttt{xpu} depend on more than the port wid
   \port{ack_tx_flag}, \port{start_tx_ack}, \port{dina} & \module{tx_intf} & While \port{ack_tx_flag} is high the frame comes from \port{dina}, by the \port{bram_addr} that \module{tx_intf} drives, and no queued frame starts. \port{start_tx_ack} is the start pulse (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
   \port{retrans_in_progress}, \port{wea}, \port{addra}, \port{dina} & \module{tx_intf} & While \port{retrans_in_progress} is high the frame buffer write port belongs to \texttt{xpu} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{247}), and queues 1 to 3 start no frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{372}). \\
   \port{backoff_done}, \port{slice_en}, \port{tx_control_state_idle} & \module{tx_intf} & A queued frame starts only with its slice enabled, \texttt{xpu} idle and the backoff done (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{403}). \\
-  \port{tx_status}, \port{tx_try_complete}, \port{cw}, \port{num_slot_random} & \module{tx_intf} & Stored in the transmit status FIFO of \module{tx_intf} (\hwfile{ip/tx_intf/src/tx_status_fifo.v}) with the layout of \cref{tab:xpu-ports-txout}. \\
+  \port{tx_status}, \port{tx_try_complete}, \port{cw}, \port{num_slot_random} & \module{tx_intf} & Stored in the transmit status FIFO of \module{tx_intf} with the layout of \cref{tab:xpu-ports-txout}. The FIFO writes one cycle after \port{tx_try_complete}, when \port{tx_status} holds the new result (\hwsrc{ip/tx_intf/src/tx_status_fifo.v}{85}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{135}). \\
   \port{band}, \port{mac_addr} & \module{tx_intf} & Band code 1 is 2.4\,GHz for the CTS-to-self delay of \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_intf.v}{252}). \port{mac_addr} is registered there (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{344}). \\
   \port{tx_control_state} & \module{side_ch} & The state codes of \cref{tab:xpu-txstates}. The I/Q capture triggers on a change to a target state (\hwsrc{ip/side_ch/src/side_ch_control.v}{324}), and the ACK timing procedure uses codes 2, 3 and 6. \\*
   \port{FC_DI}, \port{addr1} to \port{addr3}, their valid flags, \port{pkt_for_me}, \port{ch_idle_final}, \port{tx_rf_is_ongoing}, \port{tx_bb_is_ongoing} & \module{side_ch} & Side information and trigger conditions. \\
