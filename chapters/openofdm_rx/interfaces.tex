@@ -65,7 +65,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   Port & Dir & Width & Clock & Reset & Description \\
   \midrule
   \endhead
-  \portdef{demod_is_ongoing} & out & 1 & aclk & 0 & Level. Set on \port{long_preamble_detected} (\src{dot11.v}{690}), cleared in the first cycle of \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{629}). A source comment says it does not yet follow the RF activity exactly (\src{openofdm_rx.v}{35}). \\
+  \portdef{demod_is_ongoing} & out & 1 & aclk & 0 & Level. Set on \port{long_preamble_detected} (\src{dot11.v}{690}), cleared in the first cycle of \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{629}). \\
   \portdef{short_preamble_detected} & out & 1 & aclk & 0 & One-cycle pulse from \module{sync_short} each time the plateau test passes (\src{sync_short.v}{197}). Not gated by the state. \\
   \portdef{long_preamble_detected} & out & 1 & aclk & 0 & One-cycle pulse from \module{sync_long} when the FFT window is fixed (\src{sync_long.v}{428}, cleared at \src{sync_long.v}{442}). \\
   \portdef{pkt_header_valid} & out & 1 & aclk & 0 & High for one cycle, together with \port{pkt_header_valid_strobe}, when a header is accepted and data bytes follow. \\

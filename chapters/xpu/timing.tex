@@ -48,7 +48,7 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
 \begin{equation*}
   T_\mathrm{rx} + T_0 + n + 10\,(W - r) + 2 + T_\mathrm{tx} = T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n), \qquad e(n) = n - 10\,r,
 \end{equation*}
-in cycles, where $T_0$ is the receiver latency for a last symbol without bits. For $n$ = 1 to 260, $e(n)$ lies between 1 and 15 cycles, so the response start on the air still varies by up to 0.14\,\textmu s with the number of bits in the last symbol. $T_\mathrm{rx}$, $T_0$ and $T_\mathrm{tx}$ are not established from the code (\cref{sec:orx-timing-ack}). \todo{Latency $T_\mathrm{rx}$ from the antenna to \port[orx]{sample_in} (AD9361 receive path and \module{rx_intf}), and $T_\mathrm{tx}$ from \port{start_tx_ack} to the antenna (\module{tx_intf}, \module{openofdm_tx} and the AD9361 transmit path). The driver value of $W$ was calibrated on the air with their sum included (\cref{tab:xpu-wterms}). Measure them in simulation for the two cores and with a board for the AD9361, or measure the total on the air (\cref{sec:xpu-ackmeasure}).}
+in cycles, where $T_0$ is the receiver latency for a last symbol without bits. For $n$ = 1 to 260, $e(n)$ lies between 1 and 15 cycles, so the response start on the air still varies by up to 0.14\,\textmu s with the number of bits in the last symbol. $T_\mathrm{rx}$, $T_0$ and $T_\mathrm{tx}$ are not established from the code (\cref{sec:orx-timing-ack}). \todo{Latency $T_\mathrm{rx}$ from the antenna to \port[orx]{sample_in} (AD9361 receive path and \module{rx_intf}), and $T_\mathrm{tx}$ from \port{start_tx_ack} to the antenna (\module{tx_intf}, \module{openofdm_tx} and the AD9361 transmit path). Measure them in simulation for the two cores and with a board for the AD9361, or measure the total on the air (\cref{sec:xpu-ackmeasure}).}
 
 \begin{figure}[H]
   \centering
@@ -57,27 +57,7 @@ in cycles, where $T_0$ is the receiver latency for a last symbol without bits. F
   \label{fig:xpu-sifs}
 \end{figure}
 
-\paragraph{The SIFS target:} The response must start 16\,\textmu s after the end of the last symbol in both bands. At 5\,GHz this is aSIFSTime of the OFDM PHY (\std{Table 17-24}). At 2.4\,GHz aSIFSTime is 10\,\textmu s, but an ERP-OFDM frame is followed by a 6\,\textmu s signal extension (\std{Table 18-5}, \std{10.3.8}), so the response again starts 16\,\textmu s after the last symbol. \std{Table 19-25} gives HT frames the same values in each band. \std{10.3.2.3.3} measures SIFS from the end of the PPDU and its signal extension to the start of the next preamble, and allows the gap to differ from SIFS by at most 10\,\% of aSlotTime minus aAirPropagationTime, that is at most 0.9\,\textmu s with a 9\,\textmu s slot. The driver therefore uses one $W$ for both bands, as its comment says (\drvsrc[driver/xpu/]{xpu.c}{391}). The \sigfmt{sifs_time} of \reg{9}, 10 or 16\,\textmu s, is used only for DIFS, EIFS, the NAV and the Duration fields, never for the response delay.
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.88}@{}}
-  \caption[Terms of the driver value of $W$]{Terms of the driver value $W = 16+25+7-3+8-2 = 51$ (\drvsrc[driver/xpu/]{xpu.c}{392}).}\label{tab:xpu-wterms}\\
-  \toprule
-  Term & Reason given in the source \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Term & Reason given in the source \\
-  \midrule
-  \endhead
-  16, 25 & None. The comment explains only the later terms. \\
-  $+7$ & ``according to the ACK timing check by IQ sample'', the measurement of \cref{sec:xpu-ackmeasure}. \\
-  $-3$ & ``after Colvin LLR'', a change to the soft-bit computation of \module{openofdm_rx} that made the receiver 0.3\,\textmu s slower. \\
-  $+8$ & ``after new faster dac intf'', a change in the transmit path that made it 0.8\,\textmu s faster. \\*
-  $-2$ & ``calibration in Oct.\ 2024''. \\
-  \bottomrule
-\end{longtable}
-}
+\paragraph{The SIFS target:} The response must start 16\,\textmu s after the end of the last symbol in both bands. At 5\,GHz this is aSIFSTime of the OFDM PHY (\std{Table 17-24}). At 2.4\,GHz aSIFSTime is 10\,\textmu s, but an ERP-OFDM frame is followed by a 6\,\textmu s signal extension (\std{Table 18-5}, \std{10.3.8}), so the response again starts 16\,\textmu s after the last symbol. \std{Table 19-25} gives HT frames the same values in each band. \std{10.3.2.3.3} measures SIFS from the end of the PPDU and its signal extension to the start of the next preamble, and allows the gap to differ from SIFS by at most 10\,\% of aSlotTime minus aAirPropagationTime, that is at most 0.9\,\textmu s with a 9\,\textmu s slot. The driver writes the same $W$ to both band fields (\drvsrc[driver/xpu/]{xpu.c}{392}). The \sigfmt{sifs_time} of \reg{9}, 10 or 16\,\textmu s, is used only for DIFS, EIFS, the NAV and the Duration fields, never for the response delay.
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.80}@{}}
@@ -92,7 +72,7 @@ in cycles, where $T_0$ is the receiver latency for a last symbol without bits. F
   \endhead
   $W \ge 25$ & $W - r$ must not be negative for any frame. $r$ reaches 25 for $n = 260$, a full last symbol at HT MCS 7. Below that, $10\,(W - r)$ wraps in the 15-bit counter and the response comes $2^{15} - 10\,(r - W)$ cycles late, more than 300\,\textmu s (\hwsrc{ip/xpu/src/tx_control.v}{271}). \\
   $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. The copy runs only in \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{436}{437}). With a shorter wait the upper bitmap bits are never copied and go out with stale values from the previous response or transmit result. \\*
-  $W$ fits SIFS & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n) = 16$\,\textmu s. This is what the driver value was calibrated to. \\
+  $W$ fits SIFS & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n) = 16$\,\textmu s. This equality is the calibration target. \\
   \bottomrule
 \end{longtable}
 }
@@ -119,8 +99,8 @@ The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-
   Response in the capture & Only with \reg{1} = 1, which lifts the receive mute during the response (\cref{reg:xpu-1}). \\
   Capture trigger & A change of \port{tx_control_state} to \state{SEND_DFL_ACK} (2) for an outgoing ACK, or to \state{RECV_ACK} (6) for the ACK of a transmitted frame (\cref{tab:xpu-txstates}). \\
   Correction & A gap of $16 + d$ microseconds needs $W$ lower by $10\,d$, rounded. $W$ must stay at 32 or more (\cref{tab:xpu-wlimits}). [14:0] of \reg{18} holds $W$ for 2.4\,GHz and [30:16] for 5\,GHz. \\
-  ACK timeouts & Recheck the header and FCS timeouts separately after a receiver change. \regf{16}{30:16} and \regf{17}{30:16} set the time from the end of the transmitted baseband I/Q to the ACK header. \regf{16}{14:0} and \regf{17}{14:0} set the time from that header to its FCS. The Colvin LLR change decreased $W$ by 3 and increased those FCS fields by 3 (\drvsrcr[driver/xpu/]{xpu.c}{392}{394}). \\*
-  Driver value & The expression at \drvsrc[driver/xpu/]{xpu.c}{392}, one term with a comment for each change (\cref{tab:xpu-wterms}). \\
+  ACK timeouts & Recheck the header and FCS timeouts separately after a receiver change. \regf{16}{30:16} and \regf{17}{30:16} set the time from the end of the transmitted baseband I/Q to the ACK header. \regf{16}{14:0} and \regf{17}{14:0} set the time from that header to its FCS. \\*
+  Driver value & The driver writes $16+25+7-3+8-2=51$ to both band fields (\drvsrc[driver/xpu/]{xpu.c}{392}). \\
   \bottomrule
 \end{longtable}
 }
@@ -150,9 +130,9 @@ After a transmitted frame that needs an ACK, two timeouts apply, both counted in
 \end{longtable}
 }
 
-The header timeout runs from the end of the baseband I/Q of the transmitted frame, before the frame has left the transmit path. It must cover the rest of the transmit latency, the SIFS of the peer, 16\,\textmu s, the preamble and L-SIG of the ACK, 20\,\textmu s, and the receive latency until the header strobe. An ACK comes at 6\,Mb/s in practice, and for that rate \module{openofdm_rx} gives the header strobe only after the HT detection on the first data symbol, one more symbol of 4\,\textmu s (\cref{tab:orx-hdr-variants}). The driver comment mentions 300 extra clocks for this case (\drvsrc[driver/xpu/]{xpu.c}{393}). 40\,\textmu s of the 56.5\,\textmu s are air time, so 16.5\,\textmu s remain for the latencies and the margin. For comparison, the AckTimeout of \std{10.3.2.11} is aSIFSTime + aSlotTime + aRxPHYStartDelay, 45\,\textmu s with the OFDM values of \std{Table 17-24}, and it ends when the PHY detects the start of the response, not at its header.
+The header timeout runs from the end of the baseband I/Q of the transmitted frame, before the frame has left the transmit path. It must cover the rest of the transmit latency, the SIFS of the peer, 16\,\textmu s, the preamble and L-SIG of the ACK, 20\,\textmu s, and the receive latency until the header strobe. An ACK comes at 6\,Mb/s in practice, and for that rate \module{openofdm_rx} gives the header strobe only after the HT detection on the first data symbol, one more symbol of 4\,\textmu s (\cref{tab:orx-hdr-variants}). 40\,\textmu s of the 56.5\,\textmu s are air time, so 16.5\,\textmu s remain for the latencies and the margin. For comparison, the AckTimeout of \std{10.3.2.11} is aSIFSTime + aSlotTime + aRxPHYStartDelay, 45\,\textmu s with the OFDM values of \std{Table 17-24}, and it ends when the PHY detects the start of the response, not at its header.
 
-The FCS timeout runs from the header strobe. The 24\,\textmu s are the six data symbols of a 14-byte frame at 6\,Mb/s (\hwsrc{ip/xpu/src/tx_control.v}{553}), and the header strobe already comes during the first of them. The extra 1.3\,\textmu s cover the difference between the decoding latency of the last symbol and that of the header. The driver added 0.3\,\textmu s of it after the same receiver change that lowered $W$ by 3 (\drvsrc[driver/xpu/]{xpu.c}{393}). \todo{The margin left by the two ACK timeouts with the driver values. It depends on $T_\mathrm{tx}$, $T_\mathrm{rx}$ and the latency of \module{openofdm_rx} from the end of a 6\,Mb/s symbol to its header strobe and to its FCS strobe. Measure the time from \sig{pulse_tx_bb_end} to the header strobe of the ACK and from that strobe to its FCS strobe with an ILA on a board, during traffic with a peer.}
+The FCS timeout runs from the header strobe. The 24\,\textmu s are the six data symbols of a 14-byte frame at 6\,Mb/s (\hwsrc{ip/xpu/src/tx_control.v}{553}), and the header strobe already comes during the first of them. The driver adds 1.3\,\textmu s to this base timeout in both bands (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}). \todo{The margin left by the two ACK timeouts with the driver values. It depends on $T_\mathrm{tx}$, $T_\mathrm{rx}$ and the latency of \module{openofdm_rx} from the end of a 6\,Mb/s symbol to its header strobe and to its FCS strobe. Measure the time from \sig{pulse_tx_bb_end} to the header strobe of the ACK and from that strobe to its FCS strobe with an ILA on a board, during traffic with a peer.}
 
 \subsection{Transmit and receive switching}
 \label{sec:xpu-timing-txrf}

@@ -158,7 +158,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} $(1700 \ll 16) \,|\, (14 \ll 12) \,|\, 1$ = 0x06A4E001 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{107}, \drvsrcr{hw_def.h}{260}{262}). The comments in \file{hw_def.h} say that packets outside these limits end the reception early. In the RTL, events 3 and 4 only increment counters (\cref{sec:orx-stage-watchdog}).
+\paragraph{Driver use:} $(1700 \ll 16) \,|\, (14 \ll 12) \,|\, 1$ = 0x06A4E001 (\drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{107}, \drvsrcr{hw_def.h}{260}{262}). Events 3 and 4 only increment counters and do not end reception (\cref{sec:orx-stage-watchdog}).
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): FFT window shift and equalizer monitor threshold}

@@ -49,7 +49,7 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
   Configuration & Keep \regf{5}{15:8} below one slot. & \cref{reg:xpu-5} \\
   Response timing & Keep $W$ in \reg{18} at 32 or more. Recalibrate it after any latency change in the receive or transmit path. & \cref{tab:xpu-wlimits}, \cref{sec:xpu-ackmeasure} \\
   Response timing & The correction $r$ assumes one decoded bit per cycle at 100\,MHz. A receiver with another decoding rate, or a clock other than 100\,MHz, needs a new factor in place of $25/256$ at \hwsrc{ip/xpu/src/xpu.v}{337}. \sigfmt{NUM_CLK_PER_US} scales the cycle counts but not this factor. & \cref{sec:xpu-timing-resp} \\
-  TSF & The load happens on the falling edge of \regf{3}{31}, not the rising edge the comments name. The two halves are not read atomically. & \cref{reg:xpu-2}, \cref{reg:xpu-58} \\
+  TSF & The load happens on the falling edge of \regf{3}{31}. The two halves are not read atomically. & \cref{reg:xpu-2}, \cref{reg:xpu-58} \\
   Time slices & Every AXI write to any \texttt{xpu} register reloads the slice values of the queues named in [21:20] of \reg{20} to \reg{22}. & \cref{reg:xpu-20} \\
   Filter & States 1 to 3 have no timeout. A frame that ends before its addresses are parsed leaves the filter waiting, and the next frame skips the length check. & \cref{sec:xpu-fsm-filter} \\
   Parser & The parser also takes HT-SIG and delimiter bytes, which raise \port{FC_DI_valid} before or at the header strobe. & \cref{sec:xpu-conventions} \\

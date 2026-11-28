@@ -17,12 +17,11 @@ The title page lists the commits this manual was written from. When two sources 
 \begin{enumerate}
   \item The RTL of the core, for example \file{verilog/*.v} in the \texttt{openofdm} repository.
   \item The Tcl and shell build scripts.
-  \item Comments in the code.
 \end{enumerate}
 
-Driver values, and how the driver uses each register, come from the openwifi Linux driver at the commit on the title page. A sentence that starts with ``The openwifi wiki reports'' gives a fact from the openwifi wiki that was not checked against the code.
+Driver values, and how the driver uses each register, come from the openwifi Linux driver at the commit on the title page. The text describes behavior established by code, not source comments or change history. A sentence that starts with ``The openwifi wiki reports'' gives a fact from the openwifi wiki that was not checked against the code.
 
-Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard defines a field, a code or a rule that the hardware implements, the text cites IEEE Std 802.11-2024 and describes only what the hardware does. Where the hardware is known to differ from a cited rule, the text says so. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP and Clause 19 for the HT PHY. Code comments that cite IEEE Std 802.11-2012 or 802.11-2020 are quoted with their own numbers, and the text adds the number in the 2024 edition.
+Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard defines a field, a code or a rule that the hardware implements, the text cites IEEE Std 802.11-2024 and describes only what the hardware does. Where the hardware is known to differ from a cited rule, the text says so. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP and Clause 19 for the HT PHY.
 
 \section*{Notation}
 

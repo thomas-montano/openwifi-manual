@@ -138,8 +138,6 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}{14} say that the rising edge loads. The RTL loads on the falling edge.
-
 \paragraph{Driver use:} The driver writes the low half, then the high half with bit 31 set, then the high half with bit 31 clear (\drvsrcr[driver/xpu/]{xpu.c}{170}{174}). It loads 0 when the interface starts (\drvsrc{sdr.c}{1723}) and the value \texttt{mac80211} gives in \sigfmt{set_tsf} (\drvsrc{sdr.c}{1815}).
 
 % ------------------------------------------------------------------ reg 4
@@ -205,7 +203,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} $(1 \ll 26)\,|\,75$ (\drvsrc[driver/xpu/]{xpu.c}{383}): 7.5\,\textmu s of forced idle after each frame, and no EIFS after a failed transmission. According to the comments, the AGC and the signal do not settle at once after a frame, and the standard does not ask for EIFS after a transmit failure (\drvsrcr[driver/xpu/]{xpu.c}{381}{382}).
+\paragraph{Driver use:} $(1 \ll 26)\,|\,75$ (\drvsrc[driver/xpu/]{xpu.c}{383}): 7.5\,\textmu s of forced idle after each frame, and no EIFS after a failed transmission.
 
 % ------------------------------------------------------------------ reg 7
 \subsection{Register 7 (0x1C): gain delay and level offset}
@@ -266,7 +264,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 0 (\drvsrc[driver/xpu/]{xpu.c}{386}), so the defaults apply. The comment on \hwsrc{ip/xpu/src/xpu.v}{335} names the source of the defaults, IEEE 802.11-2012 Table 19-8, ERP characteristics. IEEE 802.11-2024 has these characteristics in \std{Table 17-24} (OFDM), \std{Table 18-5} (ERP) and \std{Table 19-25} (HT). Their aSIFSTime and aSlotTime match the defaults, and the symbol and preamble times match $T_\mathrm{SYM}$ and $T_\mathrm{PREAMBLE} + T_\mathrm{SIGNAL}$ of \std{Table 17-5}. Their aRxPHYStartDelay is 20\,\textmu s for OFDM and ERP-OFDM and 24\,\textmu s for HT, while the defaults are 24 and 25\,\textmu s.
+\paragraph{Driver use:} 0 (\drvsrc[driver/xpu/]{xpu.c}{386}), so the defaults apply. IEEE 802.11-2024 has these characteristics in \std{Table 17-24} (OFDM), \std{Table 18-5} (ERP) and \std{Table 19-25} (HT). Their aSIFSTime and aSlotTime match the defaults, and the symbol and preamble times match $T_\mathrm{SYM}$ and $T_\mathrm{PREAMBLE} + T_\mathrm{SIGNAL}$ of \std{Table 17-5}. Their aRxPHYStartDelay is 20\,\textmu s for OFDM and ERP-OFDM and 24\,\textmu s for HT, while the defaults are 24 and 25\,\textmu s.
 
 % ------------------------------------------------------------------ reg 10
 \subsection{Register 10 (0x28): transmit RF timing}
@@ -287,7 +285,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} $(16 \ll 24)\,|\,(0 \ll 16)\,|\,(26 \ll 8)\,|\,9$ (\drvsrc[driver/xpu/]{xpu.c}{339}): RF on 0.9\,\textmu s after the baseband, RF off 3.5\,\textmu s after it, TX chain on at once and off after 1.6\,\textmu s. The comment says the values were calibrated with an ILA and a spectrum analyzer and gives the measured LO and RF port timing (\drvsrc[driver/xpu/]{xpu.c}{338}).
+\paragraph{Driver use:} $(16 \ll 24)\,|\,(0 \ll 16)\,|\,(26 \ll 8)\,|\,9$ (\drvsrc[driver/xpu/]{xpu.c}{339}): RF on 0.9\,\textmu s after the baseband, RF off 3.5\,\textmu s after it, TX chain on at once and off after 1.6\,\textmu s.
 
 % ------------------------------------------------------------------ reg 11
 \subsection{Register 11 (0x2C): retry limit override and ACK disables}
@@ -367,7 +365,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} $(1 \ll 31)\,|\,(565 \ll 16)\,|\,13$ in both registers (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}): 56.5\,\textmu s for the header, 24\,\textmu s plus 1.3\,\textmu s for the FCS of an ACK. The driver writes 565 as $(51+2+2) \cdot 10 + 15$ and 13 as $10+3$. Its comment says that the 3 was added after the ``Colvin LLR'' change of \module{openofdm_rx}, and that 300 extra clocks are needed when the receiver goes through the HT detection of a 6\,Mb/s frame. \Cref{sec:xpu-timing-ackrx} gives the timing.
+\paragraph{Driver use:} $(1 \ll 31)\,|\,(565 \ll 16)\,|\,13$ in both registers (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}): 56.5\,\textmu s for the header, 24\,\textmu s plus 1.3\,\textmu s for the FCS of an ACK. The driver writes 565 as $(51+2+2) \cdot 10 + 15$ and 13 as $10+3$. \Cref{sec:xpu-timing-ackrx} gives the timing.
 
 % ------------------------------------------------------------------ reg 18
 \subsection{Register 18 (0x48): response delay}
@@ -388,7 +386,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 
 A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r = \lfloor 25\,n/256 \rfloor$ and $n$ is \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}). $W$ must be at least 32 (\cref{tab:xpu-wlimits}).
 
-\paragraph{Driver use:} 51 in both bands, written as $16+25+7-3+8-2$ (\drvsrc[driver/xpu/]{xpu.c}{392}). The comments on that line and on \drvsrc[driver/xpu/]{xpu.c}{391} explain the terms (\cref{tab:xpu-wterms}).
+\paragraph{Driver use:} 51 in both bands, written as $16+25+7-3+8-2$ (\drvsrc[driver/xpu/]{xpu.c}{392}).
 
 % ------------------------------------------------------------------ reg 19
 \subsection{Register 19 (0x4C): contention window per queue}
@@ -509,7 +507,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The source comment calls it a temporary register for reading the level while idle (\hwsrc{ip/xpu/src/xpu.v}{217}). It has no driver macro.
+It has no driver macro.
 
 % ------------------------------------------------------------------ reg 58, 59
 \subsection{Registers 58 and 59 (0xE8, 0xEC): TSF}
@@ -521,7 +519,7 @@ The source comment calls it a temporary register for reading the level while idl
 \subsection{Register 62 (0xF8): address 2 read back}
 \label{reg:xpu-62}
 
-Bytes 2, 3, 4 and 5 of \port{addr2}, in bits [31:24], [23:16], [15:8] and [7:0] (\hwsrc{ip/xpu/src/xpu.v}{368}). The source comment says it serves to check the byte order of the address fields (\hwsrc{ip/xpu/src/xpu.v}{222}).
+Bytes 2, 3, 4 and 5 of \port{addr2}, in bits [31:24], [23:16], [15:8] and [7:0] (\hwsrc{ip/xpu/src/xpu.v}{368}).
 
 % ------------------------------------------------------------------ reg 63
 \subsection{Register 63 (0xFC): git revision}
