@@ -5,13 +5,13 @@
 % (c) Unsupported HT-SIG. D is the S_CHECK_HT_SIG cycle. dot11.v:907-943, 959-967.
 % (d) Watchdog abort by event 0. T is the cycle with long_preamble_detected.
 %     signal_watchdog.v:204-210, 125, openofdm_rx.v:214.
-% All panels span seven cycles and share the label width of
-% pkt_header_valid_strobe (padded with \phantom in (d)), so they are the same size.
+% All panels span seven cycles. The cycle wave style fixes the label column,
+% so they are the same size.
 % The panels are stacked paragraphs, not cells of a tabular, because the
 % alignment characters of tikztimingtable must not meet an outer alignment.
 {\raggedright
 \textbf{(a) SIGNAL check fails}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                      & HLHLHLHLHLHLHL \\
   cycle                     & 2D{A-1} 2D{A} 2D{A+1} 2D{A+2} 2D{A+3} 2D{A+4} 2D{A+5} \\
   state                     & 6D{3} 2D{4} 2D{14} 4D{0} \\
@@ -20,7 +20,7 @@
   demod\_is\_ongoing         & 12H 2L \\
 \end{tikztimingtable}\par\medskip
 \textbf{(b) HT-SIG CRC fails}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                      & HLHLHLHLHLHLHL \\
   cycle                     & 2D{C-2} 2D{C-1} 2D{C} 2D{C+1} 2D{C+2} 2D{C+3} 2D{C+4} \\
   state                     & 6D{7} 2D{15} 6D{0} \\
@@ -30,7 +30,7 @@
   demod\_is\_ongoing         & 10H 4L \\
 \end{tikztimingtable}\par\medskip
 \textbf{(c) Unsupported HT-SIG, for example MCS 8 or 40 MHz}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                      & HLHLHLHLHLHLHL \\
   cycle                     & 2D{D-2} 2D{D-1} 2D{D} 2D{D+1} 2D{D+2} 2D{D+3} 2D{D+4} \\
   state                     & 4D{7} 2D{8} 2D{15} 6D{0} \\
@@ -40,11 +40,10 @@
   demod\_is\_ongoing         & 10H 4L \\
 \end{tikztimingtable}\par\medskip
 \textbf{(d) Watchdog abort by event 0, CFO estimate too large}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                      & HLHLHLHLHLHLHL \\
   cycle                     & 2D{T-2} 2D{T-1} 2D{T} 2D{T+1} 2D{T+2} 2D{T+3} 2D{T+4} \\
-  \phantom{pkt\_header\_valid\_strobe}\llap{long\_preamble\_detected}
-                            & 4L 2H 8L \\
+  long\_preamble\_detected   & 4L 2H 8L \\
   receiver\_rst (internal)  & 6L 2H 6L \\
   state                     & 6D{2} 2D{3} 6D{0} \\
   demod\_is\_ongoing         & 6L 2H 6L \\

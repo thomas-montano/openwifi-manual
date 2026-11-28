@@ -4,7 +4,7 @@ Guidance for AI agents working on the openwifi FPGA Reference Manual. `CLAUDE.md
 
 ## What this project is
 
-This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core. Each chapter combines the external view of a vendor IP product guide (AMD/Xilinx PG, Arm TRM) with the internal view of a micro-architecture specification. Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, and chapter 2 covers `xpu`, the real-time MAC. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
+This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core. Each chapter combines the external view of a vendor IP product guide (AMD/Xilinx PG, Arm TRM) with the internal view of a micro-architecture specification. Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, chapter 2 covers `xpu`, the real-time MAC, and chapter 3 covers `rx_intf`, the receive sample and DMA interface. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
 
 - **This folder is a git repository:** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload or share only when the user asks.
 
@@ -208,6 +208,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 | `\std{locator}` | Citation of IEEE Std 802.11-2024, such as `\std{17.3.5.5}` or `\std{Table 17-6}`. Prints "802.11-2024, 17.3.5.5". No link. |
 | `\todo{text}` | An open question. |
 | `\stagefield{Name}` | One field of the stage template. |
+| `\leadin[lines]` | In front of a lead-in line that ends with a colon. Keeps it on the page of its block (see "Page layout"). |
 
 `[core]` is the label prefix of another core's chapter. Leave it out to refer to the current core, which `main.tex` sets while it typesets each chapter and quick reference. Add a new macro only in `main.tex`, with a usage comment next to the existing ones. Do not define macros in chapter files.
 
@@ -233,7 +234,8 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 - `\sigfmt` never breaks a name of up to 20 characters after `_` or `-`, and breaks longer names only as a last resort. A line full of short names is set looser instead (`\emergencystretch`). An overfull box in a table cell means the column is narrower than a short name. Widen the column or reword the cell. Do not lower the length limit in `main.tex`.
 - Use `\Needspace`, never `\needspace`. With the lowercase form, a longtable that has already started puts a copy of its header above the heading.
-- A lead-in line that ends with a colon gets `\Needspace{9\baselineskip}% keep this lead-in with the block below` in front of it, so it stays on the page of its table, list or listing.
+- A lead-in line that ends with a colon gets `\leadin` in front of it, also directly after a heading, so it stays on the page of its table, list or listing. Never put a raw `\Needspace` there. `\Needspace` always adds a break point, so directly after a heading it can leave the heading alone at the bottom of a page. `\leadin` skips its test there, and the reserve of the heading applies instead. The listing or longtable after a lead-in skips its own reserve, which would otherwise push the block to the next page without the lead-in.
+- The default reserve of `\leadin` holds a lead-in of one or two lines and the first six lines of its block. For a longer block that must stay whole, give the number of lines, as in `\leadin[20]`. When that lead-in directly follows a heading, also put a `\Needspace` of that size plus 4 lines in front of the heading.
 - `main.tex` forbids widows and orphans. Do not lower those penalties to fix a page. Move a figure, reword, or reserve space instead.
 - After any change that moves page breaks, check every page boundary of the PDF (for example with `pdftotext -layout`), not only the pages you edited.
 - The title page is numbered A, the front matter i, ii and so on, and the chapters 1 onwards. A PDF viewer that shows the physical page number in its link tooltips reports a number higher than the printed page, by the number of front pages. The links are correct. Do not change the numbering because of this.
@@ -248,7 +250,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 - A figure fits the text width of 166 mm.
 - Every block shows where its inputs come from and where its outputs go. A block that runs beside the datapath, such as a watchdog, shows what it watches and what it resets. No block is left without a connection. Datapath figures number their stages as the architecture section does.
 - No label touches or crosses a box edge or another label, and no edge passes through a node. Check at 300 dpi.
-- Cycle-accurate waveforms use the same horizontal scale (`xscale=3.4`) and the same width of the label column. All panels of one figure show the same number of cycles.
+- Every waveform takes the style `cycle wave` (cycle accurate, `xscale=3.4`) or `packet wave` (events of a packet, not to scale), as in `\begin{tikztimingtable}[cycle wave,yscale=1.1]`. Both styles come from `main.tex` and give every waveform the same font and the same width of the label column, `\owwavelabel`. Do not set the scale, the font or the label width in a figure file, and do not pad labels. A label that is too long for the column gives an overfull box. Widen `\owwavelabel` in `main.tex` then. All panels of one figure show the same number of cycles.
 - In tikz-timing, draw a 1-bit signal with `L` and `H`, never as a data box (`D{...}`). A data box on a low line reads as a pulse with a line under it.
 - Say in the text whether a cycle-accurate waveform was derived from the RTL or captured from a simulation.
 - When the user asks you to decide a visual question, decide, apply it, and say what you chose.

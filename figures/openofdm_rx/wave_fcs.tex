@@ -4,7 +4,7 @@
 % 621-629 (S_WAIT_POWER_TRIGGER clears demod_is_ongoing), 337 (CRC enable).
 % fcs_ok is drawn for a correct FCS. It is 0 in every other cycle
 % (dot11.v:1131-1150), so a data box on it would sit on the low line.
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.15,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.15]
   aclk               & HLHLHLHLHLHL \\
   cycle              & 2D{B-1} 2D{B} 2D{B+1} 2D{B+2} 2D{B+3} 2D{B+4} \\
   byte\_out\_strobe   & 2L 2H 8L \\

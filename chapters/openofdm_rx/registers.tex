@@ -10,7 +10,7 @@ Writable registers reset to 0 on \port{s00_axi_aresetn} (\srcr{openofdm_rx_s_axi
 The reset values do not give a working receiver. With \regf{2}{23:16} at 0 the DC watchdog holds the receiver in reset (\cref{reg:orx-2}), and with \reg{18} at 0 every packet with a nonzero CFO estimate is aborted (\cref{reg:orx-18}). The driver writes working values in \sigfmt{hw_init} and after every RF tuning. Write them yourself, in the order of \cref{sec:orx-init}, when you drive the core without the openwifi driver.
 \end{warnbox}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 \paragraph{Access from Linux:} The driver module \sigfmt{openofdm_rx.ko} maps the region given by the device tree node with compatible string \texttt{sdr,openofdm\_rx} (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{65}{68}, \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{158}{162}). From user space, \texttt{sdrctl} reads and writes a register by index (category \texttt{rx}). It takes the index and the value in decimal (\drvsrc[user_space/sdrctl_src/]{cmd.c}{80}, \drvsrc[user_space/sdrctl_src/]{cmd.c}{87}) and prints the value in hex:
 
 \begin{lstlisting}[style=shell]
@@ -255,7 +255,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort.
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 \paragraph{Driver use:} \texttt{sdrctl} reads it as register 20 of category \texttt{rx}. The openwifi wiki uses a frozen value as a sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). These shell lines split a read into the six newest states:
 
 \begin{lstlisting}[style=shell]
@@ -436,7 +436,7 @@ The register file keeps the template code of all 32 slots, with the unused slots
 \end{longtable}
 }
 
-\Needspace{20\baselineskip}% keep this lead-in with the block below
+\leadin[20]
 With the edits in place, the active code for slot 6 reads:
 
 \begin{lstlisting}[style=verilog]

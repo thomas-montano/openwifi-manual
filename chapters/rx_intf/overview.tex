@@ -1,0 +1,108 @@
+% rx_intf: overview
+\section{Overview}
+\label{sec:rxi-overview}
+
+\sigfmt{rx_intf} connects the AD9361 receive interface to the openwifi baseband and connects decoded frames to the processor. On the sample path it selects an antenna or the transmit I/Q loopback, mutes the selected antenna during transmission, applies a programmable left shift, decimates the ADC valid stream by two, and delivers two I/Q streams with a common strobe. It also transports and averages the AD9361 gain and lock status for \module{xpu}. On the frame path it packs bytes from \module{openofdm_rx}, adds a timestamp and receive metadata, waits for the address-filter decision of \module{xpu}, and sends accepted frames to the S2MM port of AXI DMA (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{266}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{423}{524}).
+
+The two paths run in parallel. The byte-packing and DMA latency does not add to the latency from a sample to \port[orx]{fcs_out_strobe}. The sample path is part of that receiver latency and therefore belongs to the ACK timing calibration of \module{xpu} (\cref{sec:xpu-timing-resp}).
+
+\subsection{Functions and modes}
+\label{sec:rxi-modes}
+
+\begin{itemize}
+  \item \textbf{Normal packet DMA:} \regf{5}{2:0} = 5 selects the internal packet controller. A valid, supported header with an accepted length creates two metadata words. A pass decision from \module{xpu} starts the AXI transfer, whose length comes from \port{pkt_len} when \regf{5}{5} is 1 (\cref{sec:rxi-stage-dma}).
+  \item \textbf{Direct-start DMA:} Start modes 0, 1 and 2 start on a correct FCS, a valid header, or \regf{6}{0}, respectively. Outside internal mode, \regf{7}{0} selects packed bytes or the raw-I/Q loopback bus. \reg{9} gives the transfer length when automatic length is off (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{146}).
+  \item \textbf{Endless DMA:} \regf{5}{9} removes the transfer-count limit and TLAST. Data transfer still requires a start pulse and a nonempty FIFO (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{66}{67}).
+  \item \textbf{Transmit I/Q loopback:} \regf{3}{8} replaces the ADC-interface output with \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} and their valid. This is a source selection into the receiver, independent of the DMA start mode (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}).
+  \item \textbf{Driver loopback sequence:} The driver writes start mode 7 and \regf{5}{12}, but mode 7 never starts a transfer and bit 12 has no load in the current RTL. The sequence does not establish a working loopback at this commit (\drvsrcr[driver/rx_intf/]{rx_intf.c}{193}{224}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{115}{146}).
+  \item \textbf{AGC and interrupts:} The core supplies raw and averaged AGC status. It can delay the AXI DMA S2MM interrupt, forward an FCS event instead, or force the receive interrupt from a register (\cref{sec:rxi-stage-agc}, \cref{sec:rxi-stage-intr}).
+\end{itemize}
+
+\subsection{Limitations}
+\label{sec:rxi-limits}
+
+\begin{itemize}
+  \item \textbf{One decoded receive stream:} \port{sample0} feeds \module{openofdm_rx}. \port{sample1} goes only to \module{side_ch} in the board designs. Antenna selection swaps the two input pairs before this split.
+  \item \textbf{No current mixer or DDC:} \reg{1} drives only debug outputs. The driver retains mixer mode names and values, but its mixer write is commented out (\drvsrc[driver/rx_intf/]{rx_intf.c}{273}).
+  \item \textbf{No active rate adaptation:} \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is defined in \file{rx_iq_intf.v}. The FIFO and pacing logic in the other preprocessor branch are not compiled (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}, \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
+  \item \textbf{Zero raw-I/Q DMA data:} The active bypass ties \sig{rf_iq} to 0. Selecting it with \regf{7}{0} gives \port{sample_strobe} as data valid but zero data (\hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}).
+  \item \textbf{No producer backpressure:} The DMA FIFO full and overflow flags do not reach the byte packer or metadata controller. AXI TREADY stalls only the read side (\cref{sec:rxi-stage-axis}).
+  \item \textbf{FCS byte replacement:} The core replaces the last byte of the received FCS with the FCS result and sequence number. It does not preserve that byte in the DMA buffer (\hwsrc{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}).
+  \item \textbf{No top-level testbench:} Only \module{adc_intf} has a unit test, with no pass criterion (\cref{sec:rxi-tb}).
+\end{itemize}
+
+\subsection{Gotchas}
+\label{sec:rxi-gotchas}
+
+\begin{warnbox}
+The raw-I/Q DMA path is not a sample capture path at this commit. \regf{7}{0} = 1 outside internal start mode selects \sig{rf_iq}, which the active \module{rx_iq_intf} branch ties to 0 (\hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}).
+\end{warnbox}
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.56}L{0.24}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Clocks & \port{s00_axi_aclk} and \port{m00_axis_aclk} must be one clock. Register fields reach aclk logic without synchronizers. & \cref{sec:rxi-reset} \\
+  Configuration & Use start mode 5 for normal packet DMA. Other modes bypass the metadata words at the output mux. & \cref{sec:rxi-stage-dma} \\
+  Configuration & Reset values do not pass frames. Write at least \reg{5}, \reg{6} and \reg{12}, and \reg{11} for the driver's signal level. & \cref{sec:rxi-init} \\
+  Configuration & Register 4 and parts of registers 3 and 5 belong to bypassed or removed logic. The loopback branch of the driver still writes them. & \cref{sec:rxi-regs} \\
+  Antenna, mute & \regf{16}{0} and \port{mute_adc_out_to_bb} cross into \port{adc_clk}. The mute zeros the selected low pair after the antenna swap, not both antennas. & \cref{sec:rxi-stage-adc} \\
+  ADC gain & \regf{11}{2:0} shifts without saturation. Code 7 uses a different coding style from codes 0 to 6 and shifts by 4. & \cref{sec:rxi-stage-adc} \\
+  AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. & \cref{sec:rxi-stage-agc} \\
+  AGC & Raw and filtered status have different reset sources and latency. Four boards connect the filtered status rather than the raw one to \module{side_ch}. & \cref{sec:rxi-chain} \\
+  Packet filter & \module{rx_intf} and \module{xpu} each apply their own maximum-length register. Keep both consistent with the receiver and the DMA buffer. & \cref{sec:rxi-conventions} \\
+  DMA format & TSTRB is all ones on every beat, including a zero-padded final beat. Use \port{pkt_len}, not TSTRB, to find the frame length. & \cref{sec:rxi-packet} \\
+  DMA format & TLAST is gated by TREADY. It is high only in the cycle that transfers the final beat, not while TVALID waits. & \cref{tab:rxi-ports-axis} \\
+  DMA recovery & The automatic TLAST of a timeout has no TVALID, so an AXI4-Stream slave may never take it. & \cref{sec:rxi-timeout} \\
+  DMA recovery & Timeout tests a 13-bit counter with $>$ rather than $\ge$. A timeout value of 8191 never triggers. & \cref{sec:rxi-timeout} \\
+  Backpressure & FIFO full and overflow are not handled by the core. A long TREADY stall can lose input words. & \cref{sec:rxi-backpressure} \\
+  Interrupt & \port{rx_pkt_intr} pulses once after a reset and after each change of \reg{13}, without an S2MM edge. & \cref{tab:rxi-irqmodes} \\
+  LED & \port{fcs_ok_led} toggles on rising \port{fcs_ok}, without qualification by \port{fcs_in_strobe}. & \cref{tab:rxi-ports-rx} \\
+  Read back & Only bit 31 of \reg{31} is driven in \file{rx_intf.v}. & \cref{reg:rxi-31} \\
+  Build & Delete \file{src/rx_intf_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:rxi-standalone} \\*
+  Test & The only unit test has no checker and does not exercise the packet or DMA paths. & \cref{sec:rxi-tb} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Position in openwifi}
+\label{sec:rxi-chain}
+
+\Cref{fig:rxi-chain} shows the neighbors of the core. The connections below come from all twelve board block designs at openwifi-hw \texttt{\HwCommitShort}, parsed from \file{boards/*/src/system.bd}. The main datapath is common to all of them.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/rx_intf/blockdiagram}
+  \caption[\sigfmt{rx_intf} and its neighbors]{\sigfmt{rx_intf} and its neighbors. Dashed boxes are not openwifi IP cores. The AXI4-Lite bus reaches the processor through \sigfmt{axi_interconnect_1}.}
+  \label{fig:rxi-chain}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.82}@{}}
+  \caption{Board-level connections of \sigfmt{rx_intf_0}, by peer.}\label{tab:rxi-bdnets}\\
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endhead
+  AD9361 interface & In: external \sigfmt{adc_clk}, \sigfmt{adc_rst}, \sigfmt{adc_data}, \sigfmt{adc_valid} and \sigfmt{gpio_status} to \port{adc_clk}, \port{adc_rst}, \port{adc_data}, \port{adc_valid} and \port{gpio_status_rf}. \port{adc_clk} and \port{adc_rst} also go to \module{tx_intf}. \\
+  \module{openofdm_rx} & Out: \port{sample0} to \port[orx]{sample_in}, \port{sample_strobe} to \port[orx]{sample_in_strobe}. In: \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{ht_unsupport}, \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{byte_in} from \port[orx]{byte_out}, \port{byte_in_strobe}, \port{byte_count}, \port{fcs_in_strobe} from \port[orx]{fcs_out_strobe}, \port{fcs_ok}, \port{phase_offset_taken}. \\
+  \module{xpu} & Out: \port{gpio_status_bb} to \port[xpu]{gpio_status}, \port{sample0} through two slices to \port[xpu]{ddc_i} and \port[xpu]{ddc_q}, \port{sample_strobe} to \port[xpu]{ddc_iq_valid}. In: \port{mute_adc_out_to_bb}, \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \port{tsf_runtime_val}, \port{tsf_pulse_1M}. The receiver byte nets \port{byte_in}, \port{byte_in_strobe} and \port{byte_count} also fan out to \module{xpu}. \\
+  \module{tx_intf} & In: \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf}, \port{iq_valid_from_tx_intf} from \sigfmt{iq0_for_check}, \sigfmt{iq1_for_check}, \sigfmt{iq_valid_for_check}. \port{tsf_runtime_val} and \port{tsf_pulse_1M} share the \module{xpu} nets. \\
+  \module{side_ch} & Out: \port{sample0}, \port{sample1}, \port{sample_strobe}. The receiver header, FCS, phase offset, filter, transmit loopback and \port{tsf_runtime_val} nets also fan out to \module{side_ch}. AGC connections vary by board as below. \\
+  AXI DMA & \sigfmt{m00_axis} to \sigfmt{axi_dma_1/S_AXIS_S2MM}. \port{s2mm_intr} from \sigfmt{axi_dma_1/s2mm_introut}. \port{rx_pkt_intr} to the external \sigfmt{rx_pkt_intr} port. \\
+  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M04_AXI}. \port{s00_axi_aclk} and \port{m00_axis_aclk} are on the same 100\,MHz clock net. \port{s00_axi_aresetn} and \port{m00_axis_aresetn} are both on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3648}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3713}{3717}). \\
+  Debug & \port{trigger_out0} to \port{trigger_out7} are open in every board design. \\
+  LED & \port{fcs_ok_led} drives \sigfmt{led2} on \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. It is open on the other ten boards (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3596}{3599}). \\*
+  AGC board variants & On \texttt{e310v2}, \texttt{neptunesdr}, \texttt{plutosky\_r2} and \texttt{zc702\_fmcs2}, \port{gpio_status_bb} also drives \sigfmt{side_ch_0/gpio_status} and \port{gpio_status_bb_raw} is open. On the other eight boards, \port{gpio_status_bb_raw} drives that side-channel input. \\
+  \bottomrule
+\end{longtable}
+}
+
+The base address is 0x83C20000 on every Zynq-7000 board and 0xA0040000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7803}{7806}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6618}{6621}). Only seven address bits enter the core, so its 128-byte register map repeats through that window (\cref{sec:rxi-regs}).

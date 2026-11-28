@@ -2,7 +2,7 @@
 % Event order from dot11.v, not cycle scale. State 9 is the optional HT-STF skip.
 {\raggedright
 \textbf{(a) Legacy 6 Mb/s: HT detection precedes the header strobe}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0.15,xscale=2.1,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[packet wave,yscale=1.1]
   antenna (air)              & 1U 4D{L-STF} 4D{L-LTF} 3D{L-SIG} 5D{first DATA symbol} 6D{remaining DATA} 1U \\
   state                      & 1D{0} 3D{1} 4D{2} 3D{3} 1D{4} 5D{5} 5D{12} 1D{16} 1D{0} \\
   pkt\_len, pkt\_rate        & 11U 13D{from L-SIG} \\
@@ -10,7 +10,7 @@
   demod\_is\_ongoing         & 8L 15H 1L \\
 \end{tikztimingtable}\par\medskip
 \textbf{(b) HT, not aggregated: the header strobe follows the HT-LTF}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0.15,xscale=2.1,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[packet wave,yscale=1.1]
   antenna (air)              & 1U 4D{L-STF} 4D{L-LTF} 3D{L-SIG} 3D{HT-SIG} 2D{HT-STF} 3D{HT-LTF} 3D{DATA} 1U \\
   state                      & 1D{0} 3D{1} 4D{2} 3D{3} 1D{4} 2D{5} 2D{6} 1D{7} 1D{8} 1D{9} 2D{10} 1D{12} 1D{16} 1D{0} \\
   pkt\_len, pkt\_rate        & 16U 8D{from HT-SIG} \\

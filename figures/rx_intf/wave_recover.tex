@@ -1,0 +1,22 @@
+% Drop and timeout recovery, derived from rx_intf_pl_to_m_axis.v.
+% E is the drop or timeout edge. Each cycle is labeled with the edge that
+% starts it. WAIT_RST_DONE lasts eight cycles.
+{\raggedright
+\textbf{(a) Filter drop}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                         & HLHLHLHLHLHL \\
+  cycle                        & 2D{E-1} 2D{E} 2D{E+1} 2D{E+2} 2D{E+3} 2D{E+4} \\
+  block\_rx\_dma\_to\_ps\_valid  & 2H 10L \\
+  block\_rx\_dma\_to\_ps         & 2H 10L \\
+  rx\_state                     & 2D{3} 10D{5} \\
+  m\_axis\_rst                  & 2L 10H \\
+  m\_axis\_tlast\_auto\_recover & 12L \\
+\end{tikztimingtable}\par\medskip
+\textbf{(b) Filter or TLAST timeout}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                         & HLHLHLHLHLHL \\
+  cycle                        & 2D{E-1} 2D{E} 2D{E+1} 2D{E+2} 2D{E+3} 2D{E+4} \\
+  rx\_state                     & 2D{3 or 4} 10D{5} \\
+  m\_axis\_rst                  & 2L 10H \\
+  m\_axis\_tlast\_auto\_recover & 2L 2H 8L \\
+\end{tikztimingtable}\par}

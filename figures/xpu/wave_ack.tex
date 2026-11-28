@@ -3,11 +3,11 @@
 % (a) tx_control.v:309-351 (IDLE locks N and moves to PREP_ACK),
 %     403-409 (ack_tx_flag), 455 (counter).
 % (b) tx_control.v:455-457 (end of the wait), 461-466 (SEND_DFL_ACK).
-% Both panels span six cycles and share the label width of
-% ack_timeout_count, so they are the same size.
+% Both panels span six cycles. The cycle wave style fixes the label column,
+% so they are the same size.
 {\raggedright
 \textbf{(a) The FCS strobe locks the wait}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                 & HLHLHLHLHLHL \\
   cycle                & 2D{F-1} 2D{F} 2D{F+1} 2D{F+2} 2D{F+3} 2D{F+4} \\
   fcs\_in\_strobe       & 2L 2H 8L \\
@@ -18,7 +18,7 @@
   start\_tx\_ack        & 12L \\
 \end{tikztimingtable}\par\medskip
 \textbf{(b) The end of the wait}\par\smallskip
-\begin{tikztimingtable}[timing/slope=0,xscale=3.4,yscale=1.1,font=\scriptsize]
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
   aclk                 & HLHLHLHLHLHL \\
   cycle                & 2D{F+N-1} 2D{F+N} 2D{F+N+1} 2D{F+N+2} 2D{F+N+3} 2D{F+N+4} \\
   fcs\_in\_strobe       & 12L \\

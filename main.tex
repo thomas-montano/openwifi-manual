@@ -42,6 +42,7 @@
 
 \IPCore{openofdm_rx}{orx}
 \IPCore{xpu}{xpu}
+\IPCore{rx_intf}{rxi}
 
 % ---------------------------------------------------------------- packages
 \usepackage[T1]{fontenc}
@@ -61,6 +62,21 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
 \usepackage{tikz-timing}
+% Every waveform takes one of these styles, so all waveforms share their font
+% and the width of the label column, and each kind shares its scale:
+%   \begin{tikztimingtable}[cycle wave]    cycle accurate, 2 units per cycle
+%   \begin{tikztimingtable}[packet wave]   events of a packet, not to scale
+% The column holds the longest label, block_rx_dma_to_ps_valid. A longer
+% label gives an overfull box. Then widen \owwavelabel.
+\newlength{\owwavelabel}
+\setlength{\owwavelabel}{32mm}
+\tikzset{
+  ow wave/.style={font=\scriptsize,
+    timing/name/.append style={execute at begin node={\hbox to\owwavelabel\bgroup\hfil},
+                               execute at end node={\egroup}}},
+  cycle wave/.style={ow wave,timing/slope=0,xscale=3.4},
+  packet wave/.style={ow wave,timing/slope=0.15,xscale=2.1},
+}
 \usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage{tcolorbox}
@@ -119,12 +135,39 @@
 % Use \Needspace, never \needspace. The lowercase form lets TeX pick the break
 % later. When a longtable has started by then, its output routine makes the
 % break and puts a copy of the table header above the heading or lead-in.
-\pretocmd{\section}{\Needspace{18\baselineskip}}{}{}
-\pretocmd{\subsection}{\Needspace{12\baselineskip}}{}{}
-\pretocmd{\paragraph}{\Needspace{6\baselineskip}}{}{}
-\pretocmd{\longtable}{\Needspace{7\baselineskip}}{}{}
+% \Needspace always adds a break point, also where it does not break. Right
+% after a heading that point can leave the heading alone at the bottom of a
+% page, so \ow@reserve does nothing there and the reserve of the heading
+% applies instead. \ifow@afterhead is true from the end of a heading to the
+% start of the next paragraph, a paragraph inside a box included.
+\makeatletter
+\newif\ifow@afterhead
+\apptocmd{\@afterheading}{\global\ow@afterheadtrue}{}%
+  {\errmessage{main.tex: cannot patch \string\@afterheading}}
+\AddToHook{para/begin}{\global\ow@afterheadfalse}
+\newcommand*{\ow@reserve}[1]{\ifow@afterhead\else\Needspace{#1}\fi}
+% \leadin[<lines>] goes in front of a lead-in, a line that ends with a colon
+% and introduces the table, listing or list below it. If less than <lines>
+% lines (default 9) are left, the lead-in starts a new page. The default holds
+% a lead-in of one or two lines and the first six lines of the block. Right
+% after a heading the reserve of the heading applies, which holds about as
+% much. A longer block that must not break needs <lines>, and a \Needspace in
+% front of the heading when it follows one.
+% The listing or longtable right after a lead-in skips its own reserve. That
+% reserve would push the block to the next page and leave the lead-in behind.
+% \ow@leadin is 2 after \leadin, 1 in the lead-in and 0 after it.
+\newcount\ow@leadin
+\AddToHook{para/begin}{\ifnum\ow@leadin>\z@\global\advance\ow@leadin\m@ne\fi}
+\newcommand*{\leadin}[1][9]{\par\ow@reserve{#1\baselineskip}\global\ow@leadin\tw@}
+\newcommand*{\ow@blockreserve}[1]{%
+  \ifnum\ow@leadin=\@ne\global\ow@leadin\z@\else\ow@reserve{#1}\fi}
+\pretocmd{\section}{\ow@reserve{18\baselineskip}}{}{}
+\pretocmd{\subsection}{\ow@reserve{12\baselineskip}}{}{}
+\pretocmd{\paragraph}{\ow@reserve{6\baselineskip}}{}{}
+\pretocmd{\longtable}{\ow@blockreserve{7\baselineskip}}{}{}
 % Short code listings stay on one page.
-\AtBeginEnvironment{lstlisting}{\Needspace{8\baselineskip}}
+\AtBeginEnvironment{lstlisting}{\ow@blockreserve{8\baselineskip}}
+\makeatother
 % In every longtable the next-to-last row ends with \\* so that the last row
 % never sits alone on a new page.
 \setlist{itemsep=1pt,topsep=3pt,parsep=1pt}
@@ -346,7 +389,7 @@
       Repository and role & Commit \\
       \midrule
       \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
-      \texttt{open-sdr/openwifi-hw}: the \texttt{xpu} IP and board designs & {\footnotesize\texttt{\HwCommit}} \\
+      \texttt{open-sdr/openwifi-hw}: the \texttt{rx\_intf} and \texttt{xpu} IPs and board designs & {\footnotesize\texttt{\HwCommit}} \\
       \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
     \end{tabular*}

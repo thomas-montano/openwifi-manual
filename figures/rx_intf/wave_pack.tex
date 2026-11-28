@@ -1,0 +1,23 @@
+% Cycle-accurate final-word timing of byte_to_word_fcs_sn_insert.v,
+% derived from the RTL. B is the cycle of the last byte strobe, F = B+2 the
+% cycle of the FCS strobe. word_out_strobe is registered from the strobe that
+% leaves the two-cycle byte delay, so it follows F by one or two cycles.
+{\raggedright
+\textbf{(a) Packet length divisible by 8}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk               & HLHLHLHLHLHL \\
+  cycle              & 2D{B} 2D{B+1} 2D{F} 2D{F+1} 2D{F+2} 2D{F+3} \\
+  byte\_in\_strobe    & 2H 10L \\
+  fcs\_in\_strobe     & 4L 2H 6L \\
+  word\_out\_strobe   & 6L 2H 4L \\
+  word\_out           & 6D{previous} 2D{final word} 4D{held} \\
+\end{tikztimingtable}\par\medskip
+\textbf{(b) Partial final word}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk               & HLHLHLHLHLHL \\
+  cycle              & 2D{B} 2D{B+1} 2D{F} 2D{F+1} 2D{F+2} 2D{F+3} \\
+  byte\_in\_strobe    & 2H 10L \\
+  fcs\_in\_strobe     & 4L 2H 6L \\
+  word\_out\_strobe   & 8L 2H 2L \\
+  word\_out           & 8D{previous} 2D{final word} 2D{held} \\
+\end{tikztimingtable}\par}

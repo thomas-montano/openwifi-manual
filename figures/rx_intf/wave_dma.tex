@@ -1,0 +1,14 @@
+% Cycle-accurate AXI start after a filter pass, derived from
+% rx_intf_pl_to_m_axis.v and rx_intf_m_axis.v. P is the edge that samples the
+% pass decision. Each cycle is labeled with the edge that starts it.
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                       & HLHLHLHLHLHL \\
+  cycle                      & 2D{P-1} 2D{P} 2D{P+1} 2D{P+2} 2D{P+3} 2D{P+4} \\
+  block\_rx\_dma\_to\_ps\_valid & 2H 10L \\
+  block\_rx\_dma\_to\_ps        & 12L \\
+  start\_1trans               & 2L 2H 8L \\
+  mst\_exec\_state            & 4D{0} 2D{1} 6D{2} \\
+  m00\_axis\_tready           & 12H \\
+  m00\_axis\_tvalid           & 6L 6H \\
+  m00\_axis\_tlast            & 12L \\
+\end{tikztimingtable}

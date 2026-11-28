@@ -1,6 +1,6 @@
 # openwifi FPGA Reference Manual
 
-Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, and `xpu`, the real-time MAC core. It documents the RTL at the fixed commits listed on its title page.
+Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, `xpu`, the real-time MAC core, and `rx_intf`, the receive sample and DMA interface. It documents the RTL at the fixed commits listed on its title page.
 
 Chapter sources are in `chapters/`, with figures in `figures/`.
 

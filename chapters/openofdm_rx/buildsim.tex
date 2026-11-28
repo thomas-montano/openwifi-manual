@@ -53,7 +53,7 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
 \subsection{Standalone project for simulation and synthesis}
 \label{sec:orx-standalone}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 From the openwifi-hw root, with \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
 
 \begin{lstlisting}[style=shell]
@@ -85,7 +85,7 @@ The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{cr
 \end{longtable}
 }
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 The script passes the arguments to Vivado unquoted (\src[]{create_vivado_proj.sh}{84}). An empty argument disappears and shifts the ones after it, so a macro can be set only if every argument before it is given. This call gives all of them:
 
 \begin{lstlisting}[style=shell]
@@ -102,7 +102,7 @@ The script passes the arguments to Vivado unquoted (\src[]{create_vivado_proj.sh
 In the board flow nothing deletes \file{verilog/openofdm_rx_pre_def.v} in the source tree, and \file{openofdm_rx.tcl} appends to it. Macros from an earlier run stay in effect, for example \vdef{HAS_OLD_SOFT_BITS_METHOD} from a \texttt{zcu102\_fmcs2} build in a later \texttt{zed\_fmcs2} build. Delete the file before you switch boards or macros.
 \end{warnbox}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 The board flow packages every openwifi core, \sigfmt{openofdm_rx} first, and then builds the top level:
 
 \begin{lstlisting}[style=shell]
@@ -181,7 +181,7 @@ No synthesis or implementation results are recorded for the two device families.
 \subsection{Testbenches}
 \label{sec:orx-tb}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 \srcf{dot11_tb.v} instantiates \module{dot11} directly, not the \sigfmt{openofdm_rx} top level, so the AXI register file is not in the loop. It also instantiates its own \module{signal_watchdog}. Both get fixed settings that match the driver defaults in most places:
 
 {\small
@@ -229,7 +229,7 @@ Only the default vector, \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.t
 
 The simulation top of the project is \module{dot11_tb} (\src[]{openofdm_rx.tcl}{385}). The default run time of the project is 1000 ns (\src[]{openofdm_rx.tcl}{408}), much less than one packet, so a complete run needs \texttt{run all}, which ends at the \texttt{\$finish} of the testbench. The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 \srcf[]{openofdm_rx_sim_iq_file.tcl} reruns an open simulation on another vector, which it takes in \texttt{argv}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds, and copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}):
 
 \begin{lstlisting}[style=tcl]
@@ -243,7 +243,7 @@ source openofdm_rx_sim_iq_file.tcl
 \subsection{Expected output}
 \label{sec:orx-expected}
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
+\leadin
 For the default vector, \file{fcs_out.txt} must hold exactly one line that ends in 1, and \file{byte_out.txt} must hold 23 bytes:
 
 \begin{lstlisting}

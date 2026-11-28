@@ -1,7 +1,7 @@
 % Packet-level view of a legacy packet with RATE other than 6 Mb/s. Not to
 % scale: each column is a phase of the packet, not a fixed time. All rows
 % are 24 units long.
-\begin{tikztimingtable}[timing/slope=0.15,xscale=2.1,yscale=1.15,font=\scriptsize]
+\begin{tikztimingtable}[packet wave,yscale=1.15]
   antenna (air)             & 1U 4D{L-STF} 4D{L-LTF} 3D{L-SIG} 11D{DATA (PSDU)} 1U \\
   state                     & 1D{0} 3D{1} 4D{2} 6D{3} 1D{4} 7D{12} 1D{16} 1D{0} \\
   short\_preamble\_detected & 3L 1H 20L \\

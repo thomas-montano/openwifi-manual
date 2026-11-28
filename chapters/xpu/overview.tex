@@ -103,8 +103,3 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
 }
 
 \port{s00_axi_aclk} is on the same clock net as \port[orx]{s00_axi_aclk} (\cref{tab:orx-bdnets}), and \port{s00_axi_aresetn} on \sigfmt{sys_rstgen1/peripheral_aresetn}. The base address is 0x83C40000 on every Zynq-7000 board and 0xA0070000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\sigfmt{SEG_xpu_0_reg0} in each \file{system.bd}).
-
-\subsection{Source snapshot}
-\label{sec:xpu-commits}
-
-\texttt{xpu} is part of openwifi-hw itself, not a submodule. The chapter documents \file{ip/xpu} at \texttt{\HwCommitShort}, and the bitstream of that commit uses the same files. The driver side is \file{driver/xpu/xpu.c} and \file{driver/hw_def.h} at openwifi \texttt{\DrvCommitShort}.
