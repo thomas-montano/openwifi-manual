@@ -1,13 +1,14 @@
 # Builds the manual on every push and pull request, runs the automated part
 # of the gate, and keeps the PDF as a workflow artifact. A pushed tag v*
-# also creates a GitHub release with the PDF attached. The PDF of a tag
-# prints the tag on its title page. Every other build says "Draft".
+# creates an official release. The rolling tag draft creates a prerelease
+# whose PDF still says "Draft" on its title page. Only a v* tag prints the
+# tag on the title page.
 name: manual
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'draft']
   pull_request:
   workflow_dispatch:
 
@@ -25,8 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # A release must have its row in the revision history, so that the
-      # PDF, the tag and the history name the same release.
+      # An official release must have its row in the revision history, so
+      # that the PDF, the tag and the history name the same release.
       - name: Check the tag against the revision history
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -64,7 +65,7 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/tags/draft'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -74,16 +75,24 @@ jobs:
         with:
           name: manual
 
-      # A re-run of the job replaces the PDF of the release it created.
+      # A re-run replaces the PDF. Moving the draft tag also refreshes its
+      # prerelease notes so that they name the commit of the current PDF.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$PDF" --repo "$GITHUB_REPOSITORY" --clobber
+          if [ "$GITHUB_REF_NAME" = draft ]; then
+            set -- --prerelease \
+              --title "openwifi FPGA Reference Manual development draft" \
+              --notes "Development draft built from commit $GITHUB_SHA. The PDF is marked Draft, not a release."
           else
-            gh release create "$GITHUB_REF_NAME" "$PDF" \
-              --repo "$GITHUB_REPOSITORY" \
+            set -- \
               --title "openwifi FPGA Reference Manual $GITHUB_REF_NAME" \
               --notes "Built from commit $GITHUB_SHA. The revision history appendix of the PDF lists the changes in this release."
+          fi
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$PDF" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "$@"
+          else
+            gh release create "$GITHUB_REF_NAME" "$PDF" --repo "$GITHUB_REPOSITORY" "$@"
           fi
