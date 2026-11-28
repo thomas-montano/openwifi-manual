@@ -45,7 +45,7 @@
   \item \textbf{Module ports:} The usual clock and reset ports are \sigfmt{clk} and \sigfmt{rstn}, with synchronous active-low resets. \module{fifo_sample_delay} instead has a synchronous active-high \sigfmt{rst} (\hwsrcr{ip/xpu/src/fifo_sample_delay.v}{10}{13}, \hwsrcr{ip/xpu/src/fifo_sample_delay.v}{81}{84}), and the combinational \module{n_sym_len14_pkt} has neither a clock nor a reset (\hwsrcr{ip/xpu/src/n_sym_len14_pkt.v}{8}{12}). For the submodules of \cref{tab:xpu-resets}, \file{xpu.v} combines \port{s00_axi_aresetn} with one bit of \reg{0}.
   \item \textbf{Registers:} \file{xpu_s_axi.v} only stores the registers. \file{xpu.v} splits them into fields with \texttt{assign} statements and passes the fields to the submodules (\hwsrcr{ip/xpu/src/xpu.v}{323}{392}). Band-dependent fields are selected there with \texttt{band==1}.
   \item \textbf{Time units:} Fields in 0.1\,\textmu s are multiplied by \vdef{COUNT_SCALE} once, into a registered \sigfmt{*_scale} copy, and then compared with a cycle counter (\hwsrcr{ip/xpu/src/tx_control.v}{271}{273}, \hwsrcr{ip/xpu/src/tx_on_detection.v}{99}{104}). Fields in microseconds are compared with counters that step on \port{tsf_pulse_1M}.
-  \item \textbf{Strobes and levels:} One-cycle pulses are set in one state and cleared at the top of \state{IDLE} or of the always block, for example \port{tx_try_complete} (\hwsrc{ip/xpu/src/tx_control.v}{286}). Levels such as \port{ack_tx_flag} and \port{retrans_in_progress} are set and cleared explicitly.
+  \item \textbf{Strobes and levels:} One-cycle pulses are set in one state and cleared at the top of \statein{tx_control}{IDLE} or of the always block, for example \port{tx_try_complete} (\hwsrc{ip/xpu/src/tx_control.v}{286}). Levels such as \port{ack_tx_flag} and \port{retrans_in_progress} are set and cleared explicitly.
   \item \textbf{Debug nets:} A file with debug nets defines \sigfmt{DEBUG_PREFIX} from \vdef{XPU_ENABLE_DBG} at the top, as in \hwsrcr{ip/xpu/src/xpu.v}{5}{9}. In front of a declaration it keeps that net through synthesis for an ILA. The marked nets include \sig{tx_control_state}, \sig{send_ack_wait_top} and \sig{relative_decoding_latency} (\hwsrcr{ip/xpu/src/tx_control.v}{33}{34}, \hwsrc{ip/xpu/src/tx_control.v}{108}). A build with \texttt{xpu ENABLE\_DBG} sets the macro (\cref{sec:xpu-package}).
   \item \textbf{Helpers:} \module{mv_avg_dual_ch} and \module{fifo_sample_delay} are built on \sigfmt{xpm_fifo_sync} and detect a write from its write count, so they need idle cycles between strobes.
 \end{itemize}
@@ -163,7 +163,7 @@
 
 \stagefield{Configuration} \reg{27}, \regf{5}{31:16}, \reg{28}, \reg{29}, \reg{30}, \reg{31}, \regf{1}{2}, \regf{0}{2}.
 
-\stagefield{Source} \hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{13}{432}. Lines 434 to 481 are an older version inside \texttt{\textasciigrave ifdef RTLXXXXXXXXX} and are not compiled.
+\stagefield{Source} \hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{13}{432}.
 
 % ---------------------------------------------------------------- stage 4
 \subsection{Stage 4: clear channel assessment}
@@ -256,7 +256,7 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
   Code & State & Action and exit \\
   \midrule
   \endhead
-  0 & \sigfmt{IDLE} (\hwsrcr{ip/xpu/src/csma_ca.v}{340}{370}) & Channel idle: a new frame or \port{quit_retrans} goes to 2, a retransmission to 3, each with DIFS or EIFS loaded. Channel busy: any of them goes to 1. \\
+  0 & \leavevmode\phantomsection\label{st:xpu-csma_ca-IDLE}\statein{csma_ca}{IDLE} (\hwsrcr{ip/xpu/src/csma_ca.v}{340}{370}) & Channel idle: a new frame or \port{quit_retrans} goes to 2, a retransmission to 3, each with DIFS or EIFS loaded. Channel busy: any of them goes to 1. \\
   1 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_CH_BUSY}\sigfmt{BACKOFF_CH_BUSY} (\hwsrcr{ip/xpu/src/csma_ca.v}{372}{389}) & Waits for an idle channel, then loads DIFS or EIFS and goes to 3. \\
   2 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_WAIT_1}\sigfmt{BACKOFF_WAIT_1} (\hwsrcr{ip/xpu/src/csma_ca.v}{391}{405}) & Counts DIFS or EIFS down. At 0 to 6. A busy channel goes to 1. \\
   3 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_WAIT_2}\sigfmt{BACKOFF_WAIT_2} (\hwsrcr{ip/xpu/src/csma_ca.v}{407}{438}) & Counts DIFS or EIFS down. At 0 loads $\mathit{slots} \cdot \mathit{slot} - $ \regf{5}{15:8} and goes to 4. \port{quit_retrans} goes to 2. A busy channel goes to 1. \\
@@ -294,7 +294,7 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
 
 \stagefield{Purpose} Answer received frames with ACK, CTS or Block ACK at the right time, and handle the ACKs of transmitted frames.
 
-\stagefield{Algorithm} In \state{IDLE} the state machine checks, in this order of priority (\hwsrcr{ip/xpu/src/tx_control.v}{309}{400}):
+\stagefield{Algorithm} In \statein{tx_control}{IDLE} the state machine checks, in this order of priority (\hwsrcr{ip/xpu/src/tx_control.v}{309}{400}):
 
 \begin{enumerate}
   \item If the last MPDU of an A-MPDU is QoS data addressed to this station with a matching TID and a correct FCS, it records the bit of the MPDU and prepares a Block ACK.
@@ -340,7 +340,7 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \stagefield{Latency} \port{start_tx_ack} comes $N + 2$ cycles after the FCS strobe (\cref{sec:xpu-timing-resp}).
 
-\stagefield{Throughput} One response or one ACK wait at a time. A frame that arrives while the state machine is not in \state{IDLE} gets no response.
+\stagefield{Throughput} One response or one ACK wait at a time. A frame that arrives while the state machine is not in \statein{tx_control}{IDLE} gets no response.
 
 \stagefield{Configuration} \reg{11}, \reg{12}, \reg{16}, \reg{17}, \reg{18}, \reg{26}, \reg{30}, \reg{31}, \reg{9}, \regf{0}{5}.
 
@@ -458,7 +458,7 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
   Code & State & Action & Exit \\
   \midrule
   \endhead
-  0 & \leavevmode\phantomsection\label{st:xpu-IDLE}\sigfmt{IDLE} (\hwsrcr{ip/xpu/src/tx_control.v}{279}{401}) & Clears the counters and pulses. Copies address 2, the Duration and the frame type of the current frame. & To 1 for a response, to 4 after a transmitted frame that needs an ACK (\cref{sec:xpu-stage-txctl}). \\
+  0 & \leavevmode\phantomsection\label{st:xpu-tx_control-IDLE}\statein{tx_control}{IDLE} (\hwsrcr{ip/xpu/src/tx_control.v}{279}{401}) & Clears the counters and pulses. Copies address 2, the Duration and the frame type of the current frame. & To 1 for a response, to 4 after a transmitted frame that needs an ACK (\cref{sec:xpu-stage-txctl}). \\
   1 & \leavevmode\phantomsection\label{st:xpu-PREP_ACK}\sigfmt{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{403}{459}) & Sets \port{ack_tx_flag}, prepares the type and Duration, builds the bitmap, counts $N$ cycles. & To 2 or 3 with \port{start_tx_ack} after $N$ cycles. To 0 without a response if \sig{tx_core_is_ongoing} is high. \\
   2 & \leavevmode\phantomsection\label{st:xpu-SEND_DFL_ACK}\sigfmt{SEND_DFL_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{461}{476}) & Serves the ACK or CTS words. & To 0 on \port{phy_tx_done}. \\
   3 & \leavevmode\phantomsection\label{st:xpu-SEND_BLK_ACK}\sigfmt{SEND_BLK_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{478}{498}) & Serves the Block ACK words. & To 0 on \port{phy_tx_done}, clearing the A-MPDU flags. \\

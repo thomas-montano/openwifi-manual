@@ -476,13 +476,43 @@ The three values are copied into the queue named by their own bits [21:20] after
 \subsection{Registers 28 and 29 (0x70, 0x74): BSSID}
 \label{reg:xpu-28}\label{reg:xpu-29}
 
-\reg{28} holds BSSID bytes 0 to 3, byte 0 in [7:0], and \regf{29}{15:0} holds bytes 4 and 5 (\hwsrc{ip/xpu/src/xpu.v}{625}). The filter compares it with the BSSID it finds in the frame (\cref{sec:xpu-stage-filter}). The driver writes the BSSID of the association (\drvsrcr{sdr.c}{1983}{1989}).
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{28} [31:0] & \module{pkt_filter_ctl} \sig{self_bssid}[31:0] (\hwsrc{ip/xpu/src/xpu.v}{625}) & 0 & BSSID bytes 0 to 3, byte 0 in [7:0]. \\*
+  \reg{29} [15:0] & \module{pkt_filter_ctl} \sig{self_bssid}[47:32] (\hwsrc{ip/xpu/src/xpu.v}{625}) & 0 & BSSID bytes 4 and 5. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The filter compares this value with the BSSID it finds in the frame (\cref{sec:xpu-stage-filter}).
+
+\paragraph{Driver use:} The driver writes the BSSID of the association (\drvsrcr{sdr.c}{1983}{1989}).
 
 % ------------------------------------------------------------------ reg 30, 31
 \subsection{Registers 30 and 31 (0x78, 0x7C): station MAC address}
 \label{reg:xpu-30}\label{reg:xpu-31}
 
-\reg{30} holds address bytes 0 to 3, byte 0 in [7:0], and \regf{31}{15:0} holds bytes 4 and 5 (\hwsrc{ip/xpu/src/xpu.v}{353}). A frame is answered only when its address 1 equals this address, and its Duration then does not update the NAV. The address is also the transmitter address of a Block ACK and goes to \module{tx_intf} on \port{mac_addr}. The driver writes it when the interface starts and when \texttt{mac80211} adds an interface (\drvsrcr[driver/xpu/]{xpu.c}{256}{258}, \drvsrc{sdr.c}{1651}, \drvsrc{sdr.c}{1918}).
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{30} [31:0] & \port{mac_addr}[31:0] (\hwsrc{ip/xpu/src/xpu.v}{353}) & 0 & Station address bytes 0 to 3, byte 0 in [7:0]. \\*
+  \reg{31} [15:0] & \port{mac_addr}[47:32] (\hwsrc{ip/xpu/src/xpu.v}{353}) & 0 & Station address bytes 4 and 5. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+A frame is answered only when its address 1 equals this address, and its Duration then does not update the NAV. The address is also the transmitter address of a Block ACK and goes to \module{tx_intf} on \port{mac_addr}.
+
+\paragraph{Driver use:} The driver writes the address when the interface starts and when \texttt{mac80211} adds an interface (\drvsrcr[driver/xpu/]{xpu.c}{256}{258}, \drvsrc{sdr.c}{1651}, \drvsrc{sdr.c}{1918}).
 
 % ------------------------------------------------------------------ reg 57
 \subsection{Register 57 (0xE4): status word}
@@ -513,19 +543,52 @@ It has no driver macro.
 \subsection{Registers 58 and 59 (0xE8, 0xEC): TSF}
 \label{reg:xpu-58}\label{reg:xpu-59}
 
-\reg{58} holds TSF bits [31:0] and \reg{59} bits [63:32] (\hwsrcr{ip/xpu/src/xpu.v}{375}{376}). The two halves are read in two AXI transactions and are not latched together. The driver reads the low half first (\drvsrcr{sdr.c}{1805}{1806}), so a carry between the two reads, once every $2^{32}$\,\textmu s or about 71.6 minutes, gives a value about that much too small.
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{58} [31:0] & \port{tsf_runtime_val}[31:0] (\hwsrc{ip/xpu/src/xpu.v}{375}) & 0 & Low half of the current TSF. Cleared by \port{s00_axi_aresetn} (\hwsrc{ip/xpu/src/xpu.v}{749}, \hwsrcr{ip/xpu/src/tsf_timer.v}{25}{31}). \\*
+  \reg{59} [31:0] & \port{tsf_runtime_val}[63:32] (\hwsrc{ip/xpu/src/xpu.v}{376}) & 0 & High half of the current TSF, with the same reset. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The two halves are read in two AXI transactions and are not latched together. The driver reads the low half first (\drvsrcr{sdr.c}{1805}{1806}), so a carry between the two reads, once every $2^{32}$\,\textmu s or about 71.6 minutes, gives a value about that much too small.
 
 % ------------------------------------------------------------------ reg 62
 \subsection{Register 62 (0xF8): address 2 read back}
 \label{reg:xpu-62}
 
-Bytes 2, 3, 4 and 5 of \port{addr2}, in bits [31:24], [23:16], [15:8] and [7:0] (\hwsrc{ip/xpu/src/xpu.v}{368}).
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:0] & \port{addr2}[47:16] (\hwsrc{ip/xpu/src/xpu.v}{368}) & 0 & Address 2 bytes 2 to 5, with byte 2 in [31:24] and byte 5 in [7:0]. Global reset, \regf{0}{3} and every header strobe clear the source (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{58}{68}, \hwsrc{ip/xpu/src/xpu.v}{649}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
 % ------------------------------------------------------------------ reg 63
 \subsection{Register 63 (0xFC): git revision}
 \label{reg:xpu-63}
 
-\vdef{OPENWIFI_HW_GIT_REV} (\hwsrc{ip/xpu/src/xpu.v}{325}): the abbreviated commit hash of openwifi-hw when the IP was packaged, from \texttt{git log -1 -{}-pretty=\%h} (\hwsrcr{get_git_rev.sh}{5}{9}). 0xFFFFFFFF outside a git repository. Commit \texttt{\HwCommitShort} reads as 0x0FA6C896. Local changes that are not committed do not show.
+{\small
+\begin{longtable}{@{}L{0.09}L{0.25}L{0.12}L{0.54}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:0] & \vdef{OPENWIFI_HW_GIT_REV} (\hwsrc{ip/xpu/src/xpu.v}{325}) & Constant & Abbreviated commit hash of openwifi-hw when the IP was packaged, from \texttt{git log -1 -{}-pretty=\%h} (\hwsrcr{get_git_rev.sh}{5}{9}). 0xFFFFFFFF outside a git repository. Commit \texttt{\HwCommitShort} reads as 0x0FA6C896. Local changes that are not committed do not show. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
 % ------------------------------------------------------------------ init
 \subsection{Initialization sequence}

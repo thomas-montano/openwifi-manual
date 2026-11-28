@@ -164,7 +164,7 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \portdef{tx_try_complete} & out & 1 & aclk & 0 & One-cycle pulse when a frame is finished: ACK received, no ACK needed, retries used up, or abandoned (\hwsrc{ip/xpu/src/tx_control.v}{368}, \hwsrc{ip/xpu/src/tx_control.v}{599}, \hwsrc{ip/xpu/src/tx_control.v}{615}). \\
   \portdef{tx_status} & out & [79:0] & aclk & 0 & Result of the last finished frame: Block ACK bitmap in [79:16], starting sequence number in [15:4], retries in [3:0]. The bitmap is 1 for a received ACK and 0 when no ACK came. The port is registered from the result (\hwsrc{ip/xpu/src/tx_control.v}{266}), so it takes the new value one cycle after the \port{tx_try_complete} pulse. \\
   \portdef{tx_control_state} & out & [3:0] & aclk & 0 & State of \module{tx_control} (\cref{tab:xpu-txstates}). Also to \module{side_ch}. \\
-  \portdef{tx_control_state_idle} & out & 1 & aclk & comb. & \state{IDLE} and no retransmission started (\hwsrc{ip/xpu/src/tx_control.v}{163}). \\
+  \portdef{tx_control_state_idle} & out & 1 & aclk & comb. & \statein{tx_control}{IDLE} and no retransmission started (\hwsrc{ip/xpu/src/tx_control.v}{163}). \\
   \portdef{backoff_done} & out & 1 & aclk & comb. & High while the backoff waits for the frame to start (\hwsrc{ip/xpu/src/csma_ca.v}{147}). \\
   \portdef{num_slot_random} & out & [9:0] & aclk & 0 & Random slot count of the last backoff, 2 cycles late (\hwsrcr{ip/xpu/src/csma_ca.v}{331}{332}). \\
   \portdef{cw} & out & [3:0] & aclk & 0 & Contention window exponent of the last backoff, 2 cycles late (\hwsrcr{ip/xpu/src/csma_ca.v}{329}{330}). \\
@@ -294,9 +294,8 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \sigfmt{<board name>} & \file{xpu_pre_def.v} & Defined by the scripts. Not tested in the \texttt{xpu} RTL. \\
   \vdef{NUM_CLK_PER_US} & \file{clock_speed.v} & aclk cycles per microsecond, 100 from every script (\cref{sec:xpu-generated}). \\
   \vdef{COUNT_SCALE}, \vdef{COUNT_TOP_1M} & \hwfile{ip/board_def.v} & \sigfmt{NUM_CLK_PER_US}/10 and \sigfmt{NUM_CLK_PER_US}$-1$ (\hwsrcr{ip/board_def.v}{12}{13}). \\
-  \vdef{SPI_HIGH}, \vdef{SPI_LOW} & \file{spi_command.v} & The two 24-bit AD9361 SPI words, 0x088A01 and 0x008A01 (\cref{sec:xpu-stage-spi}). \\
-  \vdef{OPENWIFI_HW_GIT_REV} & \file{openwifi_hw_git_rev.v} & Value of \reg{63}. \\*
-  \sigfmt{RTLXXXXXXXXX} & never defined & Disables an old filter block in \hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{434}{481}. That code is not part of the core. \\
+  \vdef{SPI_HIGH}, \vdef{SPI_LOW} & \file{spi_command.v} & The two 24-bit AD9361 SPI words, 0x088A01 and 0x008A01 (\cref{sec:xpu-stage-spi}). \\*
+  \vdef{OPENWIFI_HW_GIT_REV} & \file{openwifi_hw_git_rev.v} & Value of \reg{63}. \\
   \bottomrule
 \end{longtable}
 }

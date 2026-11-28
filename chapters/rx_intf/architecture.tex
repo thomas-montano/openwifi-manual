@@ -82,7 +82,7 @@
 
 \stagefield{Purpose} Select ADC or transmit-loopback I/Q and deliver both streams to the receiver, low MAC and side channel.
 
-\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1} and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}). The alternate branch contains a 32-word FIFO, pacing counter and occupancy-based rate adaptation, but is not compiled. Its register controls have no current effect.
+\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1} and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
 
 \stagefield{Inputs} Stage 1 data and valid, TX loopback data and valid, \regf{3}{8}. \reg{4} and \regf{3}{4} are connected but inactive.
 

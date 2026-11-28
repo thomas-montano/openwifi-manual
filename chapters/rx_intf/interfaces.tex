@@ -278,9 +278,8 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \vdef{RX_INTF_DISCONNECT_LED} & \file{rx_intf_pre_def.v} & Removes the FCS LED toggle (\hwsrc{ip/rx_intf/src/rx_intf.v}{300}). \\
   \sigfmt{<board name>} & \file{rx_intf_pre_def.v} & Defined by the scripts. Not tested in the \sigfmt{rx_intf} RTL. \\
   \vdef{NUM_CLK_PER_US} & \file{clock_speed.v} & aclk cycles per microsecond, 100 from every board flow. \\
-  \vdef{COUNT_SCALE}, \vdef{NUM_CLK_PER_SAMPLE} & \hwfile{ip/board_def.v} & Cycles per 0.1\,\textmu s and per 20\,Msps sample (\hwsrcr{ip/board_def.v}{9}{13}). \\
-  \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} & \file{rx_iq_intf.v}, always 1 & Selects direct I/Q connections, zero raw-I/Q DMA data, and removes the rate-adapter FIFO (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}). \\*
-  \sigfmt{RX_IQ_RATE_ADAPTATION_BYPASS} alternate branch & Preprocessor, not active & Contains the FIFO and pacing controls described by old register comments. It is not current behavior. \\
+  \vdef{COUNT_SCALE}, \vdef{NUM_CLK_PER_SAMPLE} & \hwfile{ip/board_def.v} & Cycles per 0.1\,\textmu s and per 20\,Msps sample (\hwsrcr{ip/board_def.v}{9}{13}). \\*
+  \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} & \file{rx_iq_intf.v}, always 1 & Selects direct I/Q connections, zero raw-I/Q DMA data, and removes the rate-adapter FIFO (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}). \\
   \bottomrule
 \end{longtable}
 }

@@ -255,13 +255,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort.
 
-\leadin
-\paragraph{Driver use:} \texttt{sdrctl} reads it as register 20 of category \texttt{rx}. The openwifi wiki uses a frozen value as a sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). These shell lines split a read into the six newest states:
-
-\begin{lstlisting}[style=shell]
-v=0x$(./sdrctl dev sdr0 get reg rx 20 | awk '/reg  val/ {print $3}')
-for i in 0 1 2 3 4 5; do echo "state[-$i] = $(( (v >> (5*i)) & 31 ))"; done
-\end{lstlisting}
+\paragraph{Driver use:} \texttt{sdrctl} reads it as register 20 of category \texttt{rx}. The openwifi wiki uses a frozen value as a sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). For a read value $v$, the $i$-th newest state is $(v \gg 5i) \bmod 32$ for $i=0$ to 5.
 
 Each state change shifts the history, so the states of a failed packet are overwritten once later packets arrive. \Cref{tab:orx-debug-history} lists the newest states of common failures.
 
@@ -436,26 +430,16 @@ The register file keeps the template code of all 32 slots, with the unused slots
 \end{longtable}
 }
 
-\leadin[20]
-With the edits in place, the active code for slot 6 reads:
+\leadin[10]
+The new port and top-level connections for slot 6 are:
 
 \begin{lstlisting}[style=verilog]
 // openofdm_rx_s_axi.v
-  output wire [C_S_AXI_DATA_WIDTH-1:0] SLV_REG6,       // port list
-  reg [C_S_AXI_DATA_WIDTH-1:0]  slv_reg6;              // declarations
-  assign SLV_REG6 = slv_reg6;
-        slv_reg6 <= 32'h0;                             // reset branch
-            5'h06:                                     // write case
-              for ( byte_index = 0; byte_index <= (C_S_AXI_DATA_WIDTH/8)-1; byte_index = byte_index+1 )
-                if ( S_AXI_WSTRB[byte_index] == 1 ) begin
-                  slv_reg6[(byte_index*8) +: 8] <= S_AXI_WDATA[(byte_index*8) +: 8];
-                end
-              slv_reg6 <= slv_reg6;                    // default branch
-      5'h06   : reg_data_out <= slv_reg6;              // read mux
+output wire [C_S_AXI_DATA_WIDTH-1:0] SLV_REG6,
 // openofdm_rx.v
 wire [(C_S00_AXI_DATA_WIDTH-1):0] slv_reg6;
-  .SLV_REG6(slv_reg6),                                 // openofdm_rx_s_axi instance
-  .my_enable(slv_reg6[0]),                             // dot11 instance
+  .SLV_REG6(slv_reg6),  // openofdm_rx_s_axi instance
+  .my_enable(slv_reg6[0]),  // dot11 instance
 \end{lstlisting}
 
 A read-only status register in slot 22 follows the same pattern with an input port (\src{openofdm_rx_s_axi.v}{44}), a reset (\src{openofdm_rx_s_axi.v}{754}), a capture \texttt{slv\_reg22 <= SLV\_REG22} (\src{openofdm_rx_s_axi.v}{769}) and the read case (\src{openofdm_rx_s_axi.v}{714}). In \srcf{openofdm_rx.v} the wire carries the status signal to \sigfmt{SLV_REG22} (\src{openofdm_rx.v}{374}). The write case of the slot stays commented out.

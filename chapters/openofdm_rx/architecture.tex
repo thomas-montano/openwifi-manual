@@ -520,40 +520,28 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
 
 The receive state machine is the clocked block at \srcr{dot11.v}{544}{1188}, the only controller of the receiver. The stages process the samples. The state machine decides when each stage runs, what the decoder decodes, and what the decoded bytes mean. \Cref{fig:orx-fsm} and \cref{tab:orx-states} describe the states, \cref{sec:orx-fsm-walk} places them in the frame, \cref{sec:orx-fsm-jobs} lists what the decoder does in each, and \cref{sec:orx-fsm-ctrl} lists the signals between the state machine and the stages. The state codes are in \srcr{common_params.v}{29}{45}.
 
-\subsubsection{Responsibilities}
-\label{sec:orx-fsm-role}
+\subsubsection{Control invariants and failure behavior}
+\label{sec:orx-fsm-control}
 
-\begin{itemize}
-  \item \textbf{Acquisition:} Starts the preamble search on \sig{power_trigger}, and gives up when the power falls or the L-LTF is not found within 320 samples (states 0 to 2).
-  \item \textbf{Stage control:} Resets and enables \module{sync_short}, \module{sync_long}, the equalizer, \module{ofdm_decoder} and the CRC-8 at packet boundaries, and sets the mode flags \sig{short_gi}, \sig{ht_next}, \sig{ht_detected} and \sig{pkt_ht} (\cref{tab:orx-fsm-ctrl}).
-  \item \textbf{Decoder feed and setup:} Chooses in each state which copy of the equalizer output reaches the decoder, and sets the rate, the number of bits and the descrambler for each decoding job (\cref{tab:orx-decoder-jobs}).
-  \item \textbf{Parsing:} Reads the decoded bytes back from \port{byte_out}. The HT detection, the L-SIG and HT-SIG checks, the A-MPDU delimiter parser and the FCS compare (stages 8, 13, 14 and 15) are code of the state machine.
-  \item \textbf{Results:} Drives \port{demod_is_ongoing}, the header outputs, \port{ht_unsupport}, \port{fcs_out_strobe}, \port{fcs_ok}, \port{ht_aggr_last} and \sig{status_code}. \Cref{sec:orx-timing} gives the cycle in which each one changes.
-\end{itemize}
-
-The state machine does not process samples before the equalizer output, and it cannot stall or slow down a stage. It does not start on a new packet before it is back in \state{S_WAIT_POWER_TRIGGER}, because only \state{S_WAIT_POWER_TRIGGER} and \state{S_SYNC_SHORT} read \sig{power_trigger} (\srcr{dot11.v}{683}{687}), and only \state{S_SYNC_SHORT} reads \port{short_preamble_detected}.
-
-\subsubsection{How it advances}
-\label{sec:orx-fsm-advance}
-
-\begin{itemize}
-  \item \textbf{The datapath runs freely:} From the exit of \state{S_SYNC_SHORT} until \state{S_WAIT_POWER_TRIGGER} disables it, \module{sync_long} buffers the input and loads an FFT window whenever more than 88 samples past the window start have arrived (\src{dot11.v}{663}, \src{dot11.v}{630}, \src{sync_long.v}{447}). The equalizer and the decoder process what arrives. No stage waits for the state machine.
-  \item \textbf{Every state waits for a count:} Each state leaves after a number of strobes from a stage (\cref{tab:orx-fsm-events}) or after a fixed number of cycles. These strobes and \sig{num_ofdm_symbol} are the only information the state machine has about the position of the datapath in the frame.
-  \item \textbf{No time limit after acquisition:} \state{S_SYNC_SHORT} and \state{S_SYNC_LONG} give up on falling power or after 320 samples. From \state{S_DECODE_SIGNAL} on, a state ends only when its count is reached, when a check fails, or on a reset. The counts are always reached while the stages run. \module{sync_long} keeps loading windows while samples arrive, and \module{ofdm_decoder} keeps feeding constant input to the Viterbi decoder after the last of \sig{num_bits_to_decode} bits, so bytes keep arriving (\srcr{ofdm_decoder.v}{274}{284}).
-  \item \textbf{A stopped stage stops the state machine:} If a stage stops producing strobes, the state machine waits in its state until a reset (\cref{tab:orx-resets}). \module{ofdm_decoder} ties the clock enable of the Viterbi decoder to 1 (\src{ofdm_decoder.v}{76}). The watchdog resets the receiver only in states 0 to 3 (\cref{sec:orx-stage-watchdog}).
-  \item \textbf{A false header occupies the receiver:} A header that passes its checks with a wrong LENGTH keeps the state machine in \state{S_DECODE_DATA} until \port{byte_count} reaches \port{pkt_len}. During that time \port{demod_is_ongoing} stays high and no other packet is received.
-\end{itemize}
-
-\subsubsection{Reading the state machine code}
-\label{sec:orx-fsm-read}
-
-\begin{itemize}
-  \item Each cycle runs the branch of the current state once, while \sig{enable} is high, which the top level ties to 1 (\src{dot11.v}{614}, \src{openofdm_rx.v}{212}). A reset sets \state{S_WAIT_POWER_TRIGGER} and clears the registers (\srcr{dot11.v}{545}{613}). An unknown code returns to \state{S_WAIT_POWER_TRIGGER} (\srcr{dot11.v}{1181}{1185}).
-  \item A register keeps its value until a later state assigns it. Most control signals are set when one state is left and cleared in a later state, for example \port{pkt_header_valid_strobe} (\src{dot11.v}{776}, \src{dot11.v}{1110}). Read the set and clear points together (\cref{tab:orx-fsm-ctrl}).
-  \item When two assignments to one register happen in the same cycle, the later one in the source wins. In \state{S_SYNC_SHORT}, a short preamble in the cycle in which \sig{power_trigger} falls goes to \state{S_SYNC_LONG}, and \sig{sync_short_reset} stays set until \state{S_DECODE_SIGNAL} or \state{S_WAIT_POWER_TRIGGER} clears it (\srcr{dot11.v}{652}{666}, \src{dot11.v}{709}, \src{dot11.v}{622}). In \state{S_SYNC_LONG}, a long preamble in the cycle that passes the 320-sample limit goes to \state{S_DECODE_SIGNAL} (\srcr{dot11.v}{678}{705}).
-  \item \sig{old_state} is the state of the previous cycle (\src{dot11.v}{615}), and \sig{state_changed} is high in the first cycle of every state (\src{dot11.v}{293}). Logic outside the state machine uses them to detect transitions (\cref{tab:orx-fsm-users}).
-  \item \sig{timeout_counter} (\srcr{dot11.v}{141}{148}) and the \texttt{\$display} calls under \vdef{DEBUG_PRINT} are for debugging. They do not affect the state machine.
-\end{itemize}
+{\small
+\begin{longtable}{@{}L{0.20}L{0.80}@{}}
+  \toprule
+  Area & Rule \\
+  \midrule
+  \endhead
+  Role & The state machine controls stage resets and enables, decoder jobs, mode flags, byte parsing and result ports. It does not process samples before the equalizer and cannot stall a stage. \Cref{tab:orx-fsm-ctrl}, \cref{tab:orx-decoder-jobs}, \cref{sec:orx-ports} and \cref{sec:orx-timing} give the details. \\
+  Acquisition & Only \state{S_WAIT_POWER_TRIGGER} and \state{S_SYNC_SHORT} read \sig{power_trigger}, and only \state{S_SYNC_SHORT} acts on \port{short_preamble_detected} (\cref{tab:orx-states}). No new packet starts before the return to \state{S_WAIT_POWER_TRIGGER}. \state{S_SYNC_SHORT} gives up on falling power, and \state{S_SYNC_LONG} gives up after more than 320 samples without a long preamble. \\
+  Free-running datapath & From the exit of \state{S_SYNC_SHORT} until \state{S_WAIT_POWER_TRIGGER} disables it, \module{sync_long} buffers the input and loads an FFT window whenever more than 88 samples past the window start have arrived (\src{dot11.v}{663}, \src{dot11.v}{630}, \src{sync_long.v}{447}). The equalizer and decoder process arrivals without waiting for the state machine. \\
+  State exits & Each state leaves after a stage-strobe count or a fixed cycle count. These strobes and \sig{num_ofdm_symbol} are its only information about the position of the datapath in the frame (\cref{tab:orx-fsm-events}). From \state{S_DECODE_SIGNAL} on, no time limit applies. A state ends only when its count is reached, a check fails or a reset occurs. The counts are reached while the stages run because \module{sync_long} keeps loading windows and \module{ofdm_decoder} feeds constant input to the Viterbi decoder after the last of \sig{num_bits_to_decode} bits (\srcr{ofdm_decoder.v}{274}{284}). \\
+  Stalled input & A stage that stops producing strobes leaves the state machine waiting until a reset (\cref{tab:orx-resets}). \module{ofdm_decoder} ties the Viterbi clock enable to 1 (\src{ofdm_decoder.v}{76}). The watchdog resets the receiver only in states 0 to 3 (\cref{sec:orx-stage-watchdog}). \\
+  False header & A header that passes its checks with a wrong LENGTH keeps the state machine in \state{S_DECODE_DATA} until \port{byte_count} reaches \port{pkt_len}. \port{demod_is_ongoing} stays high, and no other packet is received. \\
+  Clocked behavior & While \sig{enable} is high, each cycle runs the branch of the current state once. The top level ties it to 1 (\src{dot11.v}{614}, \src{openofdm_rx.v}{212}). A reset sets \state{S_WAIT_POWER_TRIGGER} and clears the registers (\srcr{dot11.v}{545}{613}). An unknown code also returns to that state (\srcr{dot11.v}{1181}{1185}). A register holds its value until a later assignment. Controls can be set on one state's exit and cleared in a later state, as \port{pkt_header_valid_strobe} is at \src{dot11.v}{776} and \src{dot11.v}{1110}. \Cref{tab:orx-fsm-ctrl} gives both points for each control. \\
+  Simultaneous conditions & The later source assignment wins when two assignments to one register occur in a cycle. In \state{S_SYNC_SHORT}, a short preamble in the cycle in which \sig{power_trigger} falls goes to \state{S_SYNC_LONG}, and \sig{sync_short_reset} stays set until \state{S_DECODE_SIGNAL} or \state{S_WAIT_POWER_TRIGGER} clears it (\srcr{dot11.v}{652}{666}, \src{dot11.v}{709}, \src{dot11.v}{622}). In \state{S_SYNC_LONG}, a long preamble in the cycle that passes the 320-sample limit goes to \state{S_DECODE_SIGNAL} (\srcr{dot11.v}{678}{705}). \\*
+  Transition detection & \sig{old_state} is the state of the previous cycle (\src{dot11.v}{615}), and \sig{state_changed} is high in the first cycle of every state (\src{dot11.v}{293}). Logic outside the state machine uses them to detect transitions (\cref{tab:orx-fsm-users}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
 \subsubsection{States}
 \label{sec:orx-fsm-states}

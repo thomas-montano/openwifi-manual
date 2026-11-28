@@ -27,12 +27,12 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
   \midrule
   \endhead
   $F-1$ & $10\,(W - r)$ is computed from \port{n_bit_in_last_sym} and registered. $n$ must hold its final value in this cycle. & \hwsrc{ip/xpu/src/tx_control.v}{271} \\
-  $F$ & \port{fcs_in_strobe}. In \state{IDLE}, a correct frame addressed to this station that needs an answer locks $N$ and moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{350}, \hwsrc{ip/xpu/src/tx_control.v}{321} \\
+  $F$ & \port{fcs_in_strobe}. In \statein{tx_control}{IDLE}, a correct frame addressed to this station that needs an answer locks $N$ and moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{350}, \hwsrc{ip/xpu/src/tx_control.v}{321} \\
   $F+1$ & First \state{PREP_ACK} cycle, counter 0. \sig{ack_cts_is_ongoing} is high from here on, so the receiver is muted and the channel is busy. & \hwsrc{ip/xpu/src/tx_control.v}{176}, \hwsrc{ip/xpu/src/xpu.v}{348} \\
   $F+2$ & \port{ack_tx_flag} high. & \hwsrc{ip/xpu/src/tx_control.v}{409} \\
   $F+1+N$ & Counter reaches $N$. & \hwsrcr{ip/xpu/src/tx_control.v}{455}{457} \\
   $F+2+N$ & \port{start_tx_ack} high for one cycle. State \state{SEND_DFL_ACK} or \state{SEND_BLK_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{456} \\*
-  later & \module{tx_intf} starts the response (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \port{phy_tx_done} of the response returns the state to \state{IDLE}. & \hwsrc{ip/xpu/src/tx_control.v}{466} \\
+  later & \module{tx_intf} starts the response (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \port{phy_tx_done} of the response returns the state to \statein{tx_control}{IDLE}. & \hwsrc{ip/xpu/src/tx_control.v}{466} \\
   \bottomrule
 \end{longtable}
 }
@@ -40,7 +40,7 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
 \begin{figure}[H]
   \centering
   \input{figures/xpu/wave_ack}
-  \caption[Response timing in \sigfmt{tx_control}]{Response timing in \sigfmt{tx_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. \sigfmt{tx_control_state} 0 is \state{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \sigfmt{ack_timeout_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
+  \caption[Response timing in \sigfmt{tx_control}]{Response timing in \sigfmt{tx_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. \sigfmt{tx_control_state} 0 is \statein{tx_control}{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \sigfmt{ack_timeout_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
   \label{fig:xpu-wave-ack}
 \end{figure}
 
@@ -77,7 +77,7 @@ in cycles, where $T_0$ is the receiver latency for a last symbol without bits. F
 \end{longtable}
 }
 
-A frame that the state machine sees while it is not in \state{IDLE} gets no response, and a response is dropped if \sig{tx_core_is_ongoing} rises during the wait (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}). \port{n_ofdm_sym} and \port{phy_len_valid} are not used. What \texttt{xpu} requires from the receiver for this timing is collected in \cref{sec:orx-timing-ack}.
+A frame that the state machine sees while it is not in \statein{tx_control}{IDLE} gets no response, and a response is dropped if \sig{tx_core_is_ongoing} rises during the wait (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}). \port{n_ofdm_sym} and \port{phy_len_valid} are not used. What \texttt{xpu} requires from the receiver for this timing is collected in \cref{sec:orx-timing-ack}.
 
 \subsection{Calibration of the response delay}
 \label{sec:xpu-ackmeasure}
@@ -121,11 +121,11 @@ After a transmitted frame that needs an ACK, two timeouts apply, both counted in
   Event & Rule & Source \\
   \midrule
   \endhead
-  End of the transmitted frame & \port{phy_tx_done} in \state{IDLE}: to \state{RECV_ACK_WAIT_TX_BB_DONE}, where the retry bit is set. & \hwsrcr{ip/xpu/src/tx_control.v}{356}{365} \\
+  End of the transmitted frame & \port{phy_tx_done} in \statein{tx_control}{IDLE}: to \state{RECV_ACK_WAIT_TX_BB_DONE}, where the retry bit is set. & \hwsrcr{ip/xpu/src/tx_control.v}{356}{365} \\
   End of its I/Q & \sig{pulse_tx_bb_end}: to \state{RECV_ACK_WAIT_SIG_VALID}, counter starts at 0. & \hwsrc{ip/xpu/src/tx_control.v}{524} \\
   Header of the ACK & A valid header with \port{pkt_len} 14 or 32 before the counter reaches $10 \cdot$\regf{16}{30:16}, 5650 cycles (56.5\,\textmu s) with the driver value. & \hwsrc{ip/xpu/src/tx_control.v}{544}, \hwsrc{ip/xpu/src/tx_control.v}{556} \\
   FCS of the ACK & An ACK addressed to this station before the counter, restarted at the header, reaches $24\,\text{\textmu s} + 0.1\,\text{\textmu s} \cdot$\regf{16}{14:0}, 2530 cycles with the driver value. A Block ACK has $48\,\text{\textmu s}$ in place of 24. & \hwsrcr{ip/xpu/src/tx_control.v}{552}{555}, \hwsrc{ip/xpu/src/tx_control.v}{597} \\*
-  Timeout & To \state{IDLE}, a retry through the backoff or the end of the frame. & \hwsrcr{ip/xpu/src/tx_control.v}{556}{573} \\
+  Timeout & To \statein{tx_control}{IDLE}, a retry through the backoff or the end of the frame. & \hwsrcr{ip/xpu/src/tx_control.v}{556}{573} \\
   \bottomrule
 \end{longtable}
 }

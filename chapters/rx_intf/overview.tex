@@ -34,10 +34,6 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
 \subsection{Gotchas}
 \label{sec:rxi-gotchas}
 
-\begin{warnbox}
-The raw-I/Q DMA path is not a sample capture path at this commit. \regf{7}{0} = 1 outside internal start mode selects \sig{rf_iq}, which the active \module{rx_iq_intf} branch ties to 0 (\hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}).
-\end{warnbox}
-
 {\small
 \begin{longtable}{@{}L{0.20}L{0.56}L{0.24}@{}}
   \toprule
@@ -53,6 +49,7 @@ The raw-I/Q DMA path is not a sample capture path at this commit. \regf{7}{0} = 
   AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. & \cref{sec:rxi-stage-agc} \\
   AGC & Raw and filtered status have different reset sources and latency. Four boards connect the filtered status rather than the raw one to \module{side_ch}. & \cref{sec:rxi-chain} \\
   Packet filter & \module{rx_intf} and \module{xpu} each apply their own maximum-length register. Keep both consistent with the receiver and the DMA buffer. & \cref{sec:rxi-conventions} \\
+  DMA source & \regf{7}{0} = 1 outside start mode 5 selects \sig{rf_iq}, which the active I/Q bypass ties to 0. The DMA then carries zero data, with \port{sample_strobe} as valid. It is not a raw-I/Q capture path. & \cref{reg:rxi-7} \\
   DMA format & TSTRB is all ones on every beat, including a zero-padded final beat. Use \port{pkt_len}, not TSTRB, to find the frame length. & \cref{sec:rxi-packet} \\
   DMA format & TLAST is gated by TREADY. It is high only in the cycle that transfers the final beat, not while TVALID waits. & \cref{tab:rxi-ports-axis} \\
   DMA recovery & The automatic TLAST of a timeout has no TVALID, so an AXI4-Stream slave may never take it. & \cref{sec:rxi-timeout} \\

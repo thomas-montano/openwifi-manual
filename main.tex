@@ -320,12 +320,16 @@
 %   \reg[core]{n}            register n, linked to its register map entry, indexed
 %   \regf[core]{n}{bits}     a field of register n, for example \regf{4}{15:12}
 %   \state[core]{S_NAME}     a state, linked to the state table, indexed
+%   \statein[core]{module}{S_NAME}
+%                            a repeated state name, linked to its module's state
+%                            table and indexed under the module
 %   \module{name}            a Verilog module, indexed
 %   \file{path}              a file name or path
 %   \vdef{NAME}              a Verilog `define macro, indexed
 % [core] is the label prefix of another core's chapter. It defaults to the
 % current core. The targets are port.<prefix>-<name>, and the labels
-% reg:<prefix>-<n> and st:<prefix>-<state>.
+% reg:<prefix>-<n> and st:<prefix>-<state>. \statein instead uses
+% st:<prefix>-<module>-<state>.
 \NewDocumentCommand{\sig}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1}}}
 \NewDocumentCommand{\portdef}{m}{\leavevmode\hypertarget{port.\owcp-#1}{\sigfmt{#1}}\index{#1@\sigfmt{#1}}}
 \NewDocumentCommand{\port}{O{\owcp}m}{\hyperlink{port.#1-#2}{\sigfmt{#2}}\index{#2@\sigfmt{#2}}}
@@ -337,6 +341,7 @@
 \NewDocumentCommand{\reg}{O{\owcp}m}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2}}\owregindex{#1}{#2}}
 \NewDocumentCommand{\regf}{O{\owcp}mm}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2[#3]}}\owregindex{#1}{#2}}
 \NewDocumentCommand{\state}{O{\owcp}m}{\hyperref[st:#1-#2]{\sigfmt{#2}}\index{#2@\sigfmt{#2} (state)}}
+\NewDocumentCommand{\statein}{O{\owcp}mm}{\hyperref[st:#1-#2-#3]{\sigfmt{#3}}\index{#3@\sigfmt{#3} (state)!#2@\sigfmt{#2}}}
 \NewDocumentCommand{\module}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1} (module)}}
 \NewDocumentCommand{\file}{m}{\sigfmt{#1}}
 \NewDocumentCommand{\vdef}{m}{\texttt{\textasciigrave}\sigfmt{#1}\index{#1@\sigfmt{#1} (macro)}}

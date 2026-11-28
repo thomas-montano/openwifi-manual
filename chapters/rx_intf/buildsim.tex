@@ -122,9 +122,8 @@ cd boards/zed_fmcs2
   \endhead
   \sigfmt{xpm_cdc_array_single} & Four destination stages, registered source. Width 1 for mute and antenna, width 3 for ADC gain. & Top level, \module{adc_intf} \\
   \sigfmt{xpm_fifo_async} & 16 by 8, two CDC stages, standard read, read latency 1. & AGC status crossing \\
-  \sigfmt{xpm_fifo_sync} & 32 by 10, FWFT, read latency 0, read and write counts enabled. & AGC moving average \\
-  \sigfmt{xpm_fifo_sync} & 8192 by 64, FWFT, read latency 0, read and write counts enabled. & DMA output buffer \\*
-  Inactive \sigfmt{xpm_fifo_sync} & 32 by 64 in the non-bypass preprocessor branch. Not part of the current elaborated design. & Old I/Q rate adapter \\
+  \sigfmt{xpm_fifo_sync} & 32 by 10, FWFT, read latency 0, read and write counts enabled. & AGC moving average \\*
+  \sigfmt{xpm_fifo_sync} & 8192 by 64, FWFT, read latency 0, read and write counts enabled. & DMA output buffer \\
   \bottomrule
 \end{longtable}
 }

@@ -198,6 +198,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 | `\port[core]{name}` | A reference to a port. Links to its row. |
 | `\reg[core]{n}`, `\regf[core]{n}{bits}` | Register n, or a field such as `\regf{4}{15:12}`. Links to the register map. |
 | `\state[core]{S_NAME}` | A state of the state machine. Links to the state table. |
+| `\statein[core]{module}{S_NAME}` | A state whose name repeats within the core. Links to the module-qualified state table entry and indexes it under the module. |
 | `\module{name}`, `\file{path}`, `\vdef{NAME}` | A Verilog module, a file or path, a `` `define `` macro. |
 | `\sigfmt{text}` | Typewriter text with the same line-break rule, no link and no index entry. Use it in captions, headers and short captions. |
 | `\src[dir]{file}{line}`, `\srcr[dir]{file}{from}{to}`, `\srcf[dir]{file}` | Citation into openofdm at `\OfdmCommit`. `dir` defaults to `verilog/`. Pass `[]` for the repository root. |
@@ -214,7 +215,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 ### Labels
 
-- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>` and `st:orx-<state>` for `openofdm_rx`. Write register labels as `\label{reg:orx-2}` and state labels as `\label{st:orx-S_NAME}`, because `\reg` and `\state` link to those names. `\portdef` builds its target from the prefix by itself.
+- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>` and `st:orx-<state>` for `openofdm_rx`. Write register labels as `\label{reg:orx-2}` and state labels as `\label{st:orx-S_NAME}`, because `\reg` and `\state` link to those names. For a state name repeated within a core, use `st:<prefix>-<module>-<state>` and `\statein{module}{state}` instead. `\portdef` builds its target from the prefix by itself.
 - The prefix keeps equal names in two cores apart, such as the `s00_axi_aclk` and the register 0 that every core has. The index lists registers under "registers", then the core, for the same reason.
 - Open questions remember their core, so their links work in the appendix after all chapters have been typeset.
 
