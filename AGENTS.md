@@ -53,6 +53,7 @@ The openwifi wiki is not a source of truth for the RTL. Cite it with `\wiki` onl
 - `chapters/backmatter/`: the glossary, in alphabetical order, and the open questions appendix, which is generated.
 - `figures/<core>/`: one TikZ or tikz-timing file per figure.
 - `internal/`: fact sheets (`<core>-factsheet.md`) and scratch notes. Create it when you need it. It is not part of the manual. Never cite it.
+- `.github/`: the CI workflow and the gate script it runs (see "CI and releases").
 - Build artifacts (`*.aux`, `*.log`, `main.pdf` and so on) are listed in `.gitignore`, so they are never committed. Never edit them. If a build creates a new kind of artifact, add its pattern to `.gitignore`.
 
 ## Build and verify
@@ -98,6 +99,12 @@ Do not report a change as done until all five checks pass after a clean build.
     # pages 12 to 14 at screen resolution. Use -r 300 to check figure labels.
     pdftoppm -r 110 -f 12 -l 14 -png main.pdf "$SCRATCH/page"
     ```
+
+### CI and releases
+
+- `.github/workflows/manual.yml` builds the manual in the same TeX Live image on every push to `main` and every pull request. It runs checks 1 and 2 of the gate with `.github/scripts/gate.sh`, and keeps the PDF as the workflow artifact `manual`. CI does not replace the gate: checks 3 to 5 stay manual.
+- When you change the commands of check 1 or 2 above, change `gate.sh` the same way.
+- A pushed tag `v*` (for example `v1.0`) creates a GitHub release with `openwifi-fpga-manual.pdf` attached. Tag and push only when the user asks.
 
 ### Facts that need Vivado, a simulation or a board
 

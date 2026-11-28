@@ -1,0 +1,34 @@
+#!/bin/sh
+# Automated part of the gate in AGENTS.md: check 1 (log) and the two
+# commands of check 2 (prose). Run it from the repository root after a
+# clean build. Coverage, citation and visual checks stay manual.
+# Keep the commands in step with "The gate" in AGENTS.md.
+fail=0
+
+e=$(grep -c '^! ' main.log)
+u=$(grep -c 'undefined' main.log)
+o=$(grep -c 'Overfull' main.log)
+echo "errors $e, undefined $u, overfull $o"
+if [ "$e$u$o" != 000 ]; then
+  grep -n -A3 -e '^! ' -e 'undefined' -e 'Overfull' main.log
+  fail=1
+fi
+
+# em dashes outside comments
+dashes=$(grep -rnP '^(?!\s*%).*(—|(?<![-<])---(?!-))' main.tex chapters figures --include=*.tex)
+if [ -n "$dashes" ]; then
+  echo "em dashes:"
+  echo "$dashes"
+  fail=1
+fi
+
+# semicolons in prose (listings, comments and inline math are skipped)
+semis=$(awk 'FNR==1{inl=0} /\\begin\{lstlisting\}/{inl=1} /\\end\{lstlisting\}/{inl=0; next} inl{next} { l=$0; sub(/(^|[^\\])%.*/, "", l); gsub(/\$[^$]*\$/, "", l); if (l ~ /;/) print FILENAME":"FNR": "l }' chapters/*/*.tex)
+if [ -n "$semis" ]; then
+  echo "semicolons in prose:"
+  echo "$semis"
+  fail=1
+fi
+
+[ "$fail" = 0 ] && echo "gate: pass"
+exit "$fail"
