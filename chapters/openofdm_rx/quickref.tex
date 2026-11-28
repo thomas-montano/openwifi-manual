@@ -18,7 +18,7 @@
   Function & 802.11a/g and 802.11n OFDM receiver. Turns 20 Msps baseband I/Q into decoded bytes, header fields and an FCS result. Also exports the channel estimate and equalizer output for \module{side_ch}, and a PHY length estimate for \module{xpu}. \\
   Modes & 802.11a/g at all eight rates. 802.11n HT mixed format at 20 MHz, MCS 0 to 7, one spatial stream, BCC, long or short GI, A-MPDU. \Cref{sec:orx-modes} lists the limits. \\
   Clock, reset & One clock, \port{s00_axi_aclk}, 100 MHz in the openwifi boards. \port{s00_axi_aresetn} is active low and synchronous. \\
-  Input rate & One \port{sample_in_strobe} per sample at 20 Msps, every 5 aclk cycles at 100 MHz. 5 cycles is the minimum spacing (\cref{sec:orx-budgets}). \\
+  Input rate & One \port{sample_in_strobe} per sample at 20 Msps, every 5 aclk cycles at 100 MHz. This is also the minimum spacing (\cref{sec:orx-budgets}). \\
   ACK timing & \module{xpu} starts the ACK a fixed time after \port{fcs_out_strobe}, shortened by one cycle per bit of \port{n_bit_in_last_sym}. Every cycle added before \port{fcs_out_strobe} delays the ACK (\cref{sec:orx-timing-ack}). \\
   Registers & AXI4-Lite, 7-bit byte address, 32 slots of 32 bits, 13 implemented (\cref{sec:orx-regs}). Device tree compatible string \texttt{sdr,openofdm\_rx}. Base 0x83C30000 on Zynq-7000 boards, 0xA0020000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & Xilinx FFT 9.1, Viterbi Decoder 9.1 (licensed), Complex Multiplier 6.0, Divider Generator 5.1, Block Memory Generator 8.4. \\*

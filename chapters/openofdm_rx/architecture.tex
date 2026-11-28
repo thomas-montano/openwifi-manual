@@ -2,7 +2,7 @@
 \section{Architecture}
 \label{sec:orx-arch}
 
-\srcf{dot11.v} instantiates every stage and holds the receive state machine. The stages pass samples with a data bus and a one-cycle strobe. The state machine enables and resets each stage at packet boundaries, chooses which samples reach the decoder, and tells the decoder how many bits to expect. \Cref{fig:orx-datapath} shows the stages in signal-flow order. The numbers match \cref{sec:orx-stage-power} to \cref{sec:orx-stage-watchdog}.
+\srcf{dot11.v} instantiates every stage and holds the receive state machine. The stages pass samples with a data bus and a one-cycle strobe. The state machine controls the stages and parses the decoded bytes, but does not process samples itself (\cref{sec:orx-fsm}). \Cref{fig:orx-datapath} shows the stages in signal-flow order. The numbers match \cref{sec:orx-stage-power} to \cref{sec:orx-stage-watchdog}.
 
 \begin{figure}[H]
   \centering
@@ -10,27 +10,6 @@
   \caption[Receive datapath]{Receive datapath. Stage 13 parses signal fields, stage 14 A-MPDU delimiters and stage 15 data. After each MPDU the flow returns from stage 15 to stage 14. Stage 16 sends the PHY length to \module{xpu}. Stage 17 watches the input samples and stages 1, 3, 7, 13 and 14, and resets stages 1 to 15 but not stage 16 (\src{dot11.v}{531}). Every block except \sigfmt{viterbi_v7_0} is a Verilog file of the IP. Shared resources are covered in \cref{sec:orx-addstage}.}
   \label{fig:orx-datapath}
 \end{figure}
-
-\Cref{tab:orx-decoder-input} lists what the state machine feeds into \module{ofdm_decoder} in each state. The delayed copy comes from a 17-cycle delay line on the equalizer output (\srcr{dot11.v}{463}{469}).
-
-{\small
-\begin{longtable}{@{}L{0.34}L{0.36}L{0.30}@{}}
-  \caption{Decoder input per state.}\label{tab:orx-decoder-input}\\
-  \toprule
-  States & Decoder input & Source \\
-  \midrule
-  \endfirsthead
-  \toprule
-  States & Decoder input & Source \\
-  \midrule
-  \endhead
-  \state{S_DECODE_SIGNAL} & Equalizer output, not delayed & \srcr{dot11.v}{716}{718} \\
-  \state{S_DETECT_HT}, \state{S_HT_SIGNAL} & Delayed, rotated by $-90^\circ$: $(I, Q) \to (Q, -I)$ & \srcr{dot11.v}{794}{797}, \srcr{dot11.v}{830}{833} \\
-  \state{S_MPDU_DELIM}, \state{S_DECODE_DATA}, \state{S_MPDU_PAD} & Delayed, not rotated & \srcr{dot11.v}{1009}{1011}, \srcr{dot11.v}{1114}{1116} \\*
-  Other states & Strobe held low & \src{dot11.v}{632}, \src{dot11.v}{746} \\
-  \bottomrule
-\end{longtable}
-}
 
 \subsection{Number formats}
 \label{sec:orx-formats}
@@ -63,7 +42,20 @@
 \end{longtable}
 }
 
-The halved product is an inference from a model comment, not from the configuration alone. The scale factors in \module{sync_long}, \module{rot_after_fft} and \module{equalizer} are consistent with it. \todo{Confirm that the Complex Multiplier 6.0 configuration (OutputWidth 32, Truncate) returns the 33-bit full product with its LSB removed. Check \file{equalizer_out.txt} of \module{dot11_tb}: the BPSK L-SIG points should sit near $\pm 1024$ on I.}
+The halved product is an inference from a model comment, not from the configuration alone. The scale factors in \module{sync_long}, \module{rot_after_fft} and \module{equalizer} are consistent with it. \todo{Confirm that the Complex Multiplier 6.0 configuration (OutputWidth 32, Truncate) returns the 33-bit full product with its LSB removed. Check \file{equalizer_out.txt} of \module{dot11_tb}. The BPSK L-SIG points should sit near $\pm 1024$ on I.}
+
+\subsection{RTL conventions}
+\label{sec:orx-rtlconv}
+
+\begin{itemize}
+  \item \textbf{Stage ports:} The main datapath stages take \sigfmt{clock}, \sigfmt{reset} and \sigfmt{enable}. \module{crc32} instead takes \sigfmt{clk}, \sigfmt{rst} and \sigfmt{crc_en} (\srcr{crc32.v}{14}{19}), and \module{signal_watchdog} takes \sigfmt{clk}, active-low \sigfmt{rstn} and \sigfmt{enable} (\srcr{signal_watchdog.v}{10}{19}). Outside reset, \module{sync_short} updates its correlation and detection registers while \sigfmt{enable} is high and clears \port{short_preamble_detected} while it is low (\srcr{sync_short.v}{146}{213}). The datapath resets are synchronous and active high (\cref{sec:orx-reset}).
+  \item \textbf{Controls:} The state machine drives a \sigfmt{<stage>_reset} and a \sigfmt{<stage>_enable} for \sigfmt{sync_short}, \sigfmt{sync_long}, \sigfmt{equalizer}, \sigfmt{ofdm} and \sigfmt{fcs}, plus \sigfmt{crc_reset} (\srcr{dot11.v}{358}{542}).
+  \item \textbf{Streams:} A data bus with a one-cycle strobe named \sigfmt{*_strobe} or \sigfmt{*_stb}, valid in the same cycle. Nothing in the datapath applies back-pressure, so every stage must take every strobe. The Throughput field of each stage gives its rate.
+  \item \textbf{Complex values:} 32 bits, I in [31:16] and Q in [15:0], 16-bit two's complement each (\cref{tab:orx-formats}).
+  \item \textbf{Constants:} States \sigfmt{S_*} and status codes \sigfmt{E_*} are in \srcf{common_params.v}, included inside the module body (\src{sync_short.v}{23}). Fixed-point shifts are in \srcf{common_defs.v}, included at the top of the file (\src{sync_short.v}{1}).
+  \item \textbf{Debug nets:} \srcf{dot11.v}, \srcf{dot11_setting_agent.v}, \srcf{openofdm_rx.v}, \srcf{signal_watchdog.v}, \srcf{sync_long.v} and \srcf{sync_short.v} define \sigfmt{DEBUG_PREFIX} from \vdef{OPENOFDM_RX_ENABLE_DBG} at the top (\srcr{sync_short.v}{3}{7}). In front of a declaration it keeps that net through synthesis for an ILA. The marked nets include \sig{sample_in}, \sig{state}, \sig{state_history}, \sig{power_trigger} and the watchdog inputs (\srcr{dot11.v}{30}{86}, \srcr{signal_watchdog.v}{37}{39}). A build with \texttt{ENABLE\_DBG} sets the macro (\cref{sec:orx-package}).
+  \item \textbf{Helpers:} Sample delays and moving averages use \module{fifo_sample_delay} and \module{mv_avg}. Both are built on \sigfmt{xpm_fifo_sync} and need gaps between strobes (\cref{sec:orx-conventions}). Fixed delays use \module{delayT} (\src{deinterleave.v}{150}).
+\end{itemize}
 
 % ---------------------------------------------------------------- stage 1
 \subsection{Stage 1: power trigger}
@@ -91,14 +83,14 @@ The halved product is an inference from a model comment, not from the configurat
 \subsection{Stage 2: short preamble detection}
 \label{sec:orx-stage-short}
 
-\stagefield{Purpose} Detect the L-STF.
+\stagefield{Purpose} Detect the L-STF, ten periods of 16 samples (\std{17.3.3}).
 
 \stagefield{Algorithm} Delay and correlate with a lag of 16 samples, one L-STF period. With 16-sample moving averages
 \begin{equation*}
   C[n] = \frac{1}{16}\sum_{i=0}^{15} s[n-i]\, s^*[n-i-16], \qquad
   P[n] = \frac{1}{16}\sum_{i=0}^{15} |s[n-i]|^2,
 \end{equation*}
-a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had each sign of I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO.
+a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had a positive I and more than \sigfmt{min_plateau}/4 a negative I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO.
 
 \stagefield{Inputs} \port{sample_in}, \port{sample_in_strobe}, \sig{min_plateau}, \sig{threshold_scale}.
 
@@ -118,7 +110,7 @@ a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k
 \subsection{Stage 3: L-LTF alignment and CFO estimate}
 \label{sec:orx-stage-ltf}
 
-\stagefield{Purpose} Find where the L-LTF starts, and estimate the CFO.
+\stagefield{Purpose} Find where the L-LTF starts, and estimate the CFO. The L-LTF is a 32-sample guard interval followed by two 64-sample symbols (\std{17.3.3}).
 
 \stagefield{Algorithm} After the short preamble is found, \module{sync_long} skips 32 samples of the L-STF tail and then 22 more (\srcr{sync_long.v}{49}{50}, \srcr{sync_long.v}{375}{392}). It then cross-correlates the input with the conjugate of the first 32 time-domain samples of the L-LTF, scaled by 1000 (\srcr{sync_long.v}{554}{624}). \module{stage_mult} computes 8 complex products per pass, four passes per sample. The metric is the magnitude of the sum, and the stage keeps the address of the largest metric among the first 63 (\srcr{sync_long.v}{393}{414}):
 \begin{equation*}
@@ -151,7 +143,7 @@ In parallel it averages $s[n]\,s^*[n-64]$ over 32 samples while it skips and sea
 \begin{equation*}
   x'[n] = x[n]\, e^{j n \Delta}, \qquad X[k] = \sum_{n=0}^{63} x'[n]\, e^{-j 2\pi k n / 64}.
 \end{equation*}
-The first two windows are the two L-LTF copies, back to back. Before every later window the read pointer skips the guard interval, 16 samples or 8 with short GI, and the phase jumps by $16\Delta$ or $8\Delta$ to match (\src{sync_long.v}{65}, \srcr{sync_long.v}{458}{512}). The FFT is the Xilinx FFT 9.1: 64 points, forward, pipelined streaming, unscaled, truncation, natural order. \sig{num_ofdm_symbol} counts the windows loaded (\src{sync_long.v}{500}): 1 and 2 are the L-LTF, 3 the L-SIG, 4 and 5 the HT-SIG of an HT packet.
+The first two windows are the two L-LTF copies, back to back. Before every later window the read pointer skips the guard interval, 16 samples or 8 with short GI, and the phase jumps by $16\Delta$ or $8\Delta$ to match (\src{sync_long.v}{65}, \srcr{sync_long.v}{458}{512}). The two guard intervals are $T_\mathrm{GI}$ in \std{Table 17-5} and $T_\mathrm{GIS}$ in \std{Table 19-6}. The FFT is the Xilinx FFT 9.1: 64 points, forward, pipelined streaming, unscaled, truncation, natural order. \sig{num_ofdm_symbol} counts the windows loaded (\src{sync_long.v}{500}). Counted from 0, windows 0 and 1 are the L-LTF, 2 is the L-SIG, and 3 and 4 are the HT-SIG of an HT packet (\cref{tab:orx-fsm-walk}), in the order of the HT-mixed format PPDU (\std{Figure 19-1}).
 
 \stagefield{Inputs} Buffered samples, $\Delta$, \sig{short_gi} from the state machine (\src{dot11.v}{981}).
 
@@ -161,7 +153,7 @@ The first two windows are the two L-LTF copies, back to back. Before every later
 
 \stagefield{Latency} Rotator 7 cycles (\srcr{rotate.v}{53}{82}). \todo{Latency of the \sigfmt{xfft_v9} FFT core in this configuration. The \file{.xci} file does not state it. Read it from the Vivado IP customization report or measure it in simulation.}
 
-\stagefield{Throughput} A window loads 64 samples in 64 consecutive cycles, after one cycle that checks the start condition (\srcr{sync_long.v}{447}{499}): 65 of the 400 cycles of a symbol at 100 MHz. A window starts whenever more than 88 samples wait, so after a backlog windows follow each other every 65 cycles.
+\stagefield{Throughput} A window loads 64 samples in 64 consecutive cycles, after one cycle that checks the start condition (\srcr{sync_long.v}{447}{499}): 65 of the 400 cycles of a symbol at 100 MHz. A window starts whenever more than 88 samples wait, so after a backlog, windows follow each other every 65 cycles.
 
 \stagefield{Configuration} \regf{5}{3:0}. The short GI choice follows the HT-SIG.
 
@@ -203,11 +195,11 @@ where $m$ is \sigfmt{fft_win_shift} (\src{rot_after_fft.v}{80}, \srcr{rot_after_
 
 \stagefield{Purpose} Estimate the channel $H[k]$ of every subcarrier, smooth it across frequency, and measure the noise.
 
-\stagefield{Algorithm} The equalizer stores the first L-LTF symbol, then averages it with the second one and applies the sign of the reference sequence $L[k] = \pm 1$ (\srcr{equalizer.v}{481}{536}, \srcf{calc_mean.v}):
+\stagefield{Algorithm} The equalizer stores the first L-LTF symbol, then averages it with the second one and applies the sign of the reference sequence $L[k] = \pm 1$ of \std{17.3.3} (\srcr{equalizer.v}{481}{536}, \srcf{calc_mean.v}):
 \begin{equation*}
   H[k] = \Bigl(\tfrac{1}{2}\,\mathrm{LTF}_1[k] + \tfrac{1}{2}\,\mathrm{LTF}_2[k]\Bigr)\, L[k].
 \end{equation*}
-At the same time it sums $(\mathrm{LTF}_1[k] - \mathrm{LTF}_2[k])^2$ over the used subcarriers, separately for I and Q, and combines the two sums with the magnitude estimate of \module{complex_to_mag} (\srcr{equalizer.v}{225}{263}, \srcr{equalizer.v}{511}{516}). The smoothing pass replaces $H[k]$ with the mean of three neighbors, divided by 3 in the shared divider, with separate handling of the band edges (\srcr{equalizer.v}{539}{583}). For an HT packet the state machine raises \sig{ht_next}. The equalizer then stores the HT-LTF times the HT reference as the new $H$, and switches to the HT subcarrier mask (\srcr{equalizer.v}{620}{631}, \srcr{equalizer.v}{721}{755}). \port{csi} outputs $H$ for all 64 bins (\srcr{equalizer.v}{215}{219}).
+At the same time it sums $(\mathrm{LTF}_1[k] - \mathrm{LTF}_2[k])^2$ over the used subcarriers, separately for I and Q, and combines the two sums with the magnitude estimate of \module{complex_to_mag} (\srcr{equalizer.v}{225}{263}, \srcr{equalizer.v}{511}{516}). The smoothing pass replaces $H[k]$ with the mean of three neighbors, divided by 3 in the shared divider, with separate handling of the band edges (\srcr{equalizer.v}{539}{583}). For an HT packet the state machine raises \sig{ht_next}. The equalizer then stores the HT-LTF times the HT reference of \std{19.3.9.4.6} as the new $H$, and switches to the HT subcarrier mask (\srcr{equalizer.v}{620}{631}, \srcr{equalizer.v}{721}{755}). \port{csi} outputs $H$ for all 64 bins (\srcr{equalizer.v}{215}{219}).
 
 \stagefield{Inputs} Corrected FFT bins, \sig{ht_next}, \sig{pkt_ht}, the HT-SIG smoothing bit ORed with \regf{1}{0} (\src{dot11.v}{438}), \regf{1}{4}.
 
@@ -229,7 +221,7 @@ At the same time it sums $(\mathrm{LTF}_1[k] - \mathrm{LTF}_2[k])^2$ over the us
 
 \stagefield{Purpose} Remove the common phase error of each symbol and divide by the channel.
 
-\stagefield{Algorithm} The pilot polarity comes from the 127-bit sequence, advanced once per symbol, with the HT pilot pattern on top for HT symbols (\srcr{equalizer.v}{65}{69}, \srcr{equalizer.v}{585}{617}). The common phase error of the symbol is
+\stagefield{Algorithm} The pilots are on subcarriers $\pm 7$ and $\pm 21$ (\std{17.3.5.9}). Their polarity comes from the 127-bit sequence of \std{17.3.5.10}, advanced once per symbol, with the HT pilot pattern of \std{19.3.11.10} on top for HT symbols (\srcr{equalizer.v}{65}{69}, \srcr{equalizer.v}{585}{617}). The common phase error of the symbol is
 \begin{equation*}
   \theta = \angle \sum_{p \in \{\pm 7, \pm 21\}} \bigl(Y[p]\, P_p\bigr)^{*}\, H[p],
 \end{equation*}
@@ -257,9 +249,9 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 8: HT detection}
 \label{sec:orx-stage-htdetect}
 
-\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6 Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK.
+\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6 Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK. An HT-mixed format PPDU always has RATE 6 Mb/s in its L-SIG (\std{10.27.4}), and its HT-SIG is the BPSK of the L-SIG rotated by $90^\circ$ (\std{19.3.9.4.3}).
 
-\stagefield{Algorithm} For each equalized data subcarrier the state machine compares $|Q|$ with $|I|$ of the previous output. It counts $|Q| \ge |I|$ and $|Q| < |I|$ separately. 8 or more of the first kind means HT, more than 8 of the second kind means legacy (\srcr{dot11.v}{799}{824}). The decoder is fed from the delayed copy of the equalizer output rotated by $-90^\circ$, so that a QBPSK HT-SIG reaches it as BPSK. A legacy decision switches the feed back to unrotated (\srcr{dot11.v}{822}{823}).
+\stagefield{Algorithm} For each equalized data subcarrier the state machine compares $|Q|$ with $|I|$ of the previous output. It counts $|Q| \ge |I|$ and $|Q| < |I|$ separately. The symbol is HT at 8 or more of the first kind, and legacy at more than 8 of the second kind (\srcr{dot11.v}{799}{824}). The decoder is fed from the delayed copy of the equalizer output rotated by $-90^\circ$, so that a QBPSK HT-SIG reaches it as BPSK. A legacy decision switches the feed back to unrotated (\srcr{dot11.v}{822}{823}).
 
 \stagefield{Inputs} \port{equalizer}, \port{equalizer_valid}.
 
@@ -279,13 +271,13 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 9: demodulation and LLR scaling}
 \label{sec:orx-stage-demod}
 
-\stagefield{Purpose} Turn each equalized point into hard bits and 3-bit soft values.
+\stagefield{Purpose} Turn each equalized point into hard bits and 3-bit soft values. The constellations are the Gray-coded mappings of \std{17.3.5.8}, which HT uses as well (\std{19.3.11.9}).
 
 \stagefield{Algorithm} When \port{csi_valid} fires, \module{ofdm_decoder} computes a weight per subcarrier and stores it in a 64-entry RAM (\srcr{ofdm_decoder.v}{93}{149}, \srcr{ofdm_decoder.v}{238}{245}):
 \begin{equation*}
   w[k] = \frac{4\,|H[k]|^2}{\max\bigl(1, \lfloor \sigma^2/128 \rfloor\bigr)}.
 \end{equation*}
-\module{demodulate} computes a piecewise-linear LLR per bit from the I or Q component, multiplies it by $w[k]$, keeps bits [62:16] of the product, and quantizes the result to 3 bits with thresholds at $\pm T, \pm 2T, \pm 3T$ and 0, where $T$ is 413 for legacy and 550 for HT (\srcr{demodulate.v}{145}{161}, \srcr{demodulate.v}{509}{632}). The weights are read back in subcarrier order, wrapping after 48 or 52 (\srcr{demodulate.v}{510}{514}). Hard bits come from the sign and from the decision levels 648 for 16-QAM and 316, 632 and 948 for 64-QAM (\srcr{demodulate.v}{26}{30}, \srcr{demodulate.v}{354}{430}). With \regf{4}{4} set and \vdef{HAS_OLD_SOFT_BITS_METHOD} defined, the soft values come instead from a fixed partition of the constellation (\srcr{demodulate.v}{672}{1270}).
+\module{demodulate} computes a piecewise-linear LLR per bit from the I or Q component, multiplies it by $w[k]$, keeps bits [62:16] of the product, and quantizes the result to 3 bits with thresholds at $\pm T, \pm 2T, \pm 3T$ and 0, where $T$ is 413 for legacy and 550 for HT (\srcr{demodulate.v}{145}{161}, \srcr{demodulate.v}{509}{632}). The weights are read back in subcarrier order, wrapping after 48 or 52 (\srcr{demodulate.v}{510}{514}). Hard bits come from the sign and from the decision levels 648 for 16-QAM and 316, 632 and 948 for 64-QAM. These are the constellation boundaries 2 (16-QAM) and 2, 4 and 6 (64-QAM) times $K_\mathrm{MOD}$ of \std{Table 17-14}, $1/\sqrt{10}$ and $1/\sqrt{42}$, at 1024 per unit amplitude (\srcr{demodulate.v}{26}{30}, \srcr{demodulate.v}{354}{430}). With \regf{4}{4} set and \vdef{HAS_OLD_SOFT_BITS_METHOD} defined, the soft values come instead from a fixed partition of the constellation (\srcr{demodulate.v}{672}{1270}).
 
 \stagefield{Inputs} Equalized points through \module{ofdm_decoder}, \port{pkt_rate}, \port{csi}, the noise estimate.
 
@@ -305,7 +297,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 10: deinterleaving and depuncturing}
 \label{sec:orx-stage-deint}
 
-\stagefield{Purpose} Undo the interleaver of one OFDM symbol and insert erasures where the encoder punctured bits.
+\stagefield{Purpose} Undo the interleaver of one OFDM symbol and insert erasures where the encoder punctured bits. The interleaver is defined in \std{17.3.5.7} and, for HT, \std{19.3.11.8}. The puncturing patterns are in \std{17.3.5.6} and, for the HT rate 5/6, \std{19.3.11.6}.
 
 \stagefield{Algorithm} The demodulated bits of one symbol are written into a 64-entry RAM. Writing starts at the middle address, so the RAM holds the subcarriers from the lowest to the highest frequency (\src{deinterleave.v}{167}, \srcr{deinterleave.v}{177}{197}). A ROM of 4096 entries of 22 bits then yields, for every pair of decoder inputs, two RAM addresses, two bit positions and two erase flags. The ROM key starts at a base value for \texttt{\{ht, rate[3:0]\}} (\srcr{deinterleave.v}{183}{227}). The ROM content comes from \srcf[scripts/]{gen_deinter_lut.py}. With \regf{4}{0} at 0 the stage outputs hard decisions as 0 or 7.
 
@@ -315,7 +307,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Fixed point} 3-bit offset binary.
 
-\stagefield{Latency} One symbol: output starts after the whole symbol is written.
+\stagefield{Latency} One symbol. Output starts after the whole symbol is written.
 
 \stagefield{Throughput} The input takes the 48 or 52 points of a symbol, one per strobe. The output then reads $N_\mathrm{DBPS} + 1$ LUT entries, one per cycle, after 2 cycles to fetch the base address (\srcr{deinterleave.v}{183}{227}): 25 cycles at 6 Mb/s, 217 at 54 Mb/s and 261 at MCS 7 (\file{deinter_lut.coe}). During the output phase the write address follows the read address (\src{deinterleave.v}{212}), so the points of the next symbol must arrive after it ends.
 
@@ -327,9 +319,9 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 11: Viterbi decoding}
 \label{sec:orx-stage-viterbi}
 
-\stagefield{Purpose} Decode the rate 1/2, constraint length 7 convolutional code.
+\stagefield{Purpose} Decode the rate 1/2, constraint length 7 convolutional code of \std{17.3.5.6}.
 
-\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, reduced latency option, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The input is delayed by one cycle (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
+\stagefield{Algorithm} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder 9.1: constraint length 7, traceback 84, reduced latency option, 3-bit offset binary soft input, external puncturing through the erase input, parallel architecture (\file{viterbi_v7_0.xci}). \module{ofdm_decoder} feeds it until \sig{num_bits_to_decode} pairs have passed, then feeds the constant 3 on both inputs to flush the traceback (\srcr{ofdm_decoder.v}{262}{284}). \sig{num_bits_to_decode} is 24 for the L-SIG, 48 for the HT-SIG, and $22 + 8\cdot\mathrm{LENGTH}$ for the data (\src{dot11.v}{693}, \src{dot11.v}{811}, \src{dot11.v}{735}, \src{dot11.v}{862}). The 22 bits are the 16-bit SERVICE field and the 6 tail bits (\std{17.3.5.4}). The input is delayed by one cycle (\srcr{ofdm_decoder.v}{307}{315}). \sigfmt{aclken} is tied to 1 because the decoder froze on \texttt{adrv9364z7020} otherwise (\src{ofdm_decoder.v}{76}).
 
 \stagefield{Inputs} Decoder input pairs, erase flags.
 
@@ -351,7 +343,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Undo the scrambler, drop the SERVICE field, and pack bits into bytes.
 
-\stagefield{Algorithm} The first 7 decoded bits of the data field load the scrambler state. Every later bit is XORed with $s_6 \oplus s_3$, the $x^7 + x^4 + 1$ sequence (\srcr{descramble.v}{19}{41}). \module{ofdm_decoder} drops the next 9 output bits, so all 16 SERVICE bits are removed (\src{ofdm_decoder.v}{256}, \srcr{ofdm_decoder.v}{286}{302}). For the L-SIG and HT-SIG the descrambler is bypassed. \module{bits_to_bytes} packs 8 bits with the first bit in bit 0.
+\stagefield{Algorithm} The first 7 decoded bits of the data field load the scrambler state. Every later bit is XORed with $s_6 \oplus s_3$, the $x^7 + x^4 + 1$ sequence of \std{17.3.5.5} (\srcr{descramble.v}{19}{41}). \module{ofdm_decoder} drops the next 9 output bits, so all 16 SERVICE bits of \std{17.3.5.2} are removed (\src{ofdm_decoder.v}{256}, \srcr{ofdm_decoder.v}{286}{302}). For the L-SIG and HT-SIG the descrambler is bypassed. \module{bits_to_bytes} packs 8 bits with the first bit in bit 0, the bit order of \std{17.3.5.5}.
 
 \stagefield{Inputs} \sig{conv_decoder_out}, \sig{do_descramble} from the state machine.
 
@@ -373,7 +365,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Check the signal fields and set the rate, length and HT flags.
 
-\stagefield{Algorithm} The 3 L-SIG bytes are shifted into \sig{signal_bits}, first byte lowest (\srcr{dot11.v}{720}{724}). The fields and the 6 HT-SIG bytes are split as in \cref{tab:orx-sigfields}. The HT-SIG CRC runs over the 34 bits \sigfmt{ht_sig1[23:0]} and \sigfmt{ht_sig2[9:0]}, one bit per cycle, and is compared at \sigfmt{crc_count} = 35 (\srcr{dot11.v}{876}{905}). \module{ht_sig_crc} implements $x^8 + x^2 + x + 1$ with initial value 0xFF and an inverted, bit-reversed output (\srcf{ht_sig_crc.v}). The checks and their order are in the state table (\cref{tab:orx-states}).
+\stagefield{Algorithm} The 3 L-SIG bytes are shifted into \sig{signal_bits}, first byte lowest (\srcr{dot11.v}{720}{724}). The fields and the 6 HT-SIG bytes are split as in \cref{tab:orx-sigfields}. Its bit numbers are those of \std{Figure 17-5} and \std{Figure 19-6}. The HT-SIG CRC runs over the 34 bits \sigfmt{ht_sig1[23:0]} and \sigfmt{ht_sig2[9:0]}, one bit per cycle, and is compared at \sigfmt{crc_count} = 35 (\srcr{dot11.v}{876}{905}). \module{ht_sig_crc} implements $x^8 + x^2 + x + 1$ with initial value 0xFF and an inverted, bit-reversed output (\srcf{ht_sig_crc.v}), the CRC of \std{19.3.9.4.4}. The checks and their order are in the state table (\cref{tab:orx-states}).
 
 {\small
 \begin{longtable}{@{}L{0.28}L{0.24}L{0.48}@{}}
@@ -416,7 +408,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Split an A-MPDU into MPDUs.
 
-\stagefield{Algorithm} \state{S_MPDU_DELIM} reads 4 bytes. The MPDU length is bits [7:4] of byte 0 and all of byte 1, 12 bits in total. Byte 2 is the delimiter CRC-8 over the first 16 bits, byte 3 must be 0x4E (\srcr{dot11.v}{1013}{1092}). A valid delimiter with a nonzero length starts the MPDU: header strobe, \port{pkt_len} set to the MPDU length, \state{S_DECODE_DATA}. A zero length moves to the next delimiter. An invalid delimiter moves 4 bytes on and tries again while at least 8 bytes of the A-MPDU remain. Otherwise it gives up: \port{fcs_out_strobe} with \port{fcs_ok} low and \port{ht_aggr_last} high. After each MPDU, \state{S_MPDU_PAD} skips the pad to the next 4-byte boundary (\srcr{dot11.v}{1074}{1081}, \srcr{dot11.v}{1148}{1164}). The remaining length starts at the HT-SIG LENGTH, and \port{ht_aggr_last} is set when no further delimiter fits (\srcr{dot11.v}{1036}{1043}).
+\stagefield{Algorithm} \state{S_MPDU_DELIM} reads 4 bytes. The MPDU length is bits [7:4] of byte 0 and all of byte 1, 12 bits in total. Byte 2 is the delimiter CRC-8 over the first 16 bits, and byte 3 must be 0x4E (\srcr{dot11.v}{1013}{1092}). \std{9.7.1} defines the delimiter. The 12 bits are its MPDU Length Low subfield, which holds the whole length in an HT PPDU. \std{9.7.2} defines the CRC. A valid delimiter with a nonzero length starts the MPDU: header strobe, \port{pkt_len} set to the MPDU length, \state{S_DECODE_DATA}. A zero length moves to the next delimiter. An invalid delimiter moves 4 bytes on and tries again while at least 8 bytes of the A-MPDU remain. Otherwise it gives up: \port{fcs_out_strobe} with \port{fcs_ok} low and \port{ht_aggr_last} high. After each MPDU, \state{S_MPDU_PAD} skips the pad to the next 4-byte boundary (\srcr{dot11.v}{1074}{1081}, \srcr{dot11.v}{1148}{1164}). The remaining length starts at the HT-SIG LENGTH, and \port{ht_aggr_last} is set when no further delimiter fits (\srcr{dot11.v}{1036}{1043}).
 
 \stagefield{Inputs} \port{byte_out}, \port{byte_out_strobe}, the HT-SIG LENGTH.
 
@@ -438,7 +430,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Check the frame check sequence of each PSDU or MPDU.
 
-\stagefield{Algorithm} CRC-32 with the IEEE 802.3 polynomial, one byte per strobe, over the bit-reversed data bytes including the FCS (\srcr{dot11.v}{339}{349}, \srcf{crc32.v}). The register is set to all ones when the state machine enters \state{S_DECODE_DATA} (\src{dot11.v}{338}). The FCS is correct when the register holds the residue 0xC704DD7B after the last byte (\src{dot11.v}{1131}, \src{common_params.v}{77}).
+\stagefield{Algorithm} CRC-32 with the IEEE 802.3 polynomial, one byte per strobe, over the bit-reversed data bytes including the FCS (\srcr{dot11.v}{339}{349}, \srcf{crc32.v}). The register is set to all ones when the state machine enters \state{S_DECODE_DATA} (\src{dot11.v}{338}). The FCS is correct when the register holds the residue 0xC704DD7B after the last byte (\src{dot11.v}{1131}, \src{common_params.v}{77}). \std{9.2.4.9} defines the FCS and gives this residue as the remainder of a correct frame.
 
 \stagefield{Inputs} \port{byte_out}, \port{byte_out_strobe} while in \state{S_DECODE_DATA} (\src{dot11.v}{337}).
 
@@ -460,7 +452,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Purpose} Tell \module{xpu} early how many OFDM symbols the PSDU has and how many bits are in the last one, for its decoding latency prediction (\srcr{phy_len_calculation.v}{3}{4}). \Cref{sec:orx-timing-ack} gives what \module{xpu} requires of it.
 
-\stagefield{Algorithm} $N_\mathrm{SYM} = \lceil (22 + 8\cdot\mathrm{LENGTH}) / N_\mathrm{DBPS} \rceil$ by repeated subtraction, one subtraction per cycle (\srcr{phy_len_calculation.v}{86}{114}). $N_\mathrm{DBPS}$ comes from a table indexed by \port{pkt_rate} (\srcr{phy_len_calculation.v}{28}{83}). The calculation starts in cycle $S$: the first cycle of \state{S_DECODE_DATA} after a legacy header, which is the cycle of the header strobe, or the first cycle after \state{S_CHECK_HT_SIG} without error (\src{phy_len_calculation.v}{94}).
+\stagefield{Algorithm} $N_\mathrm{SYM} = \lceil (22 + 8\cdot\mathrm{LENGTH}) / N_\mathrm{DBPS} \rceil$ by repeated subtraction, one subtraction per cycle (\srcr{phy_len_calculation.v}{86}{114}). This is $N_\mathrm{SYM}$ of \std{17.3.5.4}, and of \std{19.3.11.1} for HT with one BCC encoder and no STBC. $N_\mathrm{DBPS}$ comes from a table indexed by \port{pkt_rate} (\srcr{phy_len_calculation.v}{28}{83}). The calculation starts in cycle $S$: the first cycle of \state{S_DECODE_DATA} after a legacy header, which is the cycle of the header strobe, or the first cycle after \state{S_CHECK_HT_SIG} without error (\src{phy_len_calculation.v}{94}).
 
 \stagefield{Inputs} \sig{state}, \sig{old_state}, \sig{num_bits_to_decode}, \port{pkt_rate}.
 
@@ -486,7 +478,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \begin{equation*}
   \mathit{receiver\_rst} = \mathit{enable} \wedge \mathit{gate} \wedge (e_0 \vee e_1 \vee e_2 \vee e_3 \vee e_4),
 \end{equation*}
-with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ and $\mathit{gate} = \mathit{power\_trigger} \vee \neg\,\mathrm{reg1}[12]$ (\src{openofdm_rx.v}{150}, \src{openofdm_rx.v}{180}, \src{signal_watchdog.v}{125}). The reset reaches \module{dot11} without a register (\src{openofdm_rx.v}{214}). Events 3 and 4 are only true during a header strobe, which happens in \state{S_DECODE_DATA}, so \textit{enable} is 0 at that moment: \textbf{events 3 and 4 increment their counters but never reset the receiver}. Each event has a 22-bit counter of rising edges (\srcr{signal_watchdog.v}{212}{271}), read through \reg{30}.
+with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ and $\mathit{gate} = \mathit{power\_trigger} \vee \neg\,\mathrm{reg1}[12]$ (\src{openofdm_rx.v}{150}, \src{openofdm_rx.v}{180}, \src{signal_watchdog.v}{125}). The reset reaches \module{dot11} without a register (\src{openofdm_rx.v}{214}). Events 3 and 4 are only true during a header strobe, which happens in \state{S_DECODE_DATA}, so \textit{enable} is 0 at that moment. \textbf{Events 3 and 4 therefore increment their counters but never reset the receiver}. \todo{Whether events 3 and 4 are meant to reset the receiver. The driver comments say that packets outside the length limits end the reception early (\drvsrcr{hw_def.h}{260}{262}), but the enable condition at \src{openofdm_rx.v}{150} rules it out.} \module{rx_intf} and \module{xpu} apply length limits of their own, and neither resets \module{openofdm_rx}. \module{rx_intf} starts a DMA transfer only when $14 \le \mathit{pkt\_len}$ and \port{pkt_len} is at most its own \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf.v}{482}). The packet filter of \module{xpu} makes the same test with its own \sigfmt{slv_reg5[31:16]} and treats a packet that fails it as abnormal (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{162}, \hwsrc{ip/xpu/src/xpu.v}{620}). Each event has a 22-bit counter of rising edges (\srcr{signal_watchdog.v}{212}{271}), read through \reg{30}.
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.19}L{0.50}L{0.22}@{}}
@@ -516,22 +508,60 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
 
 \stagefield{Latency} Event 0 resets \module{dot11} at the second clock edge after \port{long_preamble_detected} (\cref{fig:orx-wave-fail}). Event 2 adds one register.
 
-\stagefield{Throughput} One sample per strobe, with no spacing needed: the running sums update on the strobe itself (\srcr{running_sum_dual_ch.v}{92}{99}).
+\stagefield{Throughput} One sample per strobe, with no spacing needed. The running sums update on the strobe itself (\srcr{running_sum_dual_ch.v}{92}{99}).
 
 \stagefield{Configuration} \regf{1}{12}, \regf{1}{13}, \regf{1}{16}, \regf{2}{23:16}, \regf{4}{15:12}, \regf{4}{31:16}, \regf{5}{9:4}, \reg{17}, \reg{18}, \reg{30}.
 
-\stagefield{Source} \srcf{signal_watchdog.v}, \srcf{running_sum_dual_ch.v}, \srcr{openofdm_rx.v}{168}{207}. \todo{Whether events 3 and 4 are meant to reset the receiver. The driver comments say that packets outside the length limits end the reception early (\drvsrcr{hw_def.h}{260}{262}), but the enable condition at \src{openofdm_rx.v}{150} rules it out.} \module{rx_intf} and \module{xpu} apply length limits of their own, and neither resets \module{openofdm_rx}. \module{rx_intf} starts a DMA transfer only when $14 \le \mathit{pkt\_len}$ and \port{pkt_len} is at most its own \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf.v}{482}). The packet filter of \module{xpu} makes the same test with its own \sigfmt{slv_reg5[31:16]} and treats a packet that fails it as abnormal (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{162}, \hwsrc{ip/xpu/src/xpu.v}{620}).
+\stagefield{Source} \srcf{signal_watchdog.v}, \srcf{running_sum_dual_ch.v}, \srcr{openofdm_rx.v}{168}{207}.
 
 % ---------------------------------------------------------------- FSM
 \subsection{Receive state machine}
 \label{sec:orx-fsm}
 
-\Cref{fig:orx-fsm} shows the state machine of \srcf{dot11.v} and \cref{tab:orx-states} describes each state. The state codes are in \srcr{common_params.v}{29}{45}. A reset forces \state{S_WAIT_POWER_TRIGGER} from any state (\srcr{dot11.v}{545}{613}), and an unknown code returns there as well (\srcr{dot11.v}{1181}{1185}).
+The receive state machine is the clocked block at \srcr{dot11.v}{544}{1188}, the only controller of the receiver. The stages process the samples. The state machine decides when each stage runs, what the decoder decodes, and what the decoded bytes mean. \Cref{fig:orx-fsm} and \cref{tab:orx-states} describe the states, \cref{sec:orx-fsm-walk} places them in the frame, \cref{sec:orx-fsm-jobs} lists what the decoder does in each, and \cref{sec:orx-fsm-ctrl} lists the signals between the state machine and the stages. The state codes are in \srcr{common_params.v}{29}{45}.
+
+\subsubsection{Responsibilities}
+\label{sec:orx-fsm-role}
+
+\begin{itemize}
+  \item \textbf{Acquisition:} Starts the preamble search on \sig{power_trigger}, and gives up when the power falls or the L-LTF is not found within 320 samples (states 0 to 2).
+  \item \textbf{Stage control:} Resets and enables \module{sync_short}, \module{sync_long}, the equalizer, \module{ofdm_decoder} and the CRC-8 at packet boundaries, and sets the mode flags \sig{short_gi}, \sig{ht_next}, \sig{ht_detected} and \sig{pkt_ht} (\cref{tab:orx-fsm-ctrl}).
+  \item \textbf{Decoder feed and setup:} Chooses in each state which copy of the equalizer output reaches the decoder, and sets the rate, the number of bits and the descrambler for each decoding job (\cref{tab:orx-decoder-jobs}).
+  \item \textbf{Parsing:} Reads the decoded bytes back from \port{byte_out}. The HT detection, the L-SIG and HT-SIG checks, the A-MPDU delimiter parser and the FCS compare (stages 8, 13, 14 and 15) are code of the state machine.
+  \item \textbf{Results:} Drives \port{demod_is_ongoing}, the header outputs, \port{ht_unsupport}, \port{fcs_out_strobe}, \port{fcs_ok}, \port{ht_aggr_last} and \sig{status_code}. \Cref{sec:orx-timing} gives the cycle in which each one changes.
+\end{itemize}
+
+The state machine does not process samples before the equalizer output, and it cannot stall or slow down a stage. It does not start on a new packet before it is back in \state{S_WAIT_POWER_TRIGGER}, because only \state{S_WAIT_POWER_TRIGGER} and \state{S_SYNC_SHORT} read \sig{power_trigger} (\srcr{dot11.v}{683}{687}), and only \state{S_SYNC_SHORT} reads \port{short_preamble_detected}.
+
+\subsubsection{How it advances}
+\label{sec:orx-fsm-advance}
+
+\begin{itemize}
+  \item \textbf{The datapath runs freely:} From the exit of \state{S_SYNC_SHORT} until \state{S_WAIT_POWER_TRIGGER} disables it, \module{sync_long} buffers the input and loads an FFT window whenever more than 88 samples past the window start have arrived (\src{dot11.v}{663}, \src{dot11.v}{630}, \src{sync_long.v}{447}). The equalizer and the decoder process what arrives. No stage waits for the state machine.
+  \item \textbf{Every state waits for a count:} Each state leaves after a number of strobes from a stage (\cref{tab:orx-fsm-events}) or after a fixed number of cycles. These strobes and \sig{num_ofdm_symbol} are the only information the state machine has about the position of the datapath in the frame.
+  \item \textbf{No time limit after acquisition:} \state{S_SYNC_SHORT} and \state{S_SYNC_LONG} give up on falling power or after 320 samples. From \state{S_DECODE_SIGNAL} on, a state ends only when its count is reached, when a check fails, or on a reset. The counts are always reached while the stages run. \module{sync_long} keeps loading windows while samples arrive, and \module{ofdm_decoder} keeps feeding constant input to the Viterbi decoder after the last of \sig{num_bits_to_decode} bits, so bytes keep arriving (\srcr{ofdm_decoder.v}{274}{284}).
+  \item \textbf{A stopped stage stops the state machine:} If a stage stops producing strobes, the state machine waits in its state until a reset (\cref{tab:orx-resets}). A comment at \src{ofdm_decoder.v}{76} reports one such case, a Viterbi decoder that froze and left the receiver in \state{S_DECODE_SIGNAL}, fixed there by holding the clock enable of the Viterbi decoder at 1. The watchdog resets the receiver only in states 0 to 3 (\cref{sec:orx-stage-watchdog}).
+  \item \textbf{A false header occupies the receiver:} A header that passes its checks with a wrong LENGTH keeps the state machine in \state{S_DECODE_DATA} until \port{byte_count} reaches \port{pkt_len}. During that time \port{demod_is_ongoing} stays high and no other packet is received.
+\end{itemize}
+
+\subsubsection{Reading the state machine code}
+\label{sec:orx-fsm-read}
+
+\begin{itemize}
+  \item Each cycle runs the branch of the current state once, while \sig{enable} is high, which the top level ties to 1 (\src{dot11.v}{614}, \src{openofdm_rx.v}{212}). A reset sets \state{S_WAIT_POWER_TRIGGER} and clears the registers (\srcr{dot11.v}{545}{613}). An unknown code returns to \state{S_WAIT_POWER_TRIGGER} (\srcr{dot11.v}{1181}{1185}).
+  \item A register keeps its value until a later state assigns it. Most control signals are set when one state is left and cleared in a later state, for example \port{pkt_header_valid_strobe} (\src{dot11.v}{776}, \src{dot11.v}{1110}). Read the set and clear points together (\cref{tab:orx-fsm-ctrl}).
+  \item When two assignments to one register happen in the same cycle, the later one in the source wins. In \state{S_SYNC_SHORT}, a short preamble in the cycle in which \sig{power_trigger} falls goes to \state{S_SYNC_LONG}, and \sig{sync_short_reset} stays set until \state{S_DECODE_SIGNAL} or \state{S_WAIT_POWER_TRIGGER} clears it (\srcr{dot11.v}{652}{666}, \src{dot11.v}{709}, \src{dot11.v}{622}). In \state{S_SYNC_LONG}, a long preamble in the cycle that passes the 320-sample limit goes to \state{S_DECODE_SIGNAL} (\srcr{dot11.v}{678}{705}).
+  \item \sig{old_state} is the state of the previous cycle (\src{dot11.v}{615}), and \sig{state_changed} is high in the first cycle of every state (\src{dot11.v}{293}). Logic outside the state machine uses them to detect transitions (\cref{tab:orx-fsm-users}).
+  \item \sig{timeout_counter} (\srcr{dot11.v}{141}{148}) and the \texttt{\$display} calls under \vdef{DEBUG_PRINT} are for debugging. They do not affect the state machine.
+\end{itemize}
+
+\subsubsection{States}
+\label{sec:orx-fsm-states}
 
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/statemachine}
-  \caption[Receive state machine of \sigfmt{dot11.v}]{Receive state machine of \sigfmt{dot11.v}. Blue states acquire and parse, green states carry data, orange states are errors. A circled number is a jump to that state.}
+  \caption[Receive state machine of \sigfmt{dot11.v}]{Receive state machine of \sigfmt{dot11.v}. Blue states acquire and parse, green states carry data, orange states are errors. Grey areas group the states into the phases of \cref{tab:orx-fsm-walk}. A circled number is a jump to that state.}
   \label{fig:orx-fsm}
 \end{figure}
 
@@ -566,6 +596,174 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
   \bottomrule
 \end{longtable}
 }
+
+\subsubsection{Where each state sits in the frame}
+\label{sec:orx-fsm-walk}
+
+\Cref{tab:orx-fsm-walk} follows one packet through the states. Window $k$ is the $k$-th window that \module{sync_long} loads into the FFT, counted from 0. Windows 0 and 1 are the two L-LTF copies, and each later window is one symbol (\cref{sec:orx-stage-fft}). \sig{num_ofdm_symbol} becomes $k+1$ when window $k$ has been loaded (\src{sync_long.v}{500}). The decoded bytes of a field arrive after the decoder latency, so the state that parses a field is often reached after the field has left the FFT.
+
+{\small
+\begin{longtable}{@{}L{0.15}L{0.10}L{0.12}L{0.63}@{}}
+  \caption{Fields of a packet and the states that handle them.}\label{tab:orx-fsm-walk}\\
+  \toprule
+  Field & Window & States & What happens \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Field & Window & States & What happens \\
+  \midrule
+  \endhead
+  \multicolumn{4}{@{}l}{\textit{Acquisition}} \\*
+  L-STF & -- & 0, 1 & \sig{power_trigger} starts the search, \port{short_preamble_detected} ends it. \module{sync_short} runs in every state (\src{dot11.v}{256}), and only \state{S_SYNC_SHORT} acts on its output. \\
+  L-LTF & 0, 1 & 2, 3 & \module{sync_long} finds the window and the CFO in \state{S_SYNC_LONG}, the only state in which it uses the shared \module{phase} module (\srcr{dot11.v}{228}{230}). On \port{long_preamble_detected} the state machine resets and enables the equalizer and the decoder, and sets up the L-SIG job. The two windows leave the FFT in \state{S_DECODE_SIGNAL} and give the channel estimate (stage 6). \\
+  \multicolumn{4}{@{}l}{\textit{Legacy header}} \\*
+  L-SIG & 2 & 3, 4 & Decoder job L-SIG. After 3 bytes, \state{S_CHECK_SIGNAL} checks the field in one cycle and goes to \state{S_SIGNAL_ERROR}, to \state{S_DETECT_HT} for RATE 6\,Mb/s, or to \state{S_DECODE_DATA} for any other RATE. \\
+  \multicolumn{4}{@{}l}{\textit{HT header}} \\*
+  Symbol after the L-SIG & 3 & 5 & Only for RATE 6\,Mb/s, the RATE that an HT packet puts in its L-SIG. The QBPSK test decides on the first 8 to 16 equalizer outputs of the window (stage 8). HT goes to \state{S_HT_SIGNAL}. Legacy goes to \state{S_DECODE_DATA}, and the window is the first data symbol. \\
+  HT-SIG & 3, 4 & 6, 7, 8 & Decoder job HT-SIG, 6 bytes. Then the CRC-8 over 36 cycles and the field checks. \\
+  HT-STF & 5 & 6, 7 or 9 & Not used. FFT bins do not reach the equalizer while the state is \state{S_HT_SIGNAL} or \state{S_CHECK_HT_SIG_CRC} and \sig{num_ofdm_symbol} is 6 (\src{dot11.v}{435}). If \state{S_CHECK_HT_SIG} still finds \sig{num_ofdm_symbol} at 5, \state{S_HT_STS} waits for the 64 bins instead, the equalizer processes them as a symbol, and the decoder input stays low (\srcr{dot11.v}{950}{951}, \srcr{dot11.v}{969}{978}). \\
+  HT-LTF & 6 & 10 & \sig{ht_next} is high, so the equalizer stores the next 64 bins as the HT channel estimate when it next waits for a symbol (\srcr{equalizer.v}{620}{631}). \state{S_HT_LTS} counts 64 FFT outputs and then sets up the data job. \\
+  \multicolumn{4}{@{}l}{\textit{Payload}} \\*
+  Data & 3 on (legacy), 7 on (HT) & 11, 12, 13 & Decoder job data. In an A-MPDU, \state{S_MPDU_DELIM}, \state{S_DECODE_DATA} and \state{S_MPDU_PAD} take turns on the same byte stream (stage 14). \\*
+  After the last symbol & -- & 12, 16 & The decoder keeps feeding constant input to the Viterbi decoder, so the last decoded bits and bytes keep coming (\srcr{ofdm_decoder.v}{279}{284}). \state{S_DECODE_DATA} ends when \port{byte_count} reaches \port{pkt_len}. \state{S_DECODE_DONE} then returns to state 0, or \state{S_MPDU_PAD} starts the next MPDU. \\
+  \bottomrule
+\end{longtable}
+}
+
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+\paragraph{Alignment assumptions:} The state machine and the datapath stay aligned only through the counts above. Three places depend on timing that the code does not check:
+
+\begin{itemize}
+  \item \textbf{QBPSK decision:} The test reads the equalizer output, and the decoder takes the copy delayed by 17 cycles, so the decision can still set the rotation of the first bin of the symbol. With the legacy subcarrier mask, the 16th data output of a symbol is bin 17, 16 cycles after bin 1 (\srcr{equalizer.v}{42}{53}). The latest legacy decision then switches the feed in the same cycle in which the delayed copy of bin 1 arrives (\srcr{dot11.v}{799}{823}). There is no spare cycle. One more cycle before the decision, or one less in the delay line, gives the decoder one rotated bin. This was derived from the RTL, not from a simulation.
+  \item \textbf{Start of the first symbol after the L-SIG:} \state{S_CHECK_SIGNAL} holds the decoder in reset until \state{S_DETECT_HT} or \state{S_DECODE_DATA} starts (\src{dot11.v}{740}, \src{dot11.v}{792}, \src{dot11.v}{1112}). \state{S_DETECT_HT} must therefore start before the equalizer outputs the first bin of window 3, and \state{S_DECODE_DATA} before the delayed copy of that bin arrives.
+  \item \textbf{HT-STF and HT-LTF:} The gate at \src{dot11.v}{435} drops the HT-STF only if the bins of window 5 leave the FFT before window 6 has been loaded, which depends on the FFT latency (stage 4) and on the backlog of \module{sync_long}. \state{S_CHECK_HT_SIG} must be reached before the first bin of window 6 reaches the equalizer, and either before window 5 is loaded or after its last bin has left the FFT. Otherwise HT-STF bins enter the HT channel estimate. The comment at \srcr{dot11.v}{946}{949} explains why there are two paths. At 100\,MHz the decoder needs more than 4\,\textmu s for an HT symbol, so the state machine can reach \state{S_CHECK_HT_SIG} after the HT-STF. \todo{The timing margins of the three alignment assumptions above at 100\,MHz: how many cycles before the first equalizer output of window 3 the state machine leaves \sigfmt{S_CHECK_SIGNAL}, and when \sigfmt{S_CHECK_HT_SIG} starts relative to the FFT output of windows 5 and 6. Not established from the code, because they depend on the FFT and decoder latencies. Log \sigfmt{state}, \sigfmt{num_ofdm_symbol}, \sigfmt{sync_long_out_strobe} and \sigfmt{equalizer_out_strobe} in \module{dot11_tb} for a legacy 6\,Mb/s vector and an HT vector.}
+\end{itemize}
+
+
+\subsubsection{Decoder jobs}
+\label{sec:orx-fsm-jobs}
+
+One \module{ofdm_decoder} decodes the L-SIG, the HT-SIG and the data, one after the other. \Cref{tab:orx-decoder-jobs} lists how the state machine sets it up for each job. \sig{ofdm_reset} clears the decoder between jobs (\cref{tab:orx-fsm-ctrl}). The delayed copy comes from a 17-cycle delay line on the equalizer output (\srcr{dot11.v}{463}{469}).
+
+{\small
+\begin{longtable}{@{}L{0.10}L{0.19}L{0.27}L{0.15}L{0.15}L{0.14}@{}}
+  \caption{Decoder jobs.}\label{tab:orx-decoder-jobs}\\
+  \toprule
+  Job & States & Decoder input & \sigfmt{pkt_rate} & Bits & Descramble \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Job & States & Decoder input & \sigfmt{pkt_rate} & Bits & Descramble \\
+  \midrule
+  \endhead
+  L-SIG & \state{S_DECODE_SIGNAL} & Equalizer output, not delayed (\srcr{dot11.v}{716}{718}) & 0x0B (\src{dot11.v}{691}) & 24 (\src{dot11.v}{693}) & No (\src{dot11.v}{692}) \\
+  HT test & \state{S_DETECT_HT} & Delayed, rotated by $-90^\circ$: $(I, Q) \to (Q, -I)$ (\srcr{dot11.v}{794}{797}). Not rotated from a legacy decision on (\srcr{dot11.v}{822}{823}). & L-SIG RATE, 0x0B (\src{dot11.v}{736}) & $22 + 8\cdot\mathrm{LENGTH}$ of the L-SIG (\src{dot11.v}{735}) & No. Yes from a legacy decision on (\src{dot11.v}{817}). \\
+  HT-SIG & \state{S_HT_SIGNAL} & Delayed, rotated (\srcr{dot11.v}{830}{833}) & 0x0B & 48 (\src{dot11.v}{811}) & No (\src{dot11.v}{812}) \\
+  Data & \state{S_MPDU_DELIM}, \state{S_DECODE_DATA}, \state{S_MPDU_PAD} & Delayed, not rotated (\srcr{dot11.v}{1009}{1011}, \srcr{dot11.v}{1114}{1116}, \srcr{dot11.v}{1152}{1154}) & L-SIG RATE (\src{dot11.v}{736}) or \texttt{\{1, MCS\}} (\src{dot11.v}{863}) & $22 + 8\cdot\mathrm{LENGTH}$ of the L-SIG or HT-SIG (\src{dot11.v}{735}, \src{dot11.v}{862}) & Yes (\src{dot11.v}{774}, \src{dot11.v}{817}, \src{dot11.v}{988}) \\*
+  None & Other states & \multicolumn{4}{L{0.71}@{}}{Strobe low. \state{S_WAIT_POWER_TRIGGER}, \state{S_CHECK_SIGNAL} and \state{S_CHECK_HT_SIG_CRC} clear it, and the states after them keep it low because they do not assign it (\src{dot11.v}{632}, \src{dot11.v}{746}, \src{dot11.v}{877}). \state{S_DECODE_DONE} does not assign it either, so the value of the last cycle of \state{S_DECODE_DATA} or \state{S_MPDU_DELIM} stays until \state{S_WAIT_POWER_TRIGGER} clears it.} \\
+  \bottomrule
+\end{longtable}
+}
+
+The decoder is not reset between \state{S_DETECT_HT} and the next job. The QBPSK decision changes only the bit count and the descrambler while the decoder is already working on the symbol. \sig{do_descramble} acts through a register at the decoder output (\src{ofdm_decoder.v}{287}, \src{ofdm_decoder.v}{314}), which the first decoded bit of the symbol reaches only after the deinterleaver and the Viterbi decoder (stages 10 and 11).
+
+\subsubsection{Signals between the state machine and the stages}
+\label{sec:orx-fsm-ctrl}
+
+\Cref{fig:orx-fsm-ctrl} shows the signals between the state machine and the stages. \Cref{tab:orx-fsm-ctrl} lists the control signals that the state machine drives, \cref{tab:orx-fsm-events} the inputs it waits for, and \cref{tab:orx-fsm-users} the logic outside the state machine that decodes \sig{state}. The ports that the state machine drives are in \cref{sec:orx-ports}, and the cycles in which they change in \cref{sec:orx-timing}.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_rx/fsmctrl}
+  \caption[Signals between the state machine and the stages]{Signals between the state machine and the stages. Arrows into the state machine are the inputs of \cref{tab:orx-fsm-events}, arrows out of it the control signals of \cref{tab:orx-fsm-ctrl}. The right column is logic outside the state machine that decodes \sigfmt{state} (\cref{tab:orx-fsm-users}). The input gate of the equalizer and the input selection of the shared \sigfmt{phase} module also decode \sigfmt{state}. Numbers are the stages of \cref{fig:orx-datapath}, not states. Stages 8, 13 and 14 are code inside the state machine and have no block of their own.}
+  \label{fig:orx-fsm-ctrl}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.23}L{0.30}L{0.25}@{}}
+  \caption{Control signals driven by the state machine.}\label{tab:orx-fsm-ctrl}\\
+  \toprule
+  Signal & Drives & Set & Cleared \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Signal & Drives & Set & Cleared \\
+  \midrule
+  \endhead
+  \sig{sync_short_reset} & \module{sync_short} reset (\src{dot11.v}{360}) & Leaving \state{S_SYNC_SHORT} on falling power, leaving \state{S_SYNC_LONG} (\src{dot11.v}{655}, \src{dot11.v}{680}, \src{dot11.v}{704}) & \state{S_WAIT_POWER_TRIGGER}, \state{S_DECODE_SIGNAL} (\src{dot11.v}{622}, \src{dot11.v}{709}) \\
+  \sig{sync_long_reset} & \module{sync_long} and \module{rot_after_fft} reset (\src{dot11.v}{375}, \src{dot11.v}{409}) & Leaving \state{S_SYNC_SHORT} for \state{S_SYNC_LONG} (\src{dot11.v}{662}) & First cycle of \state{S_SYNC_LONG} (\srcr{dot11.v}{671}{673}) \\
+  \sig{sync_long_enable} & \module{sync_long} enable (\src{dot11.v}{376}) & Leaving \state{S_SYNC_SHORT} for \state{S_SYNC_LONG} (\src{dot11.v}{663}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{630}) \\
+  \sig{equalizer_reset} & Equalizer reset (\src{dot11.v}{429}) & Leaving \state{S_SYNC_LONG} (\src{dot11.v}{699}) & First cycle of \state{S_DECODE_SIGNAL} (\srcr{dot11.v}{712}{714}) \\
+  \sig{equalizer_enable} & Equalizer enable (\src{dot11.v}{430}) & Leaving \state{S_SYNC_LONG} (\src{dot11.v}{698}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{631}) \\
+  \sig{ofdm_reset} & \module{ofdm_decoder} reset (\src{dot11.v}{473}) & Leaving \state{S_SYNC_LONG} and \state{S_DECODE_SIGNAL}, in \state{S_CHECK_HT_SIG_CRC} and \state{S_CHECK_HT_SIG}, leaving \state{S_HT_LTS} (\src{dot11.v}{695}, \src{dot11.v}{740}, \src{dot11.v}{878}, \src{dot11.v}{908}, \src{dot11.v}{989}) & \state{S_DECODE_SIGNAL}, \state{S_DETECT_HT}, \state{S_HT_SIGNAL}, \state{S_MPDU_DELIM}, \state{S_DECODE_DATA}, \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{710}, \src{dot11.v}{792}, \src{dot11.v}{828}, \src{dot11.v}{1007}, \src{dot11.v}{1112}, \src{dot11.v}{634}) \\
+  \sig{ofdm_enable} & \module{ofdm_decoder} enable (\src{dot11.v}{474}) & Leaving \state{S_SYNC_LONG} (\src{dot11.v}{696}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{633}) \\
+  \sig{ofdm_in_stb}, \sig{ofdm_in_i}, \sig{ofdm_in_q} & \module{ofdm_decoder} input (\srcr{dot11.v}{480}{481}) & Every cycle of a decoding state (\cref{tab:orx-decoder-jobs}) & Strobe: \state{S_WAIT_POWER_TRIGGER}, \state{S_CHECK_SIGNAL}, \state{S_CHECK_HT_SIG_CRC} \\
+  \sig{num_bits_to_decode} & \module{ofdm_decoder}, \module{phy_len_calculation} (\src{dot11.v}{486}, \src{dot11.v}{536}) & Per job (\cref{tab:orx-decoder-jobs}) & Only by a reset \\
+  \port{pkt_rate} & \module{ofdm_decoder}, \module{phy_len_calculation}, port (\src{dot11.v}{487}, \src{dot11.v}{537}) & Per job (\cref{tab:orx-decoder-jobs}) & Only by a reset \\
+  \sig{do_descramble} & \module{ofdm_decoder} (\src{dot11.v}{485}) & Start of the data job (\src{dot11.v}{774}, \src{dot11.v}{817}, \src{dot11.v}{988}) & \state{S_WAIT_POWER_TRIGGER}, leaving \state{S_SYNC_LONG}, HT decision (\src{dot11.v}{635}, \src{dot11.v}{692}, \src{dot11.v}{812}) \\
+  \sig{short_gi} & Guard interval skip of \module{sync_long}, \module{rot_after_fft} (\src{dot11.v}{383}, \src{dot11.v}{415}) & Copied from the HT-SIG in every cycle of \state{S_HT_LTS} (\src{dot11.v}{981}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{628}) \\
+  \sig{ht_next} & Equalizer, starts the HT channel estimate (\src{dot11.v}{436}) & Leaving \state{S_CHECK_HT_SIG} for \state{S_HT_LTS}, leaving \state{S_HT_STS} (\src{dot11.v}{953}, \src{dot11.v}{975}) & Leaving \state{S_HT_LTS} (\src{dot11.v}{986}) \\
+  \sig{ht_detected} & \module{rot_after_fft} (\src{dot11.v}{416}) & HT decision in \state{S_DETECT_HT} (\src{dot11.v}{814}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{626}) \\
+  \sig{pkt_ht} & Equalizer, subcarrier mask of the CSI output (\src{dot11.v}{437}, \srcr{equalizer.v}{217}{218}) & End of the HT-SIG CRC, pass or fail (\src{dot11.v}{892}) & \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{625}) \\
+  \sig{crc_reset} & \module{ht_sig_crc} reset (\src{dot11.v}{514}) & Before the HT-SIG CRC and before each delimiter (\src{dot11.v}{869}, \src{dot11.v}{991}, \src{dot11.v}{1024}, \src{dot11.v}{1058}, \src{dot11.v}{1160}) & Next cycle (\src{dot11.v}{879}, \src{dot11.v}{1006}), \state{S_WAIT_POWER_TRIGGER} (\src{dot11.v}{627}) \\*
+  \sig{crc_in}, \sig{crc_in_stb} & \module{ht_sig_crc} input (\srcr{dot11.v}{516}{517}) & One bit per cycle in \state{S_CHECK_HT_SIG_CRC}, the first two bytes of each delimiter in \state{S_MPDU_DELIM} (\srcr{dot11.v}{882}{889}, \srcr{dot11.v}{1084}{1101}) & Same lines \\
+  \bottomrule
+\end{longtable}
+}
+
+{\small
+\begin{longtable}{@{}L{0.27}L{0.21}L{0.22}L{0.30}@{}}
+  \caption{Inputs of the state machine.}\label{tab:orx-fsm-events}\\
+  \toprule
+  Input & From & Read in states & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Input & From & Read in states & Effect \\
+  \midrule
+  \endhead
+  \sig{power_trigger} & Stage 1 (\src{dot11.v}{292}) & 0, 1 (\src{dot11.v}{641}, \src{dot11.v}{652}) & Starts or ends the preamble search. \\
+  \port{short_preamble_detected} & \module{sync_short} (\src{dot11.v}{370}) & 1 (\src{dot11.v}{658}) & To \state{S_SYNC_LONG}. \\
+  \port{sample_in_strobe} & Port & 2 (\srcr{dot11.v}{675}{681}) & Counts toward the 320-sample limit. \\
+  \port{long_preamble_detected} & \module{sync_long} (\src{dot11.v}{396}) & 2 (\src{dot11.v}{689}) & To \state{S_DECODE_SIGNAL}. \\
+  \sig{equalizer_out}, \sig{equalizer_out_strobe} & Equalizer (\srcr{dot11.v}{451}{452}) & 3, 5 (\srcr{dot11.v}{716}{718}, \srcr{dot11.v}{799}{807}) & Decoder input in state 3. QBPSK counts in state 5. \\
+  \sig{eq_out_stb_delayed}, \sig{eq_out_i_delayed}, \sig{eq_out_q_delayed} & Delay line (\srcr{dot11.v}{463}{469}) & 5, 6, 11, 12, 13 & Decoder input. \\
+  \port{byte_out}, \port{byte_out_strobe} & \module{ofdm_decoder} (\srcr{dot11.v}{494}{495}) & 3, 6, 11, 12, 13 (\src{dot11.v}{720}, \src{dot11.v}{835}, \src{dot11.v}{1013}, \src{dot11.v}{1118}, \src{dot11.v}{1156}) & Header and delimiter bytes, data and pad byte counts. \\
+  \sig{sync_long_out_strobe} & \module{sync_long} (\src{dot11.v}{403}) & 9, 10 (\src{dot11.v}{970}, \src{dot11.v}{982}) & Counts 64 FFT outputs. \\
+  \sig{num_ofdm_symbol} & \module{sync_long} (\src{dot11.v}{404}) & 8 (\src{dot11.v}{950}) & Chooses \state{S_HT_STS} or \state{S_HT_LTS}. \\
+  \sig{crc_out} & \module{ht_sig_crc} (\src{dot11.v}{518}) & 7, 11 (\src{dot11.v}{893}, \src{dot11.v}{1019}) & HT-SIG CRC and delimiter CRC. \\*
+  \sig{pkt_fcs} & \module{crc32} (\src{dot11.v}{526}) & 12 (\src{dot11.v}{1131}) & FCS check. \\
+  \bottomrule
+\end{longtable}
+}
+
+States 4, 8, 14, 15 and 16 last one cycle, and \state{S_CHECK_HT_SIG_CRC} lasts 36. They wait for no input.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.47}L{0.31}@{}}
+  \caption{Logic outside the state machine that decodes the state.}\label{tab:orx-fsm-users}\\
+  \toprule
+  Logic & Condition & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Logic & Condition & Effect \\
+  \midrule
+  \endhead
+  Input of \module{phase} & \sig{state} is \state{S_SYNC_LONG} (\srcr{dot11.v}{228}{230}) & \module{sync_long} uses \module{phase}, otherwise the equalizer \\
+  Equalizer input gate & \sig{state} is \state{S_HT_SIGNAL} or \state{S_CHECK_HT_SIG_CRC}, and \sig{num_ofdm_symbol} is 6 (\src{dot11.v}{435}) & FFT bins do not reach the equalizer \\
+  FCS & \sig{state} is \state{S_DECODE_DATA}, and its first cycle (\srcr{dot11.v}{337}{338}) & CRC-32 takes bytes, and is reset \\
+  Watchdog enable & \sig{state} $\le$ \state{S_DECODE_SIGNAL}, that is codes 0 to 3, and \regf{1}{13} is 0 (\src{openofdm_rx.v}{150}, copy in \src{dot11_tb.v}{145}) & The watchdog can reset the receiver \\
+  Watchdog equalizer monitor & \sig{state} is \state{S_DECODE_SIGNAL} (\src{signal_watchdog.v}{114}) & Event 1 is evaluated \\
+  \module{phy_len_calculation} & \sig{old_state} is \state{S_CHECK_HT_SIG} and \sig{state} is not \state{S_HT_SIG_ERROR}, or \sig{state} is \state{S_DECODE_DATA} after \state{S_CHECK_SIGNAL} or \state{S_DETECT_HT} (\src{phy_len_calculation.v}{94}) & Starts the $N_\mathrm{SYM}$ calculation \\
+  CSI-over-noise RAM of \module{ofdm_decoder} & \sig{state} is \state{S_DECODE_SIGNAL} after \state{S_SYNC_LONG}, or \sig{old_state} is \state{S_CHECK_HT_SIG} and \sig{state} $>$ \state{S_CHECK_HT_SIG}, that is codes 9 to 16 (\src{ofdm_decoder.v}{103}, \src{ofdm_decoder.v}{121}, \srcr{ofdm_decoder.v}{240}{241}) & Resets the write address and the squaring stage \\
+  State history & \sig{state_changed} (\srcr{dot11.v}{161}{172}) & Shifts \sig{state} into \reg{20} \\*
+  Testbench dumps & Several \sig{state} values (\srcr{dot11_tb.v}{409}{539}) & Selects what \module{dot11_tb} writes \\
+  \bottomrule
+\end{longtable}
+}
+
+The watchdog enable and the CSI-over-noise reset compare state codes by order, not by equality. A state that is added or renumbered between the compared codes changes what they do.
 
 \subsection{Status codes}
 \label{sec:orx-status}
@@ -602,3 +800,18 @@ with $\mathit{enable} = (\mathit{state} \le 3) \wedge \neg\,\mathrm{reg1}[13]$ a
   \bottomrule
 \end{longtable}
 }
+
+\subsection{Constraints on a new or changed stage}
+\label{sec:orx-addstage}
+
+A stage that replaces or joins the datapath must keep these properties. The other stages, the state machine and the neighboring cores depend on them.
+
+\begin{itemize}
+  \item \textbf{Stream contract:} Data on a bus and a one-cycle strobe in aclk, I in the upper half. The state machine and the next stages count strobes. \state{S_HT_STS} and \state{S_HT_LTS} wait for 64 FFT strobes (\srcr{dot11.v}{970}{985}), the equalizer expects 64 bins per symbol, and the parsing states count byte strobes. A replacement must produce the same number of strobes per symbol.
+  \item \textbf{Per-packet reset and enable:} The existing instances take \texttt{reset | <stage>\_reset} and an enable from the state machine (\srcr{dot11.v}{358}{542}), and clear every counter on reset.
+  \item \textbf{Latency assumptions:} The HT decision uses the equalizer output while the decoder takes a copy delayed by 17 cycles (\srcr{dot11.v}{463}{469}). Several decisions use the FFT symbol count: the HT-STF gating (\src{dot11.v}{435}), the HT-STF skip (\srcr{dot11.v}{946}{955}) and the symbol classes of \module{rot_after_fft} (\srcr{rot_after_fft.v}{115}{147}). Extra latency between the FFT and the equalizer moves these boundaries (\cref{sec:orx-fsm-walk}). Extra latency anywhere before \port{fcs_out_strobe} also delays the ACK (\cref{sec:orx-timing-ack}), and extra cycles per sample or per symbol must fit the margins (\cref{sec:orx-budgets}).
+  \item \textbf{Shared resources:} \module{phase} serves \module{sync_long} in \state{S_SYNC_LONG} and the equalizer in every other state (\srcr{dot11.v}{224}{251}). Port A of \sigfmt{rot_lut} serves \module{sync_long} and \module{rot_after_fft} (\src{dot11.v}{194}). A new user needs its own instance.
+  \item \textbf{Downstream constants:} The demodulator constants (\srcr{demodulate.v}{26}{161}) and the watchdog small-output test $|x| \le 2$ (\srcr{signal_watchdog.v}{197}{198}) assume the current equalizer scale.
+  \item \textbf{Output contracts:} The neighboring cores assume the output behavior of \cref{tab:orx-impact}.
+  \item \textbf{Build files:} A new RTL file must be in the file list of \srcr[]{openofdm_rx.tcl}{276}{323}, which the standalone and the board flow both use (\cref{sec:orx-package}). A Xilinx IP needs an \file{.xci} in both \file{verilog/Xilinx/zynq/} and \file{verilog/Xilinx/zynquplus/}, an entry in that list, and its name in the \texttt{upgrade\_ip} and \texttt{export\_ip\_user\_files} lists (\srcr[]{openofdm_rx.tcl}{892}{893}).
+\end{itemize}

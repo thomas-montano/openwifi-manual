@@ -18,7 +18,7 @@ Paths are relative to \file{ip/xpu} of openwifi-hw.
   Path & Contents \\
   \midrule
   \endhead
-  \file{src/*.v} & RTL. The project uses the 20 files of \hwsrcr{ip/xpu/xpu.tcl}{248}{269}. \file{src/mv_avg.v} is not in that list and has no instance, only its unit test uses it. \\
+  \file{src/*.v} & RTL. The project uses the 20 files of \hwsrcr{ip/xpu/xpu.tcl}{248}{269}. \file{src/mv_avg.v} is not in that list and has no instance. Only its unit test uses it. \\
   \hwfile{ip/xpu/xpu.tcl} & Project creation and generated files. \\
   \file{unit_test/fifo_sample_delay/}, \file{unit_test/mv_avg/} & Unit tests of two helper modules (\cref{sec:xpu-tb}). \\
   \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared by all openwifi-hw cores: clock macros, board list, project wrapper. \\*
@@ -30,7 +30,7 @@ Paths are relative to \file{ip/xpu} of openwifi-hw.
 \subsection{Generated files}
 \label{sec:xpu-generated}
 
-\file{xpu.tcl} writes these files into \file{src/} each time it runs. None of them is in git, and openwifi-hw has no \file{.gitignore}, so they show as untracked files after a build.
+\file{xpu.tcl} writes these files into \file{src/} each time it runs. The repository does not track them, and no \file{.gitignore} in openwifi-hw covers \file{ip/xpu}, so git shows them as untracked files after a build.
 
 {\small
 \begin{longtable}{@{}L{0.30}L{0.70}@{}}
@@ -57,7 +57,7 @@ Paths are relative to \file{ip/xpu} of openwifi-hw.
 \end{warnbox}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\file{xpu.tcl} uses paths relative to \file{ip/xpu} (\hwsrc{ip/xpu/xpu.tcl}{54}, \hwsrc{ip/xpu/xpu.tcl}{102}, \hwsrc{ip/xpu/xpu.tcl}{107}), so start it from there, with \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
+\file{xpu.tcl} uses paths relative to \file{ip/xpu} (\hwsrc{ip/xpu/xpu.tcl}{54}, \hwsrc{ip/xpu/xpu.tcl}{102}, \hwsrc{ip/xpu/xpu.tcl}{107}), so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
 
 \begin{lstlisting}[style=shell]
 cd ip/xpu
@@ -101,7 +101,7 @@ cd boards/zed_fmcs2
 \begin{enumerate}
   \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/xpu_pre_def.v} with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define XPU\_<DEF>} per argument after \texttt{xpu} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}).
   \item \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with \sigfmt{NUM_CLK_PER_US} = 100 and \file{spi_command.v} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{67}), and copies them, the git revision and \file{ip_config/xpu_pre_def.v} into \file{ip/xpu/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}).
-  \item \hwfile{boards/package_ip_complex.tcl} sources \file{xpu.tcl} with the board name as only argument and packages the project as \texttt{user.org:user:xpu:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{xpu.tcl} rewrites \file{clock_speed.v} with its default of 100 and appends to the fresh copy of \file{xpu_pre_def.v}, so the board name is defined twice there.
+  \item \hwfile{boards/package_ip_complex.tcl} sources \file{xpu.tcl} with the board name as its only argument and packages the project as \texttt{user.org:user:xpu:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{xpu.tcl} rewrites \file{clock_speed.v} with its default of 100 and appends to the fresh copy of \file{xpu_pre_def.v}, so the board name is defined twice there.
 \end{enumerate}
 
 \subsection{Sub-IP}
@@ -149,14 +149,6 @@ There is no testbench for \module{xpu} as a whole. The simulation top of the pro
 \end{longtable}
 }
 
-\Needspace{9\baselineskip}% keep this lead-in with the block below
-To run a unit test, create its project from its own folder and run the simulation:
+The Tcl script in each test folder creates the project of the test in that folder, with the testbench as simulation top (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{354}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{239}). It does not run the simulation.
 
-\begin{lstlisting}[style=tcl]
-# Vivado Tcl console, working directory ip/xpu/unit_test/mv_avg
-source mv_avg_tb.tcl
-launch_simulation
-run all
-\end{lstlisting}
-
-The timing of \cref{sec:xpu-timing} is derived from the RTL. \todo{Confirm in simulation that \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe} for $n$ = 1 to 260 (\cref{tab:xpu-resp-milestones}), and the ACK timeouts of \cref{tab:xpu-ackrx}. No testbench exists for this. One must drive \module{xpu} with the receiver outputs of a frame addressed to \reg{30} and \reg{31}, with the driver register values.}
+The timing of \cref{sec:xpu-timing} is derived from the RTL. \todo{Confirm in simulation that \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe} for $n$ = 1 to 260 (\cref{tab:xpu-resp-milestones}), and the ACK timeouts of \cref{tab:xpu-ackrx}. No testbench exists for this. A testbench must drive \module{xpu} with the receiver outputs of a frame addressed to \reg{30} and \reg{31}, with the driver register values.}

@@ -4,14 +4,14 @@
 
 \sigfmt{openofdm_rx} is the receive PHY of openwifi. It takes one stream of 16-bit I and Q samples at 20 Msps from \module{rx_intf}, detects 802.11 OFDM packets, and decodes them to bytes. Along with the bytes it reports the header fields (rate, length, HT flags), the FCS result, and a PHY length estimate. For the side channel it exports the channel estimate, the equalized constellation and the CFO estimate.
 
-The core decodes every packet it can detect. It does no address filtering and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
+The core decodes every packet it can detect. It does no address filtering, and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
 
 The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers. \Cref{sec:orx-commits} lists the differences between the commit documented here and the commit that openwifi-hw pins.
 
 \subsection{Supported modes and rates}
 \label{sec:orx-modes}
 
-\Cref{tab:orx-rates} lists every rate the core decodes and the value it reports on \port{pkt_rate}. For legacy packets \port{pkt_rate}[3:0] holds the RATE field bits R1 to R4 of L-SIG with R1 in bit 0, as they leave the decoder. For HT packets \port{pkt_rate} is \texttt{\{1, MCS[6:0]\}}. The modulation follows \srcr{demodulate.v}{330}{352} and $N_\mathrm{DBPS}$ follows \srcr{phy_len_calculation.v}{28}{83}.
+\Cref{tab:orx-rates} lists every rate the core decodes and the value it reports on \port{pkt_rate}. For legacy packets \port{pkt_rate}[3:0] holds the RATE field bits R1 to R4 of L-SIG with R1 in bit 0, as they leave the decoder. \std{Table 17-6} writes the same codes from R1 to R4, so 6\,Mb/s is 1101 there and 1011 here. For HT packets \port{pkt_rate} is \texttt{\{1, MCS[6:0]\}}. The modulation follows \srcr{demodulate.v}{330}{352} and $N_\mathrm{DBPS}$ follows \srcr{phy_len_calculation.v}{28}{83}. Both agree with \std{Table 17-4} for the legacy rates and \std{Table 19-27} for the HT MCSs.
 
 {\small
 \begin{longtable}{@{}L{0.17}L{0.15}L{0.14}L{0.16}L{0.14}L{0.24}@{}}
@@ -47,27 +47,53 @@ The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers. \
 Supported features, with the RTL that implements them:
 
 \begin{itemize}
-  \item \textbf{L-SIG checks}: even parity, reserved bit zero, tail bits zero, and R4 set (\srcr{dot11.v}{745}{762}). A failed check ends the packet with \state{S_SIGNAL_ERROR}.
-  \item \textbf{HT detection} on the symbol after L-SIG, by counting equalized subcarriers with $|Q| \ge |I|$ (\srcr{dot11.v}{790}{825}).
-  \item \textbf{HT-SIG checks}: CRC-8, MCS at most 7, 20 MHz, reserved bit set, no STBC, BCC, no extension spatial streams, tail bits zero (\srcr{dot11.v}{876}{943}). Short GI is accepted (\srcr{dot11.v}{932}{935}).
-  \item \textbf{A-MPDU}: delimiter CRC-8 and signature 0x4E, zero-length delimiters, padding between MPDUs, one FCS result per MPDU, and \port{ht_aggr_last} on the last MPDU (\srcr{dot11.v}{1004}{1164}).
-  \item \textbf{Channel smoothing}: 3-subcarrier smoothing of the channel estimate. It applies to legacy packets, and to HT packets when the HT-SIG smoothing bit or \regf{1}{0} is set. \regf{1}{4} turns it off for both (\srcr{equalizer.v}{528}{583}, \srcr{equalizer.v}{744}{749}).
-  \item \textbf{Soft decoding}: 3-bit soft input to the Viterbi decoder, from LLRs weighted by $|H|^2/\sigma^2$ per subcarrier (\srcr{ofdm_decoder.v}{116}{149}, \srcr{demodulate.v}{509}{632}).
+  \item \textbf{L-SIG checks:} Even parity, reserved bit zero, tail bits zero, and R4 set (\srcr{dot11.v}{745}{762}). A failed check ends the packet with \state{S_SIGNAL_ERROR}. \std{17.3.4.4} defines these bits and says that a receiver ignores the reserved bit. This core rejects a packet that has it set.
+  \item \textbf{HT detection:} On the symbol after L-SIG, by counting equalized subcarriers with $|Q| \ge |I|$ (\srcr{dot11.v}{790}{825}). The HT-SIG is BPSK rotated by $90^\circ$, QBPSK (\std{19.3.9.4.3}).
+  \item \textbf{HT-SIG checks:} CRC-8, MCS at most 7, 20 MHz, reserved bit set, no STBC, BCC, no extension spatial streams, tail bits zero (\srcr{dot11.v}{876}{943}). Short GI is accepted (\srcr{dot11.v}{932}{935}). \std{19.3.9.4.3} defines the fields and \std{19.3.9.4.4} the CRC.
+  \item \textbf{A-MPDU:} Delimiter CRC-8 and signature 0x4E, zero-length delimiters, padding between MPDUs, one FCS result per MPDU, and \port{ht_aggr_last} on the last MPDU (\srcr{dot11.v}{1004}{1164}). \std{9.7} defines the A-MPDU format.
+  \item \textbf{Channel smoothing:} 3-subcarrier smoothing of the channel estimate. It applies to legacy packets, and to HT packets when the HT-SIG smoothing bit or \regf{1}{0} is set. \regf{1}{4} turns it off for both (\srcr{equalizer.v}{528}{583}, \srcr{equalizer.v}{744}{749}).
+  \item \textbf{Soft decoding:} 3-bit soft input to the Viterbi decoder, from LLRs weighted by $|H|^2/\sigma^2$ per subcarrier (\srcr{ofdm_decoder.v}{116}{149}, \srcr{demodulate.v}{509}{632}).
 \end{itemize}
 
 \subsection{Limitations}
 \label{sec:orx-limits}
 
 \begin{itemize}
-  \item \textbf{HT features outside the list above.} 40 MHz, MCS above 7, STBC, LDPC and extension spatial streams end in \state{S_HT_SIG_ERROR} with a pulse on \port{ht_unsupport} (\srcr{dot11.v}{912}{943}).
-  \item \textbf{No HT greenfield.} After the L-LTF the state machine always decodes an L-SIG (\srcr{dot11.v}{689}{705}), so a packet without L-SIG is not decoded.
-  \item \textbf{No 802.11b, 802.11ac or 802.11ax.} There is no DSSS or CCK receiver, and no VHT or HE signal field parser.
-  \item \textbf{One receive stream.} \port{sample_in} carries one antenna (\sigfmt{sample0} of \module{rx_intf}).
-  \item \textbf{Lengths.} L-SIG LENGTH has 12 bits, so a legacy PSDU is at most 4095 bytes. HT LENGTH, \port{pkt_len} and \port{byte_count} have 16 bits.
-  \item \textbf{Decoding speed at 100 MHz.} A comment in \srcr{dot11.v}{946}{949} states that at 100 MHz the core needs more than 4\,\textmu s to decode an HT symbol, and that the state machine skips the HT-STF to stay aligned with the data. \todo{The maximum sustained decoding rate at 100 MHz, and what happens when the 256-sample input buffer of \module{sync_long} (\src{sync_long.v}{47}, \srcr{sync_long.v}{251}{262}) is overrun by a long packet at MCS 7. The RTL has no overflow detection there. Not established from the code. Needs a long MCS 7 simulation.}
-  \item \textbf{Viterbi license.} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder, a licensed core. The openwifi wiki reports that a bitstream built with the evaluation license stops receiving after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
-  \item \textbf{Power trigger units.} The packet detector is gated by \port{rssi_half_db} from \module{xpu}. The core does not measure power itself, so the detection threshold depends on the RSSI calibration in \module{xpu} and in the driver (\drvsrcr{sdr.c}{203}{222}).
+  \item \textbf{HT features outside the list above:} 40 MHz, MCS above 7, STBC, LDPC and extension spatial streams end in \state{S_HT_SIG_ERROR} with a pulse on \port{ht_unsupport} (\srcr{dot11.v}{912}{943}).
+  \item \textbf{No HT greenfield:} After the L-LTF the state machine always decodes an L-SIG (\srcr{dot11.v}{689}{705}), so a packet without L-SIG, the HT-greenfield format of \std{19.3.9.5}, is not decoded.
+  \item \textbf{No 802.11b, 802.11ac or 802.11ax:} There is no DSSS or CCK receiver, and no VHT or HE signal field parser.
+  \item \textbf{One receive stream:} \port{sample_in} carries one antenna (\sigfmt{sample0} of \module{rx_intf}).
+  \item \textbf{Lengths:} L-SIG LENGTH has 12 bits, so a legacy PSDU is at most 4095 bytes. HT LENGTH, \port{pkt_len} and \port{byte_count} have 16 bits.
+  \item \textbf{Decoding speed at 100 MHz:} A comment in \srcr{dot11.v}{946}{949} states that at 100 MHz the core needs more than 4\,\textmu s to decode an HT symbol, and that the state machine then drops the HT-STF to stay aligned with the data (\cref{sec:orx-fsm-walk}). \todo{The maximum sustained decoding rate at 100 MHz, and what happens when the 256-sample input buffer of \module{sync_long} (\src{sync_long.v}{47}, \srcr{sync_long.v}{251}{262}) is overrun by a long packet at MCS 7. The RTL has no overflow detection there. Not established from the code. Needs a long MCS 7 simulation.}
+  \item \textbf{Viterbi license:} \module{viterbi_v7_0} is the Xilinx Viterbi Decoder, a licensed core. The openwifi wiki reports that a bitstream built with the evaluation license stops receiving after about two hours (\wiki{Troubleshooting}{Troubleshooting}).
+  \item \textbf{Power trigger units:} The packet detector is gated by \port{rssi_half_db} from \module{xpu}. The core does not measure power itself, so the detection threshold depends on the RSSI calibration in \module{xpu} and in the driver (\drvsrcr{sdr.c}{203}{222}).
 \end{itemize}
+
+\subsection{Gotchas}
+\label{sec:orx-gotchas}
+
+These traps can change a build, a register write or a packet result. The linked sections hold the details.
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.50}L{0.26}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Configuration & Program working register values after reset. Write both fields of \reg{2}. & \cref{sec:orx-init}, \cref{reg:orx-2} \\
+  Configuration & Do not select the old soft-bit method on boards that do not build it. Watchdog events 3 and 4 count but never reset the receiver. & \cref{reg:orx-4}, \cref{sec:orx-stage-watchdog} \\
+  Interface & Count payload bytes only after the header strobe. Sample \port{pkt_rate} on that strobe. & \cref{sec:orx-conventions} \\
+  Interface & \port{short_preamble_detected} is not gated by the receive state. An unsupported HT-SIG has no header strobe. & \cref{tab:orx-hdr-outcomes} \\
+  Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-package}, \cref{sec:orx-standalone} \\
+  Simulation & Add the carrier-frequency metadata line to every vector that lacks it. & \cref{sec:orx-vectors} \\
+  Source version & The pinned commit stores 4-bit state-history slices, not the 5-bit slices documented here. & \cref{tab:orx-commits} \\
+  RTL & The HT-STF skip depends on decoder progress. The FCS reset is asynchronous. & \cref{sec:orx-fsm}, \cref{sec:orx-reset} \\
+  Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
+  ACK timing & Every cycle added before \port{fcs_out_strobe} delays the ACK of \module{xpu}. Recalibrate its register 18 after the change. & \cref{sec:orx-timing-ack}, \cref{tab:orx-ack-changes} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
 \subsection{Position in the openwifi receive chain}
 \label{sec:orx-chain}

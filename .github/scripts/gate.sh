@@ -1,5 +1,5 @@
 #!/bin/sh
-# Automated part of the gate in AGENTS.md: check 1 (log) and the two
+# Automated part of the gate in AGENTS.md: check 1 (log) and the three
 # commands of check 2 (prose). Run it from the repository root after a
 # clean build. Coverage, citation and visual checks stay manual.
 # Keep the commands in step with "The gate" in AGENTS.md.
@@ -27,6 +27,14 @@ semis=$(awk 'FNR==1{inl=0} /\\begin\{lstlisting\}/{inl=1} /\\end\{lstlisting\}/{
 if [ -n "$semis" ]; then
   echo "semicolons in prose:"
   echo "$semis"
+  fail=1
+fi
+
+# run-in labels that end with a period
+labels=$(grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapters --include=*.tex)
+if [ -n "$labels" ]; then
+  echo "run-in labels that end with a period:"
+  echo "$labels"
   fail=1
 fi
 

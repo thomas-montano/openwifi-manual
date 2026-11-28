@@ -1,8 +1,10 @@
 % Receive state machine of dot11.v (states in common_params.v:29-45,
 % transitions in dot11.v:620-1186). A circled number is a connector to
 % that state. A reset (s00_axi_aresetn low, slv_reg0[0], or the watchdog)
-% forces state 0 from any state.
-\begin{tikzpicture}[x=1.09cm,y=1cm,font=\scriptsize,
+% forces state 0 from any state. The grey areas group the states into the
+% phases of tab:orx-fsm-walk. s11, s13 and the connectors c11 and c12 sit so
+% that no label crosses a band edge.
+\begin{tikzpicture}[x=1.065cm,y=1cm,font=\scriptsize,
   st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=22mm,
              minimum height=8mm,inner sep=1.5pt,font=\tiny\ttfamily},
   err/.style={st,fill=owfillc},
@@ -20,11 +22,11 @@
 \node[err] (s14) at (13.2,1.9) {\textbf{14}\\SIGNAL\_ERROR};
 % row -2
 \node[dat] (s16) at (0,-2)    {\textbf{16}\\DECODE\_DONE};
-\node[dat] (s13) at (3.3,-2)  {\textbf{13}\\MPDU\_PAD};
+\node[dat] (s13) at (3.0,-2)  {\textbf{13}\\MPDU\_PAD};
 \node[dat] (s12) at (6.6,-2)  {\textbf{12}\\DECODE\_DATA};
 \node[st]  (s5)  at (13.2,-2) {\textbf{5}\\DETECT\_HT};
 % row -4
-\node[dat] (s11) at (3.3,-4)  {\textbf{11}\\MPDU\_DELIM};
+\node[dat] (s11) at (3.0,-4)  {\textbf{11}\\MPDU\_DELIM};
 \node[st]  (s10) at (6.6,-4)  {\textbf{10}\\HT\_LTS};
 \node[st]  (s8)  at (9.9,-4)  {\textbf{8}\\CHECK\_HT\_SIG};
 \node[st]  (s6)  at (13.2,-4) {\textbf{6}\\HT\_SIGNAL};
@@ -61,13 +63,29 @@
 \draw[tr] (s10) -- node[lbl,right=2pt]{not\\aggregated} (s12);
 \draw[tr] (s10) -- node[lbl,above=1pt]{aggregated} (s11);
 % A-MPDU and data
-\draw[tr] (s11.north east) -- node[lbl,pos=0.5,anchor=east,xshift=-2.5mm]{valid\\delimiter} (s12.south west);
+\draw[tr] (s11.north east) -- node[lbl,pos=0.55,anchor=east,xshift=-4.5mm]{valid\\delimiter} (s12.south west);
 \draw[tr] ([xshift=-3mm]s11.south) .. controls +(-0.1,-0.6) and +(0.1,-0.6) .. node[lbl,below=1pt]{empty or bad delimiter} ([xshift=3mm]s11.south);
-\node[con] (c11) at (0.5,-4) {16};
+\node[con] (c11) at (0.2,-4) {16};
 \draw[tr] (s11) -- node[lbl,above=2pt]{bad, under\\8 bytes left} (c11);
 \draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes\\remain} (s13);
 \draw[tr] (s13) -- node[lbl,left=2pt]{padding\\skipped} (s11);
-\node[con] (c12) at (6.6,-1.0) {16};
+\node[con] (c12) at (6.6,-1.05) {16};
 \draw[tr] (s12.north) -- node[lbl,right=3pt]{last byte} (c12);
 \draw[tr] (s16) -- (s0);
+
+% phase bands, drawn behind the states
+\begin{scope}[on background layer]
+  \tikzset{band/.style={fill=black!4,draw=black!25,rounded corners=3pt},
+           bl/.style={font=\tiny\itshape,text=owgrey,inner sep=1pt}}
+  \draw[band] (-1.12,-0.52) rectangle (7.75,2.1);
+  \node[bl,anchor=north west] at (-1.02,2.05) {Acquisition};
+  \draw[band] (8.75,-0.52) rectangle (14.37,2.45);
+  \node[bl,anchor=north west] at (8.85,2.4) {Legacy header};
+  \draw[band] (12.0,-1.35) -- (14.37,-1.35) -- (14.37,-7.45) -- (4.85,-7.45)
+    -- (4.85,-4.5) -- (5.45,-4.5) -- (5.45,-3.48) -- (12.0,-3.48) -- cycle;
+  \node[bl,anchor=south west] at (4.95,-7.4) {HT header};
+  \draw[band] (-1.12,-0.7) -- (7.95,-0.7) -- (7.95,-3.36) -- (4.15,-3.36)
+    -- (4.15,-5.6) -- (-1.12,-5.6) -- cycle;
+  \node[bl,anchor=south west] at (-1.02,-5.55) {Payload};
+\end{scope}
 \end{tikzpicture}

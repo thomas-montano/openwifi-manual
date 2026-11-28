@@ -1,4 +1,9 @@
-% Revision history, shared by all IP core chapters. One row per edition, newest first.
+% Revision history, shared by all IP core chapters. One row per official
+% release, newest first. Change it only when a release is made, never for
+% work between releases. Until the first release the table holds one
+% placeholder row. At a release, the Edition cell of the new row starts with
+% the tag, as in "v1.0, 5 December 2026". CI refuses to release a tag that no
+% row names.
 \chapter{Revision history}
 \label{app:revisions}
 
@@ -8,8 +13,7 @@
   Edition & Source commits & Changes \\
   \midrule
   \endhead
-  27 November 2026 & unchanged & Chapter 2, \texttt{xpu}. ACK timing contract in \cref{sec:orx-timing-ack}. \\
-  25 November 2026 & openofdm \texttt{\OfdmCommitShort}, openwifi-hw \texttt{\HwCommitShort}, openwifi \texttt{\DrvCommitShort} & First edition. Chapter 1, \sigfmt{openofdm_rx}. \\
+  Initial release & openofdm \texttt{\OfdmCommitShort}, openwifi-hw \texttt{\HwCommitShort}, openwifi \texttt{\DrvCommitShort} & Initial release. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

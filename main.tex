@@ -179,6 +179,8 @@
 \newcommand*{\DrvCommit}{c721b67d727db8f13f8952aec62bf5d8e6e8e75c}
 \newcommand*{\DrvCommitShort}{c721b67}
 \newcommand*{\WikiURL}{https://thomas-montano.github.io/OpenWifi-Wiki}
+% The edition of the 802.11 standard that \std cites.
+\newcommand*{\StdEdition}{802.11-2024}
 
 % ---------------------------------------------------------------- macros
 % \sigfmt{name}: typewriter name that stays on one line where possible.
@@ -190,7 +192,7 @@
 %     only as a last resort (penalty \c__owm_long_penalty_int), so that it
 %     fits a table column narrower than the name.
 % \emergencystretch above lets TeX loosen a line of short names instead.
-% A short name wider than its table column gives an overfull box: widen the
+% A short name wider than its table column gives an overfull box. Widen the
 % column or reword the cell. Do not lower \c__owm_short_len_int.
 \ExplSyntaxOn
 \tl_new:N \l__owm_fmt_tl
@@ -266,11 +268,21 @@
 \NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
 \NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
 \NewDocumentCommand{\wiki}{mm}{\href{\WikiURL/#1/}{#2}}
+% \std{locator}: a citation of IEEE Std 802.11-2024 (\StdEdition). The locator
+% is a subclause, table or figure number as the standard prints it, for
+% example \std{17.3.5.5}, \std{Table 17-6} or \std{Clause 19}. It prints
+% "802.11-2024, 17.3.5.5". The standard is not public, so there is no link.
+% A line can break after the comma, never inside the edition or the locator.
+\NewDocumentCommand{\std}{m}{\mbox{\StdEdition,} \mbox{#1}}
+% \wikihome: the address of the openwifi wiki, printed in full and linked,
+% so that a reader of a printed copy can type it. Use it once, in the front
+% matter. Link to single pages with \wiki.
+\newcommand*{\wikihome}{\expandafter\url\expandafter{\WikiURL/}}
 
 % Stage template. Every processing stage uses these fields in this order:
 % Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput,
-% Configuration, Source.
-\newcommand{\stagefield}[1]{\par\smallskip\noindent\textbf{#1.}\enspace}
+% Configuration, Source. The macro adds the colon after the field name.
+\newcommand{\stagefield}[1]{\par\smallskip\noindent\textbf{#1:}\enspace}
 
 % Open questions. \todo{what is unknown, where you looked} prints a linked
 % marker and adds the full text to the Open questions appendix automatically.
@@ -289,6 +301,13 @@
   \hyperlink{toq:\thetodo}{\color{owtodo}\textbf{[Q\thetodo]}}%
   \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\hypertarget{toq:\thetodo}{}\protect\textbf{Q\thetodo.}\enspace #1}%
 }
+
+% \owrelease: the release tag, for example v1.0. CI defines it before
+% main.tex is read when it builds a pushed tag v*, with
+% latexmk -usepretex='\def\owrelease{v1.0}'. Every other build leaves it
+% empty, and the title page then says "Draft".
+\providecommand*{\owrelease}{}
+\newcommand*{\owreleaseline}{\ifx\owrelease\empty Draft, not a release\else Release \owrelease\fi}
 
 % \owtoday: the date of the compile run as day, month name and year, for
 % example 5 March 2027. Used on the title page.
@@ -335,6 +354,8 @@
     openwifi-hw at \texttt{\HwCommitShort} pins the \texttt{ip/openofdm\_rx} submodule to \texttt{\OfdmPinCommitShort}, an ancestor of \texttt{\OfdmCommitShort}. \Cref{sec:orx-commits} lists the differences.
   \end{minipage}
   \vfill
+  {\small\bfseries \owreleaseline\par}
+  \vspace{1mm}
   {\small Written \owtoday\par}
   \vspace{3mm}
   {\footnotesize \textcopyright\ 2026 Thomas Montano. Licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. Code excerpts quoted from openofdm (Apache 2.0) and openwifi-hw (AGPL 3.0) keep the licenses of those repositories.\par}

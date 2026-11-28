@@ -10,30 +10,58 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
 \label{sec:xpu-modes}
 
 \begin{itemize}
-  \item \textbf{Signal level.} \port{rssi_half_db} in 0.5\,dB steps from the I/Q amplitude and the AD9361 gain, once per sample (\hwsrc{ip/xpu/src/rssi.v}{103}). It gates the packet detector of \module{openofdm_rx} and drives the clear channel assessment (\cref{sec:xpu-stage-rssi}).
-  \item \textbf{MAC header parsing.} Frame control, duration, three addresses, sequence control, QoS control and the Block ACK fields, taken from the receiver byte stream by \port[orx]{byte_count} (\cref{sec:xpu-stage-parse}).
-  \item \textbf{Frame filtering.} Drops frames before DMA according to the \texttt{mac80211} filter flags (\cref{sec:xpu-stage-filter}).
-  \item \textbf{Clear channel assessment and NAV.} Physical carrier sense from the signal level, the receiver state and the own transmission, and virtual carrier sense from the Duration field (\cref{sec:xpu-stage-cca}, \cref{sec:xpu-stage-nav}).
-  \item \textbf{DCF backoff.} DIFS, EIFS, slot time and a random backoff with a contention window per transmit queue (\cref{sec:xpu-stage-backoff}).
-  \item \textbf{Responses.} ACK, CTS to an RTS, and Block ACK after an A-MPDU or a Block ACK Request, started a fixed time after \port[orx]{fcs_out_strobe} (\cref{sec:xpu-stage-txctl}, \cref{sec:xpu-timing-resp}).
-  \item \textbf{ACK reception and retransmission.} After each own frame that needs an ACK, a timeout on the header and on the FCS of the ACK, then a retransmission through the backoff (\cref{sec:xpu-timing-ackrx}).
-  \item \textbf{Transmit tracking.} Baseband and RF activity of the own transmission, the receive mute during transmission, and the TX LO switching of the AD9361 over SPI (\cref{sec:xpu-stage-txon}, \cref{sec:xpu-stage-spi}).
-  \item \textbf{TSF timer and time slices.} A 64-bit microsecond counter, and four periodic time windows that enable the four transmit queues of \module{tx_intf} (\cref{sec:xpu-stage-tsf}, \cref{sec:xpu-stage-slice}).
+  \item \textbf{Signal level:} \port{rssi_half_db} in 0.5\,dB steps from the I/Q amplitude and the AD9361 gain, once per sample (\hwsrc{ip/xpu/src/rssi.v}{103}). It gates the packet detector of \module{openofdm_rx} and drives the clear channel assessment (\cref{sec:xpu-stage-rssi}).
+  \item \textbf{MAC header parsing:} Frame control, duration, three addresses, sequence control, QoS control and the Block ACK fields, taken from the receiver byte stream by \port[orx]{byte_count} (\cref{sec:xpu-stage-parse}).
+  \item \textbf{Frame filtering:} Drops frames before DMA according to the \texttt{mac80211} filter flags (\cref{sec:xpu-stage-filter}).
+  \item \textbf{Clear channel assessment and NAV:} Physical carrier sense from the signal level, the receiver state and the transmit activity, and virtual carrier sense from the Duration field (\cref{sec:xpu-stage-cca}, \cref{sec:xpu-stage-nav}).
+  \item \textbf{DCF backoff:} DIFS, EIFS, slot time and a random backoff with a contention window per transmit queue (\cref{sec:xpu-stage-backoff}).
+  \item \textbf{Responses:} ACK, CTS to an RTS, and Block ACK after an A-MPDU or a Block ACK Request, started a fixed time after \port[orx]{fcs_out_strobe} (\cref{sec:xpu-stage-txctl}, \cref{sec:xpu-timing-resp}).
+  \item \textbf{ACK reception and retransmission:} After each transmitted frame that needs an ACK, a timeout on the header and on the FCS of the ACK, then a retransmission through the backoff (\cref{sec:xpu-timing-ackrx}).
+  \item \textbf{Transmit tracking:} Baseband and RF activity of each transmission, the receive mute during transmission, and the TX LO switching of the AD9361 over SPI (\cref{sec:xpu-stage-txon}, \cref{sec:xpu-stage-spi}).
+  \item \textbf{TSF timer and time slices:} A 64-bit microsecond counter, and four periodic time windows that enable the four transmit queues of \module{tx_intf} (\cref{sec:xpu-stage-tsf}, \cref{sec:xpu-stage-slice}).
 \end{itemize}
 
 \subsection{Limitations}
 \label{sec:xpu-limits}
 
 \begin{itemize}
-  \item \textbf{Fixed response rate.} ACK, CTS and Block ACK go out at the rate in \regf{26}{19:16}, which the driver sets to 6\,Mb/s, whatever the rate of the frame they answer (\hwsrc{ip/xpu/src/tx_control.v}{259}, \drvsrc[driver/xpu/]{xpu.c}{330}). The Duration field of a CTS or a fragment ACK subtracts the air time of a 14-byte frame at 6\,Mb/s, 44\,\textmu s, in every case (\hwsrc{ip/xpu/src/tx_control.v}{262}).
-  \item \textbf{No AIFS.} \sig{aifs} is tied to 0 and not connected (\hwsrc{ip/xpu/src/xpu.v}{384}). Every queue waits DIFS, SIFS plus two slots (\hwsrcr{ip/xpu/src/csma_ca.v}{143}{144}). Only the contention window differs per queue.
-  \item \textbf{One response delay per band.} The SIFS wait is one register value per band, corrected by a fixed model of the receiver decoding time (\cref{sec:xpu-timing-resp}). A receiver change that alters the decoding time needs a recalibration.
-  \item \textbf{Two bands only.} Only band code 1 (2.4\,GHz) selects the 2.4\,GHz values of slot time, SIFS and the ACK timeouts. Every other code of \regf{4}{19:16} uses the 5\,GHz values (\hwsrcr{ip/xpu/src/xpu.v}{333}{343}).
-  \item \textbf{One address.} One MAC address (\reg{30}, \reg{31}) and one BSSID (\reg{28}, \reg{29}).
-  \item \textbf{Filter flags.} \texttt{FIF\_FCSFAIL} and \texttt{FIF\_PLCPFAIL} are not supported (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{75}{76}). Frames with a wrong FCS reach the processor or not according to the other flags, and \module{rx_intf} marks them with the FCS result.
-  \item \textbf{Block ACK.} One compressed 64-bit bitmap built from a 128-entry history indexed by bits [6:0] of the sequence number (\hwsrc{ip/xpu/src/tx_control.v}{132}, \hwsrc{ip/xpu/src/tx_control.v}{319}).
-  \item \textbf{No top-level testbench.} Only two helper modules have unit tests (\cref{sec:xpu-tb}).
+  \item \textbf{Fixed response rate:} ACK, CTS and Block ACK go out at the rate in \regf{26}{19:16}, which the driver sets to 6\,Mb/s, whatever the rate of the frame they answer (\hwsrc{ip/xpu/src/tx_control.v}{259}, \drvsrc[driver/xpu/]{xpu.c}{330}). The Duration field of a CTS or a fragment ACK subtracts the air time of a 14-byte frame at 6\,Mb/s, 44\,\textmu s, in every case (\hwsrc{ip/xpu/src/tx_control.v}{262}).
+  \item \textbf{No AIFS:} \sig{aifs} is tied to 0 and not connected (\hwsrc{ip/xpu/src/xpu.v}{384}). Every queue waits DIFS, which is SIFS plus two slots (\hwsrcr{ip/xpu/src/csma_ca.v}{143}{144}). Only the contention window differs per queue.
+  \item \textbf{One response delay per band:} The SIFS wait is one register value per band, corrected by a fixed model of the receiver decoding time (\cref{sec:xpu-timing-resp}). A receiver change that alters the decoding time needs a recalibration.
+  \item \textbf{Two bands only:} Only band code 1 (2.4\,GHz) selects the 2.4\,GHz values of slot time, SIFS and the ACK timeouts. Every other code of \regf{4}{19:16} uses the 5\,GHz values (\hwsrcr{ip/xpu/src/xpu.v}{333}{343}).
+  \item \textbf{One address:} One MAC address (\reg{30}, \reg{31}) and one BSSID (\reg{28}, \reg{29}).
+  \item \textbf{Filter flags:} \texttt{FIF\_FCSFAIL} and \texttt{FIF\_PLCPFAIL} are not supported (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{75}{76}). Frames with a wrong FCS reach the processor or not according to the other flags, and \module{rx_intf} marks them with the FCS result.
+  \item \textbf{Block ACK:} One compressed 64-bit bitmap built from a 128-entry history indexed by bits [6:0] of the sequence number (\hwsrc{ip/xpu/src/tx_control.v}{132}, \hwsrc{ip/xpu/src/tx_control.v}{319}).
+  \item \textbf{No top-level testbench:} Only two helper modules have unit tests (\cref{sec:xpu-tb}).
 \end{itemize}
+
+\subsection{Gotchas}
+\label{sec:xpu-gotchas}
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.56}L{0.24}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Configuration & Write working values to \reg{5}, \reg{7}, \reg{16}, \reg{17}, \reg{18} and \reg{27} after reset. & \cref{sec:xpu-init} \\
+  Configuration & \regf{11}{4} stops ACK and CTS, but not Block ACK. & \hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{351} \\
+  Configuration & Keep \regf{5}{15:8} below one slot. & \cref{reg:xpu-5} \\
+  Response timing & Keep $W$ in \reg{18} at 32 or more. Recalibrate it after any latency change in the receive or transmit path. & \cref{tab:xpu-wlimits}, \cref{sec:xpu-ackmeasure} \\
+  Response timing & The correction $r$ assumes one decoded bit per cycle at 100\,MHz. A receiver with another decoding rate, or a clock other than 100\,MHz, needs a new factor in place of $25/256$ at \hwsrc{ip/xpu/src/xpu.v}{337}. \sigfmt{NUM_CLK_PER_US} scales the cycle counts but not this factor. & \cref{sec:xpu-timing-resp} \\
+  TSF & The load happens on the falling edge of \regf{3}{31}, not the rising edge the comments name. The two halves are not read atomically. & \cref{reg:xpu-2}, \cref{reg:xpu-58} \\
+  Time slices & Every AXI write to any \texttt{xpu} register reloads the slice values of the queues named in [21:20] of \reg{20} to \reg{22}. & \cref{reg:xpu-20} \\
+  Filter & States 1 to 3 have no timeout. A frame that ends before its addresses are parsed leaves the filter waiting, and the next frame skips the length check. & \cref{sec:xpu-fsm-filter} \\
+  Parser & The parser also takes HT-SIG and delimiter bytes, which raise \port{FC_DI_valid} before or at the header strobe. & \cref{sec:xpu-conventions} \\
+  Backoff & A suspended backoff resumes without a new DIFS when the channel becomes idle. & \cref{tab:xpu-backoffstates} \\
+  Block ACK & The TID is in the fragment number bits of word 4. & \cref{tab:xpu-respwords} \\
+  Block ACK & \reg{12} is not written by the driver, so the 128-entry history is never cleared. & \cref{reg:xpu-12} \\
+  Build & Delete \file{src/xpu_pre_def.v} before a standalone run. & \cref{sec:xpu-standalone} \\*
+  Integration & \file{ip/openwifi_ip.tcl} does not match \file{xpu.v}. Use the board \file{system.bd}. & \cref{sec:xpu-chain} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
 \subsection{Position in openwifi}
 \label{sec:xpu-chain}

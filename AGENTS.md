@@ -4,26 +4,68 @@ Guidance for AI agents working on the openwifi FPGA Reference Manual. `CLAUDE.md
 
 ## What this project is
 
-This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core and follows the layout of a vendor IP product guide (AMD/Xilinx PG, Arm TRM). The first chapter covers `openofdm_rx`, the 802.11a/g/n OFDM receiver. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf`, `xpu` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
+This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core and follows the layout of a vendor IP product guide (AMD/Xilinx PG, Arm TRM). Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, and chapter 2 covers `xpu`, the real-time MAC. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
 
-- **This folder is a git repository.** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload or share only when the user asks.
+- **This folder is a git repository:** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload or share only when the user asks.
 
 ### Readers and the test of success
 
 The manual serves two readers:
 
-- A new engineer who needs to know what a core does, where it sits in openwifi, how a packet moves through it, and how to simulate it.
+- A new engineer who needs to know what a core does, where it sits in openwifi, how a packet moves through it, and what its testbench needs and produces. The wiki walks this reader through a first build and simulation.
 - An experienced engineer who changes or extends a core. This reader needs exact interfaces, register fields, timing, fixed-point formats, latency and throughput budgets, and where in the RTL to make the change.
 
-The test is this: an engineer with a specific question finds the answer in under a minute. Typical questions are "what does register 3 control?", "when does `pkt_header_valid` assert relative to the SIGNAL field?", "how many cycles can I add before the ACK is late?" and "how do I add a register?". Write for lookup, not for reading from start to end.
+The test is whether an engineer with a specific question finds the answer in under a minute. Typical questions are "what does register 3 control?", "when does `pkt_header_valid` assert relative to the SIGNAL field?", "how many cycles can I add before the ACK is late?" and "how do I add a register?". Write for lookup, not for reading from start to end.
 
 ### Complete, not verbose
 
 The manual holds every fact a developer needs, and nothing that slows down finding it. Both halves are requirements.
 
-- **Complete.** A reader never needs the RTL to answer a question about the ports, registers, states, timing, number formats, budgets, build or change procedures of a core. Where the manual cannot answer, an open question says so. Read the source in full so that gaps are found, not guessed.
-- **Not verbose.** State each fact once, in the shortest form that is still exact. A table row beats a sentence, and a sentence beats a paragraph. Cut sentences that add no fact, background the reader cannot act on, and any account of how the manual was written. Leave out unused files, commented-out code and repository history unless they affect a current build, simulation, interface or debug procedure. Do not restate the 802.11 standard. Cite the clause and explain what the hardware does.
-- **Layered.** The quick reference answers the common questions. A summary table at the start of a section answers most of the rest, and the detail follows it. Put each fact where readers will look for it, and point to it with `\cref` from everywhere else. Only the quick reference repeats values, on purpose.
+- **Complete:** A reader never needs the RTL to answer a question about the ports, registers, states, timing, number formats, budgets or build scripts of a core, or about what a change to it must keep. Where the manual cannot answer, an open question says so. Read the source in full so that gaps are found, not guessed.
+- **Not verbose:** State each fact once, in the shortest form that is still exact. A table row beats a sentence, and a sentence beats a paragraph. Cut sentences that add no fact, background the reader cannot act on, and any account of how the manual was written. Leave out unused files, commented-out code and repository history unless they affect a current build, simulation, interface or debug procedure. Do not restate the 802.11 standard. Cite the clause and explain what the hardware does.
+- **Layered:** The quick reference answers the common questions. A summary table at the start of a section answers most of the rest, and the detail follows it. Put each fact where readers will look for it, and point to it with `\cref` from everywhere else. Only the quick reference repeats values, on purpose.
+
+## The manual and the wiki
+
+The openwifi wiki (`../OpenWifi-Wiki`, published at `https://thomas-montano.github.io/OpenWifi-Wiki/`) and this manual split the documentation the way chip and IP vendors do. A vendor ships a reference document for each core (an AMD/Xilinx product guide, an Arm technical reference manual) and keeps its how-to material elsewhere: user guides, application notes, a wiki, a knowledge base. This manual is the reference document, fixed at the commits on its title page. The wiki holds the procedures, the tutorials and the system overview, and follows the current code.
+
+### Two tests
+
+Apply both to every piece of content before you write it.
+
+1. **What makes it wrong?** If a change to the RTL, the build scripts or the driver at the pinned commits would make it wrong, it belongs in the manual. If a change to the tools, the boards, the deployment flow or the way people work would make it wrong, it belongs in the wiki.
+2. **Is it looked up or followed?** A reader looks up reference and follows a procedure step by step. Reference belongs in the manual and procedures belong in the wiki. A sequence is reference when its order is itself a fact about the core, such as the initialization sequence or the edit points of a new register.
+
+### What goes in the manual
+
+| Kind of content | Examples | Section |
+|---|---|---|
+| Interfaces | Ports, clocks, resets, parameters, macros, strobe conventions, how a packet ends on the ports | Interfaces |
+| Assumptions across cores | What each neighboring core assumes about each output (the change impact table) | Interfaces |
+| Registers | Every field, its reset value, the RTL signal it drives, the driver value and when the driver writes it | Register map |
+| Register access | One example `sdrctl` command for a register category, or for a field the driver rewrites | Register map |
+| Interpretation of values read on a board | State history, event counters, status codes, a summary of the fields that tune one behavior | Register map |
+| Extending the register map | Free slots, and the edit points of a new register through the RTL and the driver | Register map |
+| Behavior | Stages, number formats, state machines, waveforms, failure paths | Architecture, Timing |
+| Rules for changing a core | RTL conventions, constraints a new or changed stage must keep | Architecture |
+| Latency and budgets | Latency of each block, end-to-end latency, deadlines, margins, the facts behind a value calibrated on the air | Timing |
+| Traps | Limitations and gotchas, each row pointing to its detail | Overview |
+| Build and simulation | Source tree, generated files, script arguments and what each script does, sub-IP, testbench settings, test vectors, dump files, expected output | Build and simulation |
+
+### What goes in the wiki, not here
+
+- Step-by-step procedures: set up a build host, build and deploy a bitstream, run a first simulation, use the Vivado GUI or the waveform viewer, insert an ILA, tune a link, debug a failure on a board, measure the ACK timing on the air.
+- Board setup, SD images, the Linux side, and `sdrctl` or `side_ch_ctl` sessions.
+- The system overview for a new contributor: what each core does and how the cores connect. The overview of a manual chapter gives the exact board-level connection of every port instead.
+- Troubleshooting organized by symptom.
+
+### Where the two meet
+
+- A command line in the manual shows how a script that the repository ships is called, or the syntax of one register access. A few lines that make one call are a fact about the script. Steps that the reader runs in order are a procedure, which belongs in the wiki.
+- The manual links to a wiki page with `\wiki` instead of repeating its steps. The wiki links to the manual for the tables a procedure uses and copies only what the reader needs to finish the task.
+- When you remove a procedure from the manual, keep every fact in it. Move each fact to the section where readers look for it, with its citation, and report what you removed so that it can be ported to the wiki. For example, the limits and the correction rule of the `xpu` response delay are in its timing section, while the measurement on the air is in the wiki and in the openwifi application note.
+- Do not add a procedure to the manual, even a short one. Put the facts it needs in a reference table and stop there.
+- The wiki is not a source of truth for the RTL (see "Sources of truth"). Never copy a fact from the wiki into the manual without checking it against the code.
 
 ## Sources of truth
 
@@ -42,12 +84,14 @@ The manual holds every fact a developer needs, and nothing that slows down findi
 
 **Never invent a fact.** If the code does not establish something, such as a latency, the purpose of a register or a valid range, write a `\todo` in its place (see "Open questions"). A plausible guess presented as fact is the worst defect this manual can have.
 
-The openwifi wiki is not a source of truth for the RTL. Cite it with `\wiki` only for facts the code cannot hold, such as the Viterbi evaluation license timeout. Write "The openwifi wiki reports ..." so readers can tell the claim was not checked against the code. The manual holds the bit-level detail and the wiki holds the how-to guides. Link to a wiki page for board setup and deployment instead of copying it. The manual is fixed at its commits while the wiki follows the latest code, so small differences between the two are expected. Never change the manual to match the wiki. Check the code instead.
+The openwifi wiki is not a source of truth for the RTL. Cite it with `\wiki` only for facts the code cannot hold, such as the Viterbi evaluation license timeout. Write "The openwifi wiki reports ..." so readers can tell the claim was not checked against the code. "The manual and the wiki" sets out which content goes where. The manual is fixed at its commits while the wiki follows the latest code, so small differences between the two are expected. Never change the manual to match the wiki. Check the code instead.
+
+The 802.11 standard is not a source of truth for the RTL either. The manual cites IEEE Std 802.11-2024, which is at `../80211-2024.pdf`, outside this repository. Cite a subclause, table or figure with `\std` where the standard defines a field, code or rule that the hardware implements, and say so where the hardware differs from it. Check every locator in the PDF before you cite it. The 2024 numbers differ from those of 2012 and 2020 that code comments use. Do not copy text, tables or figures from the standard, because it is copyrighted. To move to a newer edition, change `\StdEdition` in `main.tex` and check every `\std` locator again.
 
 ## Files
 
 - `main.tex`: preamble, layout rules, all macros, source commits, title page, and the `\IPCores` list that pulls in every chapter. Read its comments before you change a layout rule.
-- `chapters/<core>/chapter.tex`: one chapter. It `\input`s the section files `overview`, `interfaces`, `registers`, `architecture`, `timing`, `buildsim` and `devguide`.
+- `chapters/<core>/chapter.tex`: one chapter. It `\input`s the section files `overview`, `interfaces`, `registers`, `architecture`, `timing` and `buildsim`.
 - `chapters/<core>/quickref.tex`: the quick reference of the core, 1 to 2 pages, placed right after the title page.
 - `chapters/frontmatter/about.tex`: conventions and the lookup guide, shared by all cores.
 - `chapters/backmatter/`: the glossary, in alphabetical order, and the open questions appendix, which is generated.
@@ -76,24 +120,26 @@ podman run --rm --network=none --security-opt label=disable -v "$PWD":/work -w /
 
 Do not report a change as done until all five checks pass after a clean build.
 
-1. **Log.** Zero errors, zero undefined references and zero overfull boxes. Underfull boxes are acceptable.
+1. **Log:** Zero errors, zero undefined references and zero overfull boxes. Underfull boxes are acceptable.
 
     ```bash
     echo "errors $(grep -c '^! ' main.log), undefined $(grep -c 'undefined' main.log), overfull $(grep -c 'Overfull' main.log)"
     ```
 
-2. **Prose.** Both commands must print nothing. Then search the changed files for the phrases banned in "Writing rules", and reread every changed paragraph as a whole.
+2. **Prose:** The three commands must print nothing. Then search the changed files for the phrases banned in "Writing rules", check every colon in them against "Colons in sentences", and reread every changed paragraph as a whole.
 
     ```bash
     # em dashes outside comments
     grep -rnP '^(?!\s*%).*(—|(?<![-<])---(?!-))' main.tex chapters figures --include=*.tex
     # semicolons in prose (listings, comments and inline math are skipped)
     awk 'FNR==1{inl=0} /\\begin\{lstlisting\}/{inl=1} /\\end\{lstlisting\}/{inl=0; next} inl{next} { l=$0; sub(/(^|[^\\])%.*/, "", l); gsub(/\$[^$]*\$/, "", l); if (l ~ /;/) print FILENAME":"FNR": "l }' chapters/*/*.tex
+    # run-in labels that end with a period
+    grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapters --include=*.tex
     ```
 
-3. **Coverage.** Every port of the top-level module of the core has a row in a port table, and every implemented register of its AXI slave has an entry in the register map. List the ports and registers from the RTL for this check, not from memory or from the fact sheet.
-4. **Citations.** For each line citation you added or changed, print the cited lines from the checkout next to the sentence that cites them, and confirm that the code says what the sentence claims. A check that the line exists does not prove that the citation is right. Write this check in Python. A shell `read` loop mangles backslashes.
-5. **Visual.** Render every page you changed and look at it. Check the items in "Page layout" and "Figures". A clean log does not mean a clean page.
+3. **Coverage:** Every port of the top-level module of the core has a row in a port table, and every implemented register of its AXI slave has an entry in the register map. List the ports and registers from the RTL for this check, not from memory or from the fact sheet.
+4. **Citations:** For each line citation you added or changed, print the cited lines from the checkout next to the sentence that cites them, and confirm that the code says what the sentence claims. A check that the line exists does not prove that the citation is right. Write this check in Python. A shell `read` loop mangles backslashes.
+5. **Visual:** Render every page you changed and look at it. Check the items in "Page layout" and "Figures". A clean log does not mean a clean page.
 
     ```bash
     # pages 12 to 14 at screen resolution. Use -r 300 to check figure labels.
@@ -102,9 +148,14 @@ Do not report a change as done until all five checks pass after a clean build.
 
 ### CI and releases
 
-- `.github/workflows/manual.yml` builds the manual in the same TeX Live image on every push to `main` and every pull request. It runs checks 1 and 2 of the gate with `.github/scripts/gate.sh`, and keeps the PDF as the workflow artifact `manual`. CI does not replace the gate: checks 3 to 5 stay manual.
+- `.github/workflows/manual.yml` builds the manual in the same TeX Live image on every push to `main` and every pull request. It runs checks 1 and 2 of the gate with `.github/scripts/gate.sh`, and keeps the PDF as the workflow artifact `manual`. CI does not replace the gate. Checks 3 to 5 stay manual.
 - When you change the commands of check 1 or 2 above, change `gate.sh` the same way.
 - A pushed tag `v*` (for example `v1.0`) creates a GitHub release with `openwifi-fpga-manual.pdf` attached. Tag and push only when the user asks.
+- The revision history changes only at an official release. Do not add or edit a row for work between releases, and do not record changes there while you work. Until the first release it holds one placeholder row, "Initial release".
+- At a release, and only when the user asks for one, write the row of the release, with the tag at the start of its Edition cell, as in `v1.0, 5 December 2026`, the source commits, and the changes since the previous release (from `git log`). For the first release, replace "Initial release" in the Edition cell of the placeholder row with the tag and date. CI refuses to build a tag that no row names, so the PDF, the tag and the revision history always name the same release.
+- For a tag, CI builds with `latexmk -pdf -usepretex='\def\owrelease{v1.0}' main.tex`, and the title page prints "Release v1.0". Every other build prints "Draft, not a release". Run the same command locally to check the title page of a release.
+- A re-run of the release job replaces the PDF of the release it already created.
+- The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. This is the link the wiki should use. Release files of a private repository can be downloaded only by people with access to it. Check that the repository is public before you give this link to the wiki.
 
 ### Facts that need Vivado, a simulation or a board
 
@@ -116,17 +167,19 @@ These rules apply to everything under `chapters/` and `figures/`, to the comment
 
 ### Hard rules
 
-- **No em dashes** (`---` or `—`). Use a comma, a pair of commas, a colon or a new sentence. En dashes (`--`) are fine for ranges inside tables, such as `0x18--0x40`.
-- **No semicolons in prose.** Split the sentence, or use a list. Semicolons in code and listings are fine.
-- **One paragraph, list item or table row per source line.** Do not hard-wrap prose to a column width.
-- **Plain, non-idiomatic English.** Many readers are not native speakers. Write "set up", not "stand up". Write "simple", not "trivial".
-- **Nothing that reads as machine-written.** Avoid essay framing ("It is worth noting", "Crucially", "In essence", "Ultimately"), "not X but Y" pairs, lists of three used for rhythm, praise words ("robust", "seamless", "leverage", "delve"), "the key insight", "by construction", and empty tails such as "This is what makes X work".
+- **No em dashes:** Do not use `---` or `—`. Use a comma, a pair of commas or a new sentence. En dashes (`--`) are fine for ranges inside tables, such as `0x18--0x40`.
+- **No semicolons in prose:** Split the sentence, or use a list. Semicolons in code and listings are fine.
+- **Run-in labels end with a colon:** A bold label at the start of a list item, a `\paragraph` or a stage field ends with a colon inside the bold, as in `\item \textbf{Streams:}`. `\stagefield` adds the colon itself. The text after the label starts with a capital letter. It can be a phrase, such as "32 bits, I in [31:16] and Q in [15:0].", or full sentences. In one list, give every item a label or none. A short label inside a table cell, a figure or a code comment needs no bold, and the text after it starts in lowercase, as in `1: the NAV is ignored.` or `Channel busy: any of them goes to 1.`
+- **Colons in sentences:** Apart from run-in labels, a colon has two uses. It ends a lead-in to a table, list, listing or equation. It also introduces a list or a value at the end of a sentence: "The layout depends on the frame type: Block ACK Request, Block ACK, or any other frame." Never join two clauses with a colon. Write two sentences. Never use a colon in place of a semicolon or an em dash.
+- **One paragraph, list item or table row per source line:** Do not hard-wrap prose to a column width.
+- **Plain, non-idiomatic English:** Many readers are not native speakers. Write "set up", not "stand up". Write "simple", not "trivial".
+- **Nothing that reads as machine-written:** Avoid essay framing ("It is worth noting", "Crucially", "In essence", "Ultimately"), "not X but Y" pairs, lists of three used for rhythm, praise words ("robust", "seamless", "leverage", "delve"), "the key insight", "by construction", and empty tails such as "This is what makes X work".
 - **Expand slashes in running prose:** "read and write", "pass or fail", "2.4 and 5 GHz". Slashes stay in file paths, code, standard names (I/Q, CSMA/CA, 802.11a/g/n, AXI4-Lite) and compact table headers.
 - **Write ranges in prose with "to":** "registers 6 to 16", "40 to 50 cycles".
 
 ### Voice and content
 
-- Reference text is descriptive, in the present tense: "The state machine leaves `S_SYNC_SHORT` when the power trigger falls." Procedures are numbered steps in the imperative: "Delete the file before you switch boards." Use "you" in procedures and warnings. Never use "we".
+- Text is descriptive, in the present tense: "The state machine leaves `S_SYNC_SHORT` when the power trigger falls." The manual has no step-by-step procedures (see "The manual and the wiki"). Use the imperative and "you" only in a warning: "Delete the file before you switch boards." Never use "we".
 - State limitations, failure modes and traps directly. Put the ones that can break a build or waste a day in a `warnbox`.
 - Every claim that is not obvious cites its file and line with the `\src` family of macros.
 - Write hexadecimal as `0x14`, bit fields as `[23:16]`, and cycle counts in clock cycles of the core. Put a thin space before units (`5.1\,\textmu s`).
@@ -151,6 +204,8 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 | `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. |
 | `\drvsrc[dir]{file}{line}`, `\drvsrcr[dir]{file}{from}{to}` | Citation into the openwifi repository at `\DrvCommit`. `dir` defaults to `driver/`. |
 | `\wiki{Page-Name}{text}` | Link to a page of the openwifi wiki. |
+| `\wikihome` | The address of the openwifi wiki, printed in full. Used once, in "About this manual". |
+| `\std{locator}` | Citation of IEEE Std 802.11-2024, such as `\std{17.3.5.5}` or `\std{Table 17-6}`. Prints "802.11-2024, 17.3.5.5". No link. |
 | `\todo{text}` | An open question. |
 | `\stagefield{Name}` | One field of the stage template. |
 
@@ -176,7 +231,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 `main.tex` holds the page-break rules, each with a comment that explains it. Keep to them.
 
-- `\sigfmt` never breaks a name of up to 20 characters after `_` or `-`, and breaks longer names only as a last resort. A line full of short names is set looser instead (`\emergencystretch`). An overfull box in a table cell means the column is narrower than a short name: widen the column or reword the cell. Do not lower the length limit in `main.tex`.
+- `\sigfmt` never breaks a name of up to 20 characters after `_` or `-`, and breaks longer names only as a last resort. A line full of short names is set looser instead (`\emergencystretch`). An overfull box in a table cell means the column is narrower than a short name. Widen the column or reword the cell. Do not lower the length limit in `main.tex`.
 - Use `\Needspace`, never `\needspace`. With the lowercase form, a longtable that has already started puts a copy of its header above the heading.
 - A lead-in line that ends with a colon gets `\Needspace{9\baselineskip}% keep this lead-in with the block below` in front of it, so it stays on the page of its table, list or listing.
 - `main.tex` forbids widows and orphans. Do not lower those penalties to fix a page. Move a figure, reword, or reserve space instead.
@@ -184,7 +239,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 - The title page is numbered A, the front matter i, ii and so on, and the chapters 1 onwards. A PDF viewer that shows the physical page number in its link tooltips reports a number higher than the printed page, by the number of front pages. The links are correct. Do not change the numbering because of this.
 - Every captioned figure and table appears in the list of figures or tables, where the whole entry is a link. PDF links cannot nest, so a caption that contains a link (`\src`, `\port`, `\cref` and so on) needs a short form without links: `\caption[Short title]{Full caption with \src{dot11.v}{337}.}`. Give long captions a short form too.
 - Keep the author block on the title page as it is.
-- The date on the title page is the date the manual is compiled. `\owtoday` in `main.tex` prints it. Never type a fixed date there.
+- The date on the title page is the date the manual is compiled. `\owtoday` in `main.tex` prints it. Never type a fixed date there. The line above it names the release, or says "Draft" (see "CI and releases").
 
 ### Figures
 
@@ -201,14 +256,15 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 Every core chapter has these parts, in this order. Change the outline only where the core gives a reason, and say so in the report.
 
-1. **Quick reference** (`quickref.tex`, 1 to 2 pages): block diagram, key facts, port summary, register summary with driver values, and source locations.
-2. **Overview**: function, supported modes, limitations, position in the openwifi chain with the board-level connection of every port, and the source snapshot (the differences between the documented commit and the commit openwifi-hw pins).
-3. **Interfaces**: clocking and reset (every clock, every clock domain crossing, every reset source and what it clears), port tables (name, direction, width, clock, reset value, description), parameters, macros, strobe and valid conventions, and how a packet or transaction ends as seen on the ports.
-4. **Register map**: a summary table, then for each register its offset, access, reset value, every bit field, the RTL signal each field drives, and how the driver uses it, with values. Name the slots that are free for new registers.
-5. **Architecture**: one subsection per processing stage in signal-flow order, a table of number formats, and the state machine as a diagram and a state table. Every stage uses the same fields in this order: Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput, Configuration, Source. Throughput is the number of clock cycles the stage needs per input sample or item, compared with the number available (5 cycles per sample at 100 MHz and 20 Msps).
-6. **Timing**: waveforms and milestone tables for the normal case and for every failure path, the latency of each block, the end-to-end latency, and the budgets the system sets. A budget states the deadline, who sets it, how much the core uses and the margin. An example is the time from the end of a frame on the air to the FCS result, which `xpu` needs to send an ACK within SIFS.
-7. **Build and simulation**: source tree, generated files, project creation, packaging into the bitstream, sub-IP for each device family, resource use and timing slack for each device family (with the Vivado version they came from), testbenches, test vectors, how to run a simulation, expected output and dump files.
-8. **Developer guide**: RTL conventions of the core (naming, reset style, stream handshake, debug attributes), step-by-step procedures (add a register through to the driver and `sdrctl`, add or replace a stage, tune, debug a failure), change impact on neighboring cores (one table: for each output, which consumers depend on it and what they assume), and known limitations and gotchas collected from code comments and TODOs.
+1. **Quick reference:** In `quickref.tex`, 1 to 2 pages. Block diagram, key facts, port summary, register summary with driver values, and source locations.
+2. **Overview:** Function, supported modes, limitations, gotchas (one table of traps collected from the chapter, the code comments and the TODOs, each row pointing to its detail), position in the openwifi chain with the board-level connection of every port, and the source snapshot (the differences between the documented commit and the commit openwifi-hw pins).
+3. **Interfaces:** Clocking and reset (every clock, every clock domain crossing, every reset source and what it clears), port tables (name, direction, width, clock, reset value, description), parameters, macros, strobe and valid conventions, how a packet or transaction ends as seen on the ports, and the change impact on neighboring cores (one table: for each output, which consumers depend on it and what they assume).
+4. **Register map:** A summary table, then for each register its offset, access, reset value, every bit field, the RTL signal each field drives, and how the driver uses it, with values. Tables that interpret values read on a board, where a register needs one. The initialization sequence of the driver. At the end, the free slots and the edit points of a new register, through to the driver.
+5. **Architecture:** A table of number formats, the RTL conventions of the core (naming, reset style, stream handshake, debug attributes), one subsection per processing stage in signal-flow order, the state machine as a diagram and a state table, and the constraints a new or changed stage must keep. Every stage uses the same fields in this order: Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput, Configuration, Source. Throughput is the number of clock cycles the stage needs per input sample or item, compared with the number available (5 cycles per sample at 100 MHz and 20 Msps).
+6. **Timing:** Waveforms and milestone tables for the normal case and for every failure path, the latency of each block, the end-to-end latency, and the budgets the system sets. A budget states the deadline, who sets it, how much the core uses and the margin. An example is the time from the end of a frame on the air to the FCS result, which `xpu` needs to send an ACK within SIFS. Where a value is calibrated on the air, the facts the calibration relies on: target, correction rule, limits and where the driver keeps the value.
+7. **Build and simulation:** Source tree, generated files, project creation (script arguments and what each script does), packaging into the bitstream, sub-IP for each device family, resource use and timing slack for each device family (with the Vivado version they came from), testbenches and their fixed settings, test vectors, simulation settings and scripts, expected output and dump files.
+
+There is no developer guide section. Its reference content is spread over the parts above, and its procedures belong in the wiki.
 
 The appendices are shared by all chapters: glossary, open questions and revision history.
 
@@ -220,7 +276,7 @@ The `openofdm_rx` chapter still lacks resource use and timing slack, which need 
 2. Create `chapters/<core>/` with `chapter.tex`, `quickref.tex` and the section files, and create `figures/<core>/`. Follow the structure of `chapters/openofdm_rx/`.
 3. Add one line to `main.tex`: `\IPCore{<folder>}{<prefix>}`, for example `\IPCore{xpu}{xpu}`. That line includes the chapter, places its quick reference after the title page and sets the label prefix (see "Labels"). The title page does not list the chapters.
 4. Cores that live in openwifi-hw cite with the `\hwsrc` macros. For a core from another repository, add URL and commit macros next to the existing ones in `main.tex`, a citation macro for it, and a row in the commit table of the title page.
-5. Add new terms to the glossary in alphabetical order, and a row to the revision history.
+5. Add new terms to the glossary in alphabetical order. Do not touch the revision history. It changes only at a release (see "CI and releases").
 6. Run the full gate.
 
 ## New editions
@@ -231,7 +287,7 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 2. Update the commit macros in `main.tex`. The date on the title page updates by itself (see "Page layout").
 3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed.
 4. Update the source snapshot table of each affected chapter.
-5. Add an entry to the revision history.
+5. If the user asks for a release of the new edition, write its row in the revision history (see "CI and releases"). Otherwise leave the revision history as it is.
 6. Run the full gate.
 
 ## Open questions

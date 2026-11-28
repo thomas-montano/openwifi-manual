@@ -33,7 +33,7 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
 \subsection{Generated files}
 \label{sec:orx-generated}
 
-\srcf[]{openofdm_rx.tcl} creates these files each time it runs. None of them is in git.
+\srcf[]{openofdm_rx.tcl} creates these files each time it runs. The repository does not track them, and its \file{.gitignore} does not list them, so git shows them as untracked files after a run.
 
 {\small
 \begin{longtable}{@{}L{0.34}L{0.66}@{}}
@@ -41,7 +41,7 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
   File & How it is written \\
   \midrule
   \endhead
-  \file{verilog/openofdm_rx_pre_def.v} & Appended, not rewritten (\src[]{openofdm_rx.tcl}{56}). Holds the macros of \cref{tab:orx-macros}. \srcf[]{create_vivado_proj.sh} deletes it first (\srcr[]{create_vivado_proj.sh}{79}{83}), the board flow does not. \\
+  \file{verilog/openofdm_rx_pre_def.v} & Appended, not rewritten (\src[]{openofdm_rx.tcl}{56}). Holds the macros of \cref{tab:orx-macros}. \srcf[]{create_vivado_proj.sh} deletes it first (\srcr[]{create_vivado_proj.sh}{79}{83}). The board flow does not. \\
   \file{verilog/openofdm_rx_git_rev.v} & Rewritten with \vdef{OPENOFDM_RX_GIT_REV} (\srcr[]{openofdm_rx.tcl}{130}{135}). \\
   \file{ip_repo/} & Deleted and recreated with the sub-IP of the selected family (\srcr[]{openofdm_rx.tcl}{141}{147}). \\*
   \file{openofdm_rx/} & The Vivado project, deleted and recreated (\srcr[]{openofdm_rx.tcl}{155}{157}, \src[]{openofdm_rx.tcl}{216}). \\
@@ -86,7 +86,7 @@ The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{cr
 }
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-The script passes the arguments to Vivado unquoted (\src[]{create_vivado_proj.sh}{84}). An empty argument disappears and shifts the ones after it, so you cannot skip the sample file to set a macro. Pass all of them:
+The script passes the arguments to Vivado unquoted (\src[]{create_vivado_proj.sh}{84}). An empty argument disappears and shifts the ones after it, so a macro can be set only if every argument before it is given. This call gives all of them:
 
 \begin{lstlisting}[style=shell]
 # zcu102_fmcs2, 100 MHz, default vector, ILA debug attributes
@@ -115,7 +115,7 @@ cd boards/zed_fmcs2
 \begin{enumerate}
   \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/openofdm_rx_pre_def.v} with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define OPENOFDM\_RX\_<DEF>} per macro on its command line (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). It sources \texttt{\$XILINX\_DIR/Vitis/2022.2/settings64.sh} (\hwsrc{boards/create_ip_repo.sh}{32}) and starts Vivado with \hwfile{boards/ip_repo_gen.tcl}.
   \item \file{ip_repo_gen.tcl} fixes \sigfmt{NUM_CLK_PER_US} at 100 (\hwsrc{boards/ip_repo_gen.tcl}{46}) and runs \hwfile{boards/package_ip_complex.tcl} for each core (\hwsrcr{boards/ip_repo_gen.tcl}{72}{99}).
-  \item \file{package_ip_complex.tcl} changes to \file{ip/openofdm_rx}, sources \file{openofdm_rx.tcl} with the board name as only argument, and packages the project as \texttt{user.org:user:openofdm\_rx:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{14}{24}).
+  \item \file{package_ip_complex.tcl} changes to \file{ip/openofdm_rx}, sources \file{openofdm_rx.tcl} with the board name as its only argument, and packages the project as \texttt{user.org:user:openofdm\_rx:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{14}{24}).
   \item \file{ip_repo_gen.tcl} appends \file{ip_config/openofdm_rx_pre_def.v} to the packaged copy of the macro file (\hwsrcr{boards/ip_repo_gen.tcl}{93}{95}) and then builds the design (\hwsrc{boards/ip_repo_gen.tcl}{105}).
 \end{enumerate}
 
@@ -171,7 +171,7 @@ cd boards/zed_fmcs2
 
 \texttt{fpga\_size\_flag} = 1 adds \vdef{HAS_OLD_SOFT_BITS_METHOD} (\srcr[]{openofdm_rx.tcl}{71}{76}).
 
-Use the vendor handbooks for core handshakes, latency and configuration details: \href{https://docs.amd.com/r/en-US/pg109-xfft}{FFT (PG109)}, \href{https://docs.amd.com/r/en-US/pg027-viterbi}{Viterbi Decoder (PG027)}, \href{https://docs.amd.com/r/en-US/pg104-complex-multiplier}{Complex Multiplier (PG104)}, \href{https://docs.amd.com/r/en-US/pg151-div-gen}{Divider Generator (PG151)} and \href{https://docs.amd.com/r/en-US/pg058-blk-mem-gen}{Block Memory Generator (PG058)}. Select the document version that matches the core version in \cref{tab:orx-subip}.
+The AMD product guides describe the handshakes, latency and configuration of the sub-IP: \href{https://docs.amd.com/r/en-US/pg109-xfft}{FFT (PG109)}, \href{https://docs.amd.com/r/en-US/pg027-viterbi}{Viterbi Decoder (PG027)}, \href{https://docs.amd.com/r/en-US/pg104-complex-multiplier}{Complex Multiplier (PG104)}, \href{https://docs.amd.com/r/en-US/pg151-div-gen}{Divider Generator (PG151)} and \href{https://docs.amd.com/r/en-US/pg058-blk-mem-gen}{Block Memory Generator (PG058)}. The version of each guide that applies is the one for the core version in \cref{tab:orx-subip}.
 
 \subsection{Resource use and timing slack}
 \label{sec:orx-resources}
@@ -220,23 +220,17 @@ The testbench reads one line of the I/Q file per sample: every 5 clocks at 100 M
 
 \srcf{dot11_tb.v} reads the \file{*_openwifi.txt} files with one sample per line, I and Q as decimal integers. A line that does not hold exactly two numbers is a metadata line, whose eighth number sets \sigfmt{Fc_in_MHz} (\srcr{dot11_tb.v}{288}{301}).
 
-\Needspace{14\baselineskip}% keep this warning with the listing it introduces
 \begin{warnbox}
-Only the default vector, \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt}, starts with a metadata line (\texttt{0 0 0 0 0 0 0 5220 1}). In every other vector \sigfmt{Fc_in_MHz} is never assigned in the testbench, so \module{rot_after_fft} works with an undefined carrier frequency. The openwifi wiki reports that the SIGNAL check then fails (\wiki{FPGA-Simulation}{FPGA Simulation}). Copy the metadata line in front of any other vector:
+Only the default vector, \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt}, starts with a metadata line (\texttt{0 0 0 0 0 0 0 5220 1}). In every other vector \sigfmt{Fc_in_MHz} is never assigned in the testbench, so \module{rot_after_fft} works with an undefined carrier frequency. The openwifi wiki reports that the SIGNAL check then fails (\wiki{FPGA-Simulation}{FPGA Simulation}). Every other vector needs the metadata line in front of its first sample.
 \end{warnbox}
 
-\begin{lstlisting}[style=shell]
-cd testing_inputs/simulated
-f=ag_54M_len1537_pre100_post200_openwifi.txt
-{ head -n 1 ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt; cat "$f"; } > "${f%.txt}_fc.txt"
-\end{lstlisting}
-
-\subsection{Running a simulation}
+\subsection{Simulation settings and scripts}
 \label{sec:orx-runsim}
 
-In the Vivado project, run \emph{Run Simulation, Run Behavioral Simulation}, then \texttt{run all} in the Tcl console. The project's default run time is 1000 ns (\src[]{openofdm_rx.tcl}{408}). The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
+The simulation top of the project is \module{dot11_tb} (\src[]{openofdm_rx.tcl}{385}). The default run time of the project is 1000 ns (\src[]{openofdm_rx.tcl}{408}), much less than one packet, so a complete run needs \texttt{run all}, which ends at the \texttt{\$finish} of the testbench. The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
 
-To run another vector from the Tcl console after a first simulation, use \srcf[]{openofdm_rx_sim_iq_file.tcl}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds, and copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}).
+\Needspace{9\baselineskip}% keep this lead-in with the block below
+\srcf[]{openofdm_rx_sim_iq_file.tcl} reruns an open simulation on another vector, which it takes in \texttt{argv}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds, and copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}):
 
 \begin{lstlisting}[style=tcl]
 # Vivado Tcl console, working directory ip/openofdm_rx
@@ -244,17 +238,7 @@ set argv [list /home/user/captures/capture.txt]
 source openofdm_rx_sim_iq_file.tcl
 \end{lstlisting}
 
-\srcf[]{openofdm_rx_sim_iq_file_batch.tcl} runs the same for a list of files. Edit \sigfmt{iq_file_set} first, because the committed list holds paths of the original author (\srcr[]{openofdm_rx_sim_iq_file_batch.tcl}{24}{26}). It refuses to start if a file has fewer than 480 lines (\srcr[]{openofdm_rx_sim_iq_file_batch.tcl}{28}{36}).
-
-\Needspace{9\baselineskip}% keep this lead-in with the block below
-A headless run uses standard Vivado commands. This wrapper is an example and is not in the repository:
-
-\begin{lstlisting}[style=tcl]
-# run_one.tcl in ip/openofdm_rx: vivado -mode batch -source run_one.tcl
-open_project openofdm_rx/openofdm_rx.xpr
-launch_simulation
-run all
-\end{lstlisting}
+\srcf[]{openofdm_rx_sim_iq_file_batch.tcl} runs the same for a list of files in \sigfmt{iq_file_set}. The committed list holds paths of the original author (\srcr[]{openofdm_rx_sim_iq_file_batch.tcl}{24}{26}). It refuses to start if a file has fewer than 480 lines (\srcr[]{openofdm_rx_sim_iq_file_batch.tcl}{28}{36}).
 
 \subsection{Expected output}
 \label{sec:orx-expected}
@@ -314,4 +298,4 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
 \end{longtable}
 }
 
-The other dump files hold further internal values of the stages. Each \texttt{\$fwrite} in \srcr{dot11_tb.v}{409}{668} names its condition. To test a replacement for stage $n$ on its own, drive it from the dump of the stage before it and compare its output with the dump of stage $n$. The sample index at the start of each line shows any change in latency.
+The other dump files hold further internal values of the stages. Each \texttt{\$fwrite} in \srcr{dot11_tb.v}{409}{668} names its condition. The dump of the stage before stage $n$ is an input for a test of stage $n$ alone, and the dump of stage $n$ is its reference output. The sample index at the start of each line shows any change in latency.

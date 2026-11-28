@@ -7,16 +7,16 @@ The register file is \hwfile{ip/xpu/src/xpu_s_axi.v}, generated from the Xilinx 
 Writable registers reset to 0 on \port{s00_axi_aresetn} (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}) and read back what was written. Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{1036}{1074}). Unimplemented slots read 0 and ignore writes (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1010}). Every write to any slot also pulses \sig{slv_reg_wren_signal} (\cref{sec:xpu-conventions}).
 
 \begin{warnbox}
-The reset values do not give a working MAC. With \reg{18} at 0 the response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0 every own frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0 \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
+The reset values do not give a working MAC. With \reg{18} at 0 the response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0 every transmitted frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0 \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
 \end{warnbox}
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
-\paragraph{Access from Linux.} The driver module \sigfmt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings: index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
+\paragraph{Access from Linux:} The driver module \sigfmt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings. Index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
 
 \begin{lstlisting}[style=shell]
 # read register 57 (status word)
 ./sdrctl dev sdr0 get reg xpu 57
-# keep the receiver on during own transmissions (register 1 = 1)
+# keep the receiver on while transmitting (register 1 = 1)
 ./sdrctl dev sdr0 set reg xpu 1 1
 # channel busy above -70 dBm instead of the automatic -62 dBm
 ./sdrctl dev sdr0 set reg drv_xpu 0 70
@@ -62,8 +62,8 @@ The reset values do not give a working MAC. With \reg{18} at 0 the response wait
   27 & 0x6C & \sigfmt{FILTER_FLAG} & RW & Receive filter flags and discard mask (\cref{reg:xpu-27}) \\
   28 & 0x70 & \sigfmt{BSSID_FILTER_LOW} & RW & BSSID, bytes 0 to 3 (\cref{reg:xpu-28}) \\
   29 & 0x74 & \sigfmt{BSSID_FILTER_HIGH} & RW & BSSID, bytes 4 and 5 (\cref{reg:xpu-28}) \\
-  30 & 0x78 & \sigfmt{MAC_ADDR_LOW} & RW & Own MAC address, bytes 0 to 3 (\cref{reg:xpu-30}) \\
-  31 & 0x7C & \sigfmt{MAC_ADDR_HIGH} & RW & Own MAC address, bytes 4 and 5 (\cref{reg:xpu-30}) \\
+  30 & 0x78 & \sigfmt{MAC_ADDR_LOW} & RW & Station MAC address, bytes 0 to 3 (\cref{reg:xpu-30}) \\
+  31 & 0x7C & \sigfmt{MAC_ADDR_HIGH} & RW & Station MAC address, bytes 4 and 5 (\cref{reg:xpu-30}) \\
   32--56 & 0x80--0xE0 & & & Not implemented \\
   57 & 0xE4 & none & RO & Status word: level, gain, busy flags (\cref{reg:xpu-57}) \\
   58 & 0xE8 & \sigfmt{TSF_RUNTIME_VAL_LOW} & RO & TSF, low half (\cref{reg:xpu-58}) \\
@@ -75,7 +75,7 @@ The reset values do not give a working MAC. With \reg{18} at 0 the response wait
 \end{longtable}
 }
 
-Each register below has a field table. ``Drives'' names the RTL signal the field connects to in \file{xpu.v}. Bits not listed are stored and read back but have no effect. Free slots for new registers are 14, 15, 23 to 25 and 32 to 47 for writable registers, and 48 to 56, 60 and 61 for read-only ones. Their template code is still in the register file, inside comments (\cref{sec:xpu-addreg}).
+Each register below has a field table. ``Drives'' names the RTL signal the field connects to in \file{xpu.v}. Bits not listed are stored and read back but have no effect. \Cref{sec:xpu-addreg} lists the free slots for new registers.
 
 % ------------------------------------------------------------------ reg 0
 \subsection{Register 0 (0x00): submodule resets}
@@ -99,7 +99,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times and 0 eight times (\drvsrcr[driver/xpu/]{xpu.c}{285}{290}), and later pulses bit 7 after it sets the time slices (\drvsrcr[driver/xpu/]{xpu.c}{349}{350}). Selecting slice index 4 through \texttt{sdrctl} pulses bit 7 again (\drvsrcr{sdrctl_intf.c}{46}{49}).
+\paragraph{Driver use:} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times and 0 eight times (\drvsrcr[driver/xpu/]{xpu.c}{285}{290}), and later pulses bit 7 after it sets the time slices (\drvsrcr[driver/xpu/]{xpu.c}{349}{350}). Selecting slice index 4 through \texttt{sdrctl} pulses bit 7 again (\drvsrcr{sdrctl_intf.c}{46}{49}).
 
 % ------------------------------------------------------------------ reg 1
 \subsection{Register 1 (0x04): receive mute override and DMA filter bypass}
@@ -111,7 +111,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[0] & \port{mute_adc_out_to_bb} select (\hwsrc{ip/xpu/src/xpu.v}{348}) & 0 & 0: the receiver is muted while the own transmission, a CTS-to-self or a response is on the air. 1: bit 31 sets the mute directly. \\
+  {}[0] & \port{mute_adc_out_to_bb} select (\hwsrc{ip/xpu/src/xpu.v}{348}) & 0 & 0: the receiver is muted while a transmitted frame, a CTS-to-self or a response is on the air. 1: bit 31 sets the mute directly. \\
   {}[2] & \port{block_rx_dma_to_ps} mask (\hwsrc{ip/xpu/src/xpu.v}{349}) & 0 & 1 passes every frame to the processor, whatever the filter decides. \\*
   {}[31] & \port{mute_adc_out_to_bb} value & 0 & The mute value while bit 0 is 1. \\
   \bottomrule
@@ -119,7 +119,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} Not written by the driver. The ACK timing measurement of \cref{sec:xpu-ackmeasure} writes 1, so that the receiver also captures the own ACK (\drvfile[doc/app_notes/]{iq_ack_timing.md}).
+\paragraph{Driver use:} Not written by the driver. The ACK timing measurement of \cref{sec:xpu-ackmeasure} writes 1, so that the receiver also captures the outgoing ACK (\drvfile[doc/app_notes/]{iq_ack_timing.md}).
 
 % ------------------------------------------------------------------ reg 2, 3
 \subsection{Registers 2 and 3 (0x08, 0x0C): TSF load value}
@@ -140,7 +140,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}{14} say that the rising edge loads. The RTL loads on the falling edge.
 
-\paragraph{Driver use.} The driver writes the low half, then the high half with bit 31 set, then the high half with bit 31 clear (\drvsrcr[driver/xpu/]{xpu.c}{170}{174}). It loads 0 when the interface starts (\drvsrc{sdr.c}{1723}) and the value \texttt{mac80211} gives in \sigfmt{set_tsf} (\drvsrc{sdr.c}{1815}).
+\paragraph{Driver use:} The driver writes the low half, then the high half with bit 31 set, then the high half with bit 31 clear (\drvsrcr[driver/xpu/]{xpu.c}{170}{174}). It loads 0 when the interface starts (\drvsrc{sdr.c}{1723}) and the value \texttt{mac80211} gives in \sigfmt{set_tsf} (\drvsrc{sdr.c}{1815}).
 
 % ------------------------------------------------------------------ reg 4
 \subsection{Register 4 (0x10): short slot, band and receive frequency}
@@ -160,7 +160,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} \texttt{(use\_short\_slot $\ll$ 24) | (band $\ll$ 16) | rx\_lo\_mhz} after every RF tuning (\drvsrc{sdr.c}{265}) and when \texttt{mac80211} changes the slot time (\drvsrcr{sdr.c}{2008}{2014}).
+\paragraph{Driver use:} \texttt{(use\_short\_slot $\ll$ 24) | (band $\ll$ 16) | rx\_lo\_mhz} after every RF tuning (\drvsrc{sdr.c}{265}) and when \texttt{mac80211} changes the slot time (\drvsrcr{sdr.c}{2008}{2014}).
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): DIFS and backoff advance, maximum frame length}
@@ -173,14 +173,14 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   \midrule
   \endhead
   {}[7:0] & \sig{difs_advance} (\hwsrc{ip/xpu/src/xpu.v}{494}) & 0 & Microseconds subtracted from DIFS and from EIFS (\hwsrcr{ip/xpu/src/csma_ca.v}{337}{338}). Lets the backoff end earlier to make up for the transmit latency. \\
-  {}[15:8] & \sig{backoff_advance} (\hwsrc{ip/xpu/src/xpu.v}{495}) & 0 & Microseconds subtracted from every random backoff (\hwsrc{ip/xpu/src/csma_ca.v}{334}). Must not exceed one slot: the subtraction is not saturated, and a backoff of one slot minus a larger value wraps to about 8\,ms. \\*
+  {}[15:8] & \sig{backoff_advance} (\hwsrc{ip/xpu/src/xpu.v}{495}) & 0 & Microseconds subtracted from every random backoff (\hwsrc{ip/xpu/src/csma_ca.v}{334}). Must not exceed one slot. The subtraction is not saturated, and a backoff of one slot minus a larger value wraps to about 8\,ms. \\*
   {}[31:16] & \sig{max_signal_len_th} of \module{pkt_filter_ctl} (\hwsrc{ip/xpu/src/xpu.v}{620}) & 0 & Longest \port{pkt_len} the filter accepts. Longer frames are abnormal and dropped (\hwsrc{ip/xpu/src/pkt_filter_ctl.v}{162}). With 0 every frame is dropped unless the filter is bypassed. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $(1700 \ll 16)\,|\,2$ (\drvsrc[driver/xpu/]{xpu.c}{400}, \drvsrc{hw_def.h}{260}): DIFS and EIFS 2\,\textmu s shorter, no backoff advance, frames up to 1700 bytes.
+\paragraph{Driver use:} $(1700 \ll 16)\,|\,2$ (\drvsrc[driver/xpu/]{xpu.c}{400}, \drvsrc{hw_def.h}{260}): DIFS and EIFS 2\,\textmu s shorter, no backoff advance, frames up to 1700 bytes.
 
 % ------------------------------------------------------------------ reg 6
 \subsection{Register 6 (0x18): forced idle, NAV, DIFS, EIFS and CW controls}
@@ -194,7 +194,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   \endhead
   {}[7:0] & \sig{wait_after_decode_top} of \module{cca} (\hwsrc{ip/xpu/src/xpu.v}{461}) & 0 & Time in 0.1\,\textmu s that the channel counts as idle after the FCS of a frame, whatever the signal level (\hwsrcr{ip/xpu/src/cca.v}{49}{60}). 0 disables it. \\
   {}[19:16] & fixed CW exponent (\hwsrc{ip/xpu/src/xpu.v}{323}) & 0 & Used instead of \reg{19} when bit 28 is 1. \\
-  {}[26] & \sig{eifs_trigger_by_last_tx_fail}, inverted (\hwsrc{ip/xpu/src/xpu.v}{392}) & 0 & 1: no EIFS after an own frame without ACK. \\
+  {}[26] & \sig{eifs_trigger_by_last_tx_fail}, inverted (\hwsrc{ip/xpu/src/xpu.v}{392}) & 0 & 1: no EIFS after a transmitted frame without ACK. \\
   {}[27] & \sig{eifs_trigger_by_last_rx_fail}, inverted (\hwsrc{ip/xpu/src/xpu.v}{391}) & 0 & 1: no EIFS after a received frame with a wrong FCS. \\
   {}[28] & \sig{cw_en}, inverted (\hwsrc{ip/xpu/src/xpu.v}{385}) & 0 & 1: fixed CW from bits [19:16], no growth on retries. \\
   {}[29] & \sig{eifs_enable}, inverted (\hwsrc{ip/xpu/src/xpu.v}{383}) & 0 & 1: EIFS becomes SIFS plus two slots, the length of DIFS (\hwsrc{ip/xpu/src/csma_ca.v}{335}). \\
@@ -205,7 +205,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $(1 \ll 26)\,|\,75$ (\drvsrc[driver/xpu/]{xpu.c}{383}): 7.5\,\textmu s of forced idle after each frame, and no EIFS after an own failed transmission. The comments give the reasons: the AGC and the signal do not settle at once after a frame, and the standard does not ask for EIFS after a transmit failure (\drvsrcr[driver/xpu/]{xpu.c}{381}{382}).
+\paragraph{Driver use:} $(1 \ll 26)\,|\,75$ (\drvsrc[driver/xpu/]{xpu.c}{383}): 7.5\,\textmu s of forced idle after each frame, and no EIFS after a failed transmission. According to the comments, the AGC and the signal do not settle at once after a frame, and the standard does not ask for EIFS after a transmit failure (\drvsrcr[driver/xpu/]{xpu.c}{381}{382}).
 
 % ------------------------------------------------------------------ reg 7
 \subsection{Register 7 (0x1C): gain delay and level offset}
@@ -219,13 +219,13 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   \endhead
   {}[6:0] & \sig{delay_ctl} of \module{rssi} (\hwsrc{ip/xpu/src/xpu.v}{706}) & 0 & Samples by which the AD9361 gain is delayed before it is subtracted, so that it lines up with the samples it applies to (\hwsrc{ip/xpu/src/fifo_sample_delay.v}{87}). \\
   {}[26:16] & \sig{rssi_half_db_offset} (\hwsrc{ip/xpu/src/xpu.v}{707}) & 0 & Added to the level, in 0.5\,dB (\hwsrc{ip/xpu/src/rssi.v}{103}). \\*
-  {}[31] & \sig{fifo_delay_rstn}, inverted (\hwsrc{ip/xpu/src/xpu.v}{702}) & 0 & 1 resets the gain delay FIFO. Pulse it after you change bits [6:0]. \\
+  {}[31] & \sig{fifo_delay_rstn}, inverted (\hwsrc{ip/xpu/src/xpu.v}{702}) & 0 & 1 resets the gain delay FIFO. A change of bits [6:0] needs a pulse of this bit. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $(150 \ll 16)\,|\,39$, first with bit 31 set and then with it clear (\drvsrcr[driver/xpu/]{xpu.c}{372}{375}): a gain delay of 39 samples and an offset of 75\,dB.
+\paragraph{Driver use:} $(150 \ll 16)\,|\,39$, first with bit 31 set and then with it clear (\drvsrcr[driver/xpu/]{xpu.c}{372}{375}): a gain delay of 39 samples and an offset of 75\,dB.
 
 % ------------------------------------------------------------------ reg 8
 \subsection{Register 8 (0x20): channel busy threshold}
@@ -243,7 +243,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} \sigfmt{hw_init} writes 174 (\drvsrc[driver/xpu/]{xpu.c}{378}). After every RF tuning the driver writes the value for $-62$\,dBm with the RSSI correction of the frequency, or for the level in \texttt{drv\_xpu} register 0 when that is not 0 (\drvsrcr{sdr.c}{254}{257}). The conversion is the one of \regf[orx]{2}{10:0}.
+\paragraph{Driver use:} \sigfmt{hw_init} writes 174 (\drvsrc[driver/xpu/]{xpu.c}{378}). After every RF tuning the driver writes the value for $-62$\,dBm with the RSSI correction of the frequency, or for the level in \texttt{drv\_xpu} register 0 when that is not 0 (\drvsrcr{sdr.c}{254}{257}). The conversion is the same as for \regf[orx]{2}{10:0}.
 
 % ------------------------------------------------------------------ reg 9
 \subsection{Register 9 (0x24): interframe and slot time override}
@@ -266,7 +266,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} 0 (\drvsrc[driver/xpu/]{xpu.c}{386}), so the defaults apply. The comment on \hwsrc{ip/xpu/src/xpu.v}{335} names the source of the defaults, IEEE 802.11-2012 Table 19-8, ERP characteristics.
+\paragraph{Driver use:} 0 (\drvsrc[driver/xpu/]{xpu.c}{386}), so the defaults apply. The comment on \hwsrc{ip/xpu/src/xpu.v}{335} names the source of the defaults, IEEE 802.11-2012 Table 19-8, ERP characteristics. IEEE 802.11-2024 has these characteristics in \std{Table 17-24} (OFDM), \std{Table 18-5} (ERP) and \std{Table 19-25} (HT). Their aSIFSTime and aSlotTime match the defaults, and the symbol and preamble times match $T_\mathrm{SYM}$ and $T_\mathrm{PREAMBLE} + T_\mathrm{SIGNAL}$ of \std{Table 17-5}. Their aRxPHYStartDelay is 20\,\textmu s for OFDM and ERP-OFDM and 24\,\textmu s for HT, while the defaults are 24 and 25\,\textmu s.
 
 % ------------------------------------------------------------------ reg 10
 \subsection{Register 10 (0x28): transmit RF timing}
@@ -278,7 +278,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[7:0] & \sig{bb_rf_delay_count_top} (\hwsrc{ip/xpu/src/xpu.v}{429}) & 0 & 0.1\,\textmu s from the first I/Q sample of the own frame until \port{tx_rf_is_ongoing} rises (\hwsrc{ip/xpu/src/tx_on_detection.v}{148}). \\
+  {}[7:0] & \sig{bb_rf_delay_count_top} (\hwsrc{ip/xpu/src/xpu.v}{429}) & 0 & 0.1\,\textmu s from the first I/Q sample of a transmitted frame until \port{tx_rf_is_ongoing} rises (\hwsrc{ip/xpu/src/tx_on_detection.v}{148}). \\
   {}[14:8] & \sig{rf_end_ext_count_top} (\hwsrc{ip/xpu/src/xpu.v}{430}) & 0 & 0.1\,\textmu s added after the delay of bits [7:0] before \port{tx_rf_is_ongoing} falls at the end (\hwsrc{ip/xpu/src/tx_on_detection.v}{150}). \\
   {}[22:16] & \sig{bb_start_tx_chain_on_delay_count_top} (\hwsrc{ip/xpu/src/xpu.v}{431}) & 0 & 0.1\,\textmu s from the first I/Q sample until \sig{tx_chain_on} rises and the TX LO is switched on (\hwsrc{ip/xpu/src/tx_on_detection.v}{154}). \\*
   {}[30:24] & \sig{bb_end_tx_chain_off_delay_count_top} (\hwsrc{ip/xpu/src/xpu.v}{432}) & 0 & 0.1\,\textmu s from the last I/Q sample until \sig{tx_chain_on} falls (\hwsrc{ip/xpu/src/tx_on_detection.v}{156}). \\
@@ -287,7 +287,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $(16 \ll 24)\,|\,(0 \ll 16)\,|\,(26 \ll 8)\,|\,9$ (\drvsrc[driver/xpu/]{xpu.c}{339}): RF on 0.9\,\textmu s after the baseband, RF off 3.5\,\textmu s after it, TX chain on at once and off after 1.6\,\textmu s. The comment says the values were calibrated with an ILA and a spectrum analyzer and gives the measured LO and RF port timing (\drvsrc[driver/xpu/]{xpu.c}{338}).
+\paragraph{Driver use:} $(16 \ll 24)\,|\,(0 \ll 16)\,|\,(26 \ll 8)\,|\,9$ (\drvsrc[driver/xpu/]{xpu.c}{339}): RF on 0.9\,\textmu s after the baseband, RF off 3.5\,\textmu s after it, TX chain on at once and off after 1.6\,\textmu s. The comment says the values were calibrated with an ILA and a spectrum analyzer and gives the measured LO and RF port timing (\drvsrc[driver/xpu/]{xpu.c}{338}).
 
 % ------------------------------------------------------------------ reg 11
 \subsection{Register 11 (0x2C): retry limit override and ACK disables}
@@ -301,13 +301,13 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   \endhead
   {}[3:0] & \sig{max_num_retrans} (\hwsrc{ip/xpu/src/xpu.v}{387}) & 0 & With [3] set, [2:0] replaces the retry limit of every frame (\hwsrc{ip/xpu/src/tx_control.v}{165}). \\
   {}[4] & \sig{ack_tx_disable} (\hwsrc{ip/xpu/src/xpu.v}{388}) & 0 & 1: no ACK and no CTS. Block ACKs are still sent (\hwsrc{ip/xpu/src/tx_control.v}{351}, \cref{sec:xpu-gotchas}). \\*
-  {}[5] & \sig{ack_rx_disable} (\hwsrc{ip/xpu/src/xpu.v}{389}) & 0 & 1: own frames never wait for an ACK (\hwsrc{ip/xpu/src/xpu.v}{550}). \\
+  {}[5] & \sig{ack_rx_disable} (\hwsrc{ip/xpu/src/xpu.v}{389}) & 0 & 1: transmitted frames never wait for an ACK (\hwsrc{ip/xpu/src/xpu.v}{550}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} Not written by the driver (\drvsrc[driver/xpu/]{xpu.c}{336}).
+\paragraph{Driver use:} Not written by the driver (\drvsrc[driver/xpu/]{xpu.c}{336}).
 
 % ------------------------------------------------------------------ reg 12
 \subsection{Register 12 (0x30): Block ACK history and TID}
@@ -327,7 +327,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} Not written by the driver at \texttt{\DrvCommitShort}, so the history is never cleared and every TID is answered.
+\paragraph{Driver use:} Not written by the driver at \texttt{\DrvCommitShort}, so the history is never cleared and every TID is answered.
 
 % ------------------------------------------------------------------ reg 13
 \subsection{Register 13 (0x34): TX LO switching disable}
@@ -339,13 +339,13 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[0] & \sig{spi_disable} of \module{spi_module} (\hwsrc{ip/xpu/src/xpu.v}{765}) & 0 & 0: the core switches the AD9361 TX LO off between own frames. 1: it switches the LO on once and stops (\cref{sec:xpu-stage-spi}). \\
+  {}[0] & \sig{spi_disable} of \module{spi_module} (\hwsrc{ip/xpu/src/xpu.v}{765}) & 0 & 0: the core switches the AD9361 TX LO off between transmitted frames. 1: it switches the LO on once and stops (\cref{sec:xpu-stage-spi}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} 0 when the interface starts and 1 when it stops (\drvsrc{sdr.c}{1730}, \drvsrc{sdr.c}{1756}). Set to 1 around the TX quadrature calibration, which uses the same SPI (\drvsrcr{sdr.c}{235}{238}).
+\paragraph{Driver use:} 0 when the interface starts and 1 when it stops (\drvsrc{sdr.c}{1730}, \drvsrc{sdr.c}{1756}). Set to 1 around the TX quadrature calibration, which uses the same SPI (\drvsrcr{sdr.c}{235}{238}).
 
 % ------------------------------------------------------------------ reg 16, 17
 \subsection{Registers 16 and 17 (0x40, 0x44): ACK reception timeouts}
@@ -360,14 +360,14 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
   \midrule
   \endhead
   {}[14:0] & \sig{recv_ack_timeout_top_adj} & 0 & 0.1\,\textmu s added to the air time of the ACK data field, 6 symbols of 4\,\textmu s, or of a Block ACK, 12 symbols. That sum is the time from the header strobe of the ACK until its FCS strobe must come (\hwsrcr{ip/xpu/src/tx_control.v}{552}{555}). \\
-  {}[30:16] & \sig{recv_ack_sig_valid_timeout_top} & 0 & 0.1\,\textmu s from the end of the own baseband frame until the header strobe of the ACK must come (\hwsrc{ip/xpu/src/tx_control.v}{556}). \\*
+  {}[30:16] & \sig{recv_ack_sig_valid_timeout_top} & 0 & 0.1\,\textmu s from the end of the baseband I/Q of the transmitted frame until the header strobe of the ACK must come (\hwsrc{ip/xpu/src/tx_control.v}{556}). \\*
   {}[31] & \sig{recv_ack_fcs_valid_disable}, inverted & 0 & 1: an ACK counts at its FCS strobe, whatever \port{fcs_ok} says. 0: an ACK counts as soon as its frame control and address 1 are parsed. A Block ACK always needs a correct FCS (\hwsrc{ip/xpu/src/tx_control.v}{597}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $(1 \ll 31)\,|\,(565 \ll 16)\,|\,13$ in both registers (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}): 56.5\,\textmu s for the header, 24\,\textmu s plus 1.3\,\textmu s for the FCS of an ACK. The driver writes 565 as $(51+2+2) \cdot 10 + 15$ and 13 as $10+3$. Its comment says that the 3 was added after the ``Colvin LLR'' change of \module{openofdm_rx}, and that 300 extra clocks are needed when the receiver goes through the HT detection of a 6\,Mb/s frame. \Cref{sec:xpu-timing-ackrx} gives the timing.
+\paragraph{Driver use:} $(1 \ll 31)\,|\,(565 \ll 16)\,|\,13$ in both registers (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}): 56.5\,\textmu s for the header, 24\,\textmu s plus 1.3\,\textmu s for the FCS of an ACK. The driver writes 565 as $(51+2+2) \cdot 10 + 15$ and 13 as $10+3$. Its comment says that the 3 was added after the ``Colvin LLR'' change of \module{openofdm_rx}, and that 300 extra clocks are needed when the receiver goes through the HT detection of a 6\,Mb/s frame. \Cref{sec:xpu-timing-ackrx} gives the timing.
 
 % ------------------------------------------------------------------ reg 18
 \subsection{Register 18 (0x48): response delay}
@@ -388,7 +388,7 @@ The comments in \hwsrc{ip/xpu/src/xpu.v}{162} and \hwsrc{ip/xpu/src/tsf_timer.v}
 
 A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r = \lfloor 25\,n/256 \rfloor$ and $n$ is \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}). $W$ must be at least 32 (\cref{tab:xpu-wlimits}).
 
-\paragraph{Driver use.} 51 in both bands, written as $16+25+7-3+8-2$ (\drvsrc[driver/xpu/]{xpu.c}{392}). The comments on that line and on \drvsrc[driver/xpu/]{xpu.c}{391} explain the terms (\cref{tab:xpu-wterms}).
+\paragraph{Driver use:} 51 in both bands, written as $16+25+7-3+8-2$ (\drvsrc[driver/xpu/]{xpu.c}{392}). The comments on that line and on \drvsrc[driver/xpu/]{xpu.c}{391} explain the terms (\cref{tab:xpu-wterms}).
 
 % ------------------------------------------------------------------ reg 19
 \subsection{Register 19 (0x4C): contention window per queue}
@@ -409,7 +409,7 @@ A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r 
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} For each queue the driver writes $\log_2(\mathit{CW}+1)$ of the \texttt{mac80211} parameters (\drvsrcr{sdr.c}{2052}{2075}). \texttt{sdrctl} can also write the register directly (\drvsrcr{sdrctl_intf.c}{26}{31}).
+\paragraph{Driver use:} For each queue the driver writes $\log_2(\mathit{CW}+1)$ of the \texttt{mac80211} parameters (\drvsrcr{sdr.c}{2052}{2075}). \texttt{sdrctl} can also write the register directly (\drvsrcr{sdrctl_intf.c}{26}{31}).
 
 % ------------------------------------------------------------------ reg 20-22
 \subsection{Registers 20 to 22 (0x50 to 0x58): time slices}
@@ -430,9 +430,9 @@ A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r 
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The three values are copied into the queue named by their own bits [21:20] after every write to any \texttt{xpu} register (\hwsrcr{ip/xpu/src/time_slice_gen.v}{88}{101}). To program queue $q$, write all three registers with $q$ in [21:20], then pulse \regf{0}{7} to align the counters.
+The three values are copied into the queue named by their own bits [21:20] after every write to any \texttt{xpu} register (\hwsrcr{ip/xpu/src/time_slice_gen.v}{88}{101}). A queue $q$ is programmed by writes of all three registers with $q$ in [21:20], followed by a pulse of \regf{0}{7} that aligns the counters.
 
-\paragraph{Driver use.} For each queue: period 16, start 0, end 16 (\drvsrcr[driver/xpu/]{xpu.c}{342}{346}), so the window covers the whole cycle and every queue may always transmit. \texttt{sdrctl} sets the slice index and values (\drvsrc{sdrctl_intf.c}{98}, \drvsrc{sdrctl_intf.c}{120}, \drvsrc{sdrctl_intf.c}{142}).
+\paragraph{Driver use:} For each queue: period 16, start 0, end 16 (\drvsrcr[driver/xpu/]{xpu.c}{342}{346}), so the window covers the whole cycle and every queue may always transmit. \texttt{sdrctl} sets the slice index and values (\drvsrc{sdrctl_intf.c}{98}, \drvsrc{sdrctl_intf.c}{120}, \drvsrc{sdrctl_intf.c}{142}).
 
 % ------------------------------------------------------------------ reg 26
 \subsection{Register 26 (0x68): response rate, extra duration and CTS disable}
@@ -453,7 +453,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} $\mathrm{0xB} \ll 16$ (\drvsrc[driver/xpu/]{xpu.c}{330}): responses at 6\,Mb/s, no extra duration, CTS on.
+\paragraph{Driver use:} $\mathrm{0xB} \ll 16$ (\drvsrc[driver/xpu/]{xpu.c}{330}): responses at 6\,Mb/s, no extra duration, CTS on.
 
 % ------------------------------------------------------------------ reg 27
 \subsection{Register 27 (0x6C): receive filter}
@@ -472,7 +472,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use.} \sigfmt{configure_filter} passes the \texttt{mac80211} flags and adds \texttt{FIF\_ALLMULTI}, unicast for us, both broadcasts, PS-Poll, and own beacons unless all beacons pass. It sets \texttt{MONITOR\_ALL} when bits [7:4] are all set or when the driver statistics flag \sigfmt{rx_monitor_all} is set (\drvsrcr{sdr.c}{2094}{2114}). The discard mask is \texttt{(\textasciitilde 0x040) $\ll$ 16}, so 0x1BF in [24:16]: every drop condition except the other-BSS one overrides a pass (\drvsrc{sdr.c}{2116}, \drvsrc{sdr.h}{164}).
+\paragraph{Driver use:} \sigfmt{configure_filter} passes the \texttt{mac80211} flags and adds \texttt{FIF\_ALLMULTI}, unicast to this station, both broadcasts, PS-Poll, and beacons of the BSS of \reg{28} and \reg{29} unless all beacons pass. It sets \texttt{MONITOR\_ALL} when bits [7:4] are all set or when the driver statistics flag \sigfmt{rx_monitor_all} is set (\drvsrcr{sdr.c}{2094}{2114}). The discard mask is \texttt{(\textasciitilde 0x040) $\ll$ 16}, which is 0x1BF in [24:16], so every drop condition except the other-BSS one overrides a pass (\drvsrc{sdr.c}{2116}, \drvsrc{sdr.h}{164}).
 
 % ------------------------------------------------------------------ reg 28, 29
 \subsection{Registers 28 and 29 (0x70, 0x74): BSSID}
@@ -481,7 +481,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 \reg{28} holds BSSID bytes 0 to 3, byte 0 in [7:0], and \regf{29}{15:0} holds bytes 4 and 5 (\hwsrc{ip/xpu/src/xpu.v}{625}). The filter compares it with the BSSID it finds in the frame (\cref{sec:xpu-stage-filter}). The driver writes the BSSID of the association (\drvsrcr{sdr.c}{1983}{1989}).
 
 % ------------------------------------------------------------------ reg 30, 31
-\subsection{Registers 30 and 31 (0x78, 0x7C): own MAC address}
+\subsection{Registers 30 and 31 (0x78, 0x7C): station MAC address}
 \label{reg:xpu-30}\label{reg:xpu-31}
 
 \reg{30} holds address bytes 0 to 3, byte 0 in [7:0], and \regf{31}{15:0} holds bytes 4 and 5 (\hwsrc{ip/xpu/src/xpu.v}{353}). A frame is answered only when its address 1 equals this address, and its Duration then does not update the NAV. The address is also the transmitter address of a Block ACK and goes to \module{tx_intf} on \port{mac_addr}. The driver writes it when the interface starts and when \texttt{mac80211} adds an interface (\drvsrcr[driver/xpu/]{xpu.c}{256}{258}, \drvsrc{sdr.c}{1651}, \drvsrc{sdr.c}{1918}).
@@ -533,7 +533,7 @@ Bytes 2, 3, 4 and 5 of \port{addr2}, in bits [31:24], [23:16], [15:8] and [7:0] 
 \subsection{Initialization sequence}
 \label{sec:xpu-init}
 
-The openwifi driver brings the core up with the writes below, in this order (\drvsrcr[driver/xpu/]{xpu.c}{278}{404}). Registers 1, 11 and 12 keep their reset value 0. Use the same writes when you drive the core without the driver.
+The openwifi driver brings the core up with the writes below, in this order (\drvsrcr[driver/xpu/]{xpu.c}{278}{404}). Registers 1, 11 and 12 keep their reset value 0. A system without the openwifi driver needs the same writes.
 
 {\small
 \begin{longtable}{@{}L{0.07}L{0.18}L{0.23}L{0.29}L{0.23}@{}}
@@ -567,3 +567,40 @@ The openwifi driver brings the core up with the writes below, in this order (\dr
   \bottomrule
 \end{longtable}
 }
+
+% ------------------------------------------------------------------ free slots
+\subsection{Free slots and adding a register}
+\label{sec:xpu-addreg}
+
+Writable slots 14, 15, 23 to 25 and 32 to 47 are free, and read-only slots 48 to 56, 60 and 61. Every writable register resets to 0, and the driver programs only the registers it knows, so a new field is safe only if 0 keeps the current behavior.
+
+As in \module{openofdm_rx} (\cref{sec:orx-addreg}), the register file keeps the template code of the unused slots in comments, and a slot becomes active when they are uncommented or the block comments are moved off it. \Cref{tab:xpu-addreg} lists the edit points for a writable register in slot 14 (offset 0x38).
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.42}L{0.34}@{}}
+  \caption{Edit points for a writable register in slot 14.}\label{tab:xpu-addreg}\\
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endfirsthead
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endhead
+  \file{xpu_s_axi.v} & Port, in the block comment of lines 34 to 36 & \hwsrc{ip/xpu/src/xpu_s_axi.v}{35} \\*
+  & Declaration & \hwsrc{ip/xpu/src/xpu_s_axi.v}{187} \\*
+  & Output assignment & \hwsrc{ip/xpu/src/xpu_s_axi.v}{268} \\*
+  & Reset value & \hwsrc{ip/xpu/src/xpu_s_axi.v}{413} \\*
+  & Write case, in the block comment of lines 550 to 564 & \hwsrcr{ip/xpu/src/xpu_s_axi.v}{551}{557} \\*
+  & Hold in the default branch & \hwsrc{ip/xpu/src/xpu_s_axi.v}{804} \\*
+  & Read case, in the block comment of lines 959 to 961 & \hwsrc{ip/xpu/src/xpu_s_axi.v}{960} \\
+  \file{xpu.v} & Wire & \hwsrc{ip/xpu/src/xpu.v}{173} \\*
+  & Port connection, in the block comment of lines 812 to 814 & \hwsrc{ip/xpu/src/xpu.v}{813} \\*
+  & An \texttt{assign} of the new field, next to the others & \hwsrcr{ip/xpu/src/xpu.v}{323}{392} \\
+  \file{driver/hw_def.h} & \texttt{XPU\_REG\_<NAME>\_ADDR (14*4)}, next to the others & \drvsrcr{hw_def.h}{316}{350} \\
+  \file{driver/xpu/xpu.c} & Accessor, its pointer in \sigfmt{struct xpu_driver_api} and its assignment in \sigfmt{dev_probe}, and a write in \sigfmt{hw_init} if 0 is not the value openwifi needs & \drvsrcr[driver/xpu/]{xpu.c}{278}{404} \\
+  \bottomrule
+\end{longtable}
+}
+
+A read-only register in slot 48 uses the input port (\hwsrc{ip/xpu/src/xpu_s_axi.v}{69}), the declaration (\hwsrc{ip/xpu/src/xpu_s_axi.v}{221}), the read case (\hwsrc{ip/xpu/src/xpu_s_axi.v}{994}), the reset and the capture (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1038}, \hwsrc{ip/xpu/src/xpu_s_axi.v}{1057}), and in \file{xpu.v} the wire (\hwsrc{ip/xpu/src/xpu.v}{208}) and the connection (\hwsrc{ip/xpu/src/xpu.v}{849}).

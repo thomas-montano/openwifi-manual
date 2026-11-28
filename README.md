@@ -4,7 +4,7 @@ Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/
 
 ## Get the PDF
 
-Download it from [Releases](../../releases).
+Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
 
 ## Build
 

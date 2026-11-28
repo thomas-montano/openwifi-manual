@@ -25,7 +25,7 @@
 \draw[semithick] (s3.east) -- (10.6,0.6) -- (10.6,2.2);
 \draw[tr] (s2.east) -- (10.6,2.2) -- (10.6,3.2) -| node[lbl,pos=0.25,above=1pt]{\texttt{phy\_tx\_done} of the response} (s0.north);
 % ACK wait
-\draw[tr] (s0) -- node[lbl,below left=0pt]{own frame\\done, ACK\\needed} (s4);
+\draw[tr] (s0) -- node[lbl,below left=0pt]{TX frame\\done, ACK\\needed} (s4);
 \draw[tr] (s4) -- node[lbl,above=1pt]{baseband\\end} (s5);
 \draw[tr] (s5) -- node[lbl,above=1pt]{ACK\\header} (s6);
 \draw[tr] (s5.south) -- ++(0,-0.9) -| node[lbl,pos=0.25,above=1pt]{header timeout: retry or end} ([xshift=3mm]s0.south);

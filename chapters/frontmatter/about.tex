@@ -4,7 +4,9 @@
 \addcontentsline{toc}{chapter}{About this manual}
 \markboth{About this manual}{About this manual}
 
-This manual describes the IP cores of the openwifi FPGA design at the register transfer level. Each core has one chapter. The chapters follow the layout of a vendor IP product guide: quick reference, overview, interfaces, register map, architecture, timing, build and simulation, and a developer guide.
+This manual describes the IP cores of the openwifi FPGA design at the register transfer level. Each core has one chapter. The chapters follow the layout of a vendor IP product guide: quick reference, overview, interfaces, register map, architecture, timing, and build and simulation.
+
+This manual holds reference facts about each core at its documented commit. Step-by-step procedures, such as building and deploying a bitstream, running a first simulation, tuning a link or debugging on a board, are in the openwifi wiki at \wikihome, which follows the current code.
 
 The manual is built for lookup. Start from the quick reference pages in front of the table of contents, the table of contents itself, or the index of signals, registers, states and modules. You do not need to read a chapter from start to end.
 
@@ -20,7 +22,7 @@ The title page lists the commits this manual was written from. When two sources 
 
 Driver values, and how the driver uses each register, come from the openwifi Linux driver at the commit on the title page. A sentence that starts with ``The openwifi wiki reports'' gives a fact from the openwifi wiki that was not checked against the code.
 
-Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard matters, the text cites the clause of IEEE Std 802.11-2020 (Clause 17 for the OFDM PHY, Clause 19 for the HT PHY) and explains only what the hardware does.
+Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard defines a field, a code or a rule that the hardware implements, the text cites IEEE Std 802.11-2024 and describes only what the hardware does. Where the hardware is known to differ from a cited rule, the text says so. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP and Clause 19 for the HT PHY. Code comments that cite IEEE Std 802.11-2012 or 802.11-2020 are quoted with their own numbers, and the text adds the number in the 2024 edition.
 
 \section*{Notation}
 
@@ -33,6 +35,7 @@ Facts that the code does not establish are marked as open questions (see below).
   \sigfmt{slv_reg4[15:12]} & Bits 15 down to 12 of AXI register 4. Register names link to the register map. \\
   \sigfmt{S_DECODE_DATA} & A state of the receive state machine. State names link to the state table. \\
   \sigfmt{dot11.v:620} & A line citation. In the PDF it links to that line at the documented commit on GitHub. \\
+  \std{17.3.5.5} & Subclause 17.3.5.5 of IEEE Std 802.11-2024. A table or figure of the standard is cited by its number there, as in \std{Table 17-6}. \\
   \textasciigrave\sigfmt{CLK_SPEED_100M} & A Verilog \texttt{\textasciigrave define} macro. \\
   aclk & The AXI clock of a core. One cycle is one rising edge of this clock. Latencies are in aclk cycles unless the chapter names another clock. \\
   $A$, $A{+}1$, \ldots & Cycle numbers in timing descriptions. $A{+}1$ is the cycle after $A$. \\
@@ -53,10 +56,12 @@ Facts that the code does not establish are marked as open questions (see below).
   When does a strobe assert relative to the packet? & The timing section of the core. \\
   What is the fixed-point format of a value? & The number format table in the architecture section, then the stage that produces the value. \\
   How many cycles can a change add? & The budgets in the timing section, and the Throughput field of each stage. \\
+  Which traps can break a build or a register write? & The gotchas table in the overview of the core. \\
   How do I start the core without the openwifi driver? & The initialization sequence at the end of the register map. \\
-  How do I add a register, or replace a stage? & The developer guide section of the core. \\
-  What breaks in other cores if I change an output? & The change impact table in the developer guide. \\
-  Why is a packet not decoded? & The debugging procedure in the developer guide. \\*
+  How do I add a register? & Free slots and edit points at the end of the register map. \\
+  What must a new or changed stage keep? & The constraints at the end of the architecture section. \\
+  What breaks in other cores if I change an output? & The change impact table at the end of the interfaces section. \\
+  What does a register value read on a board mean? & The register map. For \sigfmt{openofdm_rx}, the state history table under register 20. \\*
   Which file and line implements it? & The Source field of each stage, and the index. \\
   \bottomrule
 \end{longtable}

@@ -68,14 +68,14 @@ In every case the header strobe falls in the first cycle of \state{S_DECODE_DATA
   \midrule
   \endhead
   Legacy, RATE not 6 Mb/s & Cycle $A{+}3$, as above. & \srcr{dot11.v}{763}{779} \\
-  Legacy, RATE 6 Mb/s & 1 cycle after the QBPSK test decides legacy. A clean legacy symbol needs 10 equalizer outputs, and mixed comparisons can take up to 16 (stage 8). So the header comes about one symbol later than for other legacy rates. & \srcr{dot11.v}{799}{824} \\
+  Legacy, RATE 6 Mb/s & 1 cycle after the QBPSK test decides legacy. A clean legacy symbol needs 10 equalizer outputs, and mixed comparisons can take up to 16 (stage 8). The header therefore comes about one symbol later than for other legacy rates. & \srcr{dot11.v}{799}{824} \\
   HT, not aggregated & 1 cycle after \state{S_HT_LTS} has counted 64 FFT outputs of the HT-LTF. & \srcr{dot11.v}{985}{1000} \\*
   HT, aggregated & 1 cycle after the fourth byte of each valid delimiter with a nonzero length. \port{pkt_len} is the MPDU length. & \srcr{dot11.v}{1015}{1044} \\
   \bottomrule
 \end{longtable}
 }
 
-\Cref{fig:orx-wave-ht} compares the two cases that use the QBPSK test. State 9 appears only when the state machine skips the HT-STF.
+\Cref{fig:orx-wave-ht} compares the two cases that use the QBPSK test. State 9 appears only when \state{S_CHECK_HT_SIG} is reached before the HT-STF window is loaded (\cref{sec:orx-fsm-walk}).
 
 \begin{figure}[H]
   \centering
@@ -111,11 +111,11 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
 \Cref{fig:orx-wave-fail} shows the four ways a packet ends early on the ports. An FCS failure looks exactly like \cref{fig:orx-wave-fcs} with \port{fcs_ok} at 0.
 
 \begin{itemize}
-  \item \textbf{L-SIG check failure.} \state{S_CHECK_SIGNAL} at $A{+}2$ sets the strobe and moves to \state{S_SIGNAL_ERROR}. The strobe is high in $A{+}3$ with \port{pkt_header_valid} low. \port{demod_is_ongoing} falls at $A{+}5$ (\srcr{dot11.v}{747}{762}, \srcr{dot11.v}{783}{788}).
-  \item \textbf{HT-SIG CRC failure.} At \sigfmt{crc_count} = 35, cycle $C$, the strobe is set and the state moves to \state{S_HT_SIG_ERROR}. The strobe is high in $C{+}1$ (\srcr{dot11.v}{890}{896}).
-  \item \textbf{Unsupported HT-SIG.} \state{S_CHECK_HT_SIG}, cycle $D$, sets \port{ht_unsupport}. It is high in $D{+}1$ only. There is no header strobe, and \port{pkt_rate} and \port{pkt_len} keep the HT-SIG values set in \state{S_HT_SIGNAL} (\srcr{dot11.v}{912}{943}, \src{dot11.v}{960}).
-  \item \textbf{Watchdog abort.} \sig{receiver_rst} is combinational and resets \module{dot11} at the next edge. For event 0 it is high in the cycle after \port{long_preamble_detected}, so the receiver is back in \state{S_WAIT_POWER_TRIGGER} two cycles after the long preamble pulse. Events 1 and 2 act the same way in their own cycle. \reg{20} keeps the states before the abort.
-  \item \textbf{Synchronization timeouts.} Losing \sig{power_trigger} in \state{S_SYNC_SHORT}, or more than 320 samples in \state{S_SYNC_LONG}, returns to \state{S_WAIT_POWER_TRIGGER}. No port strobes, and \port{demod_is_ongoing} never rises.
+  \item \textbf{L-SIG check failure:} \state{S_CHECK_SIGNAL} at $A{+}2$ sets the strobe and moves to \state{S_SIGNAL_ERROR}. The strobe is high in $A{+}3$ with \port{pkt_header_valid} low. \port{demod_is_ongoing} falls at $A{+}5$ (\srcr{dot11.v}{747}{762}, \srcr{dot11.v}{783}{788}).
+  \item \textbf{HT-SIG CRC failure:} At \sigfmt{crc_count} = 35, cycle $C$, the strobe is set and the state moves to \state{S_HT_SIG_ERROR}. The strobe is high in $C{+}1$ (\srcr{dot11.v}{890}{896}).
+  \item \textbf{Unsupported HT-SIG:} \state{S_CHECK_HT_SIG}, cycle $D$, sets \port{ht_unsupport}. It is high in $D{+}1$ only. There is no header strobe, and \port{pkt_rate} and \port{pkt_len} keep the HT-SIG values set in \state{S_HT_SIGNAL} (\srcr{dot11.v}{912}{943}, \src{dot11.v}{960}).
+  \item \textbf{Watchdog abort:} \sig{receiver_rst} is combinational and resets \module{dot11} at the next edge. For event 0 it is high in the cycle after \port{long_preamble_detected}, so the receiver is back in \state{S_WAIT_POWER_TRIGGER} two cycles after the long preamble pulse. Events 1 and 2 act the same way in their own cycle. \reg{20} keeps the states before the abort.
+  \item \textbf{Synchronization timeouts:} A fall of \sig{power_trigger} in \state{S_SYNC_SHORT}, or more than 320 samples in \state{S_SYNC_LONG}, returns the state machine to \state{S_WAIT_POWER_TRIGGER}. No header or FCS strobe follows, and \port{demod_is_ongoing} never rises.
 \end{itemize}
 
 \begin{figure}[H]
@@ -160,7 +160,7 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
 \end{longtable}
 }
 
-\todo{End-to-end latency from the last input sample of an OFDM symbol to its last decoded byte, and from the end of a packet at the input to \port{fcs_out_strobe}. The Viterbi latency is measured, so only the FFT latency of stage 4 is still missing. Measure the end-to-end figure in \module{dot11_tb}: compare the sample index of the last nonzero input line with the index in \file{fcs_out.txt}.}
+\todo{End-to-end latency from the last input sample of an OFDM symbol to its last decoded byte, and from the end of a packet at the input to \port{fcs_out_strobe}. The Viterbi latency is measured, so only the FFT latency of stage 4 is still missing. Measure the end-to-end figure in \module{dot11_tb} by comparing the sample index of the last nonzero input line with the index in \file{fcs_out.txt}.}
 
 \subsection{Budgets}
 \label{sec:orx-budgets}
@@ -181,20 +181,20 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   Sample spacing & 5 cycles per sample at 20 Msps (\hwsrc{ip/board_def.v}{11}). & 5 cycles, by the L-LTF correlator (stage 3). & None. \\
   FFT input & 400 cycles per symbol, 360 with short GI. & 65 cycles per window (stage 4). & 335 cycles with long GI, 295 with short GI. \\
   Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & $360 - 64 - 261 = 35$ cycles at MCS 7 with short GI, if symbols reach the equalizer one symbol time apart. \\
-  ACK, CTS and Block ACK & SIFS on the air. \module{xpu} starts the response $10\,(W - r) + 2$ cycles after \port{fcs_out_strobe}, with $W = 51$ in \reg[xpu]{18} (\cref{sec:xpu-timing-resp}). & $T_0 + n$ cycles from the end of the frame at \port{sample_in} to \port{fcs_out_strobe} (\cref{sec:orx-timing-ack}). $W$ was calibrated with it on the air. & 1.9\,\textmu s: $W$ can be lowered to 32 (\cref{tab:xpu-wlimits}). \\*
+  ACK, CTS and Block ACK & SIFS on the air. \module{xpu} starts the response $10\,(W - r) + 2$ cycles after \port{fcs_out_strobe}, with $W = 51$ in \reg[xpu]{18} (\cref{sec:xpu-timing-resp}). & $T_0 + n$ cycles from the end of the frame at \port{sample_in} to \port{fcs_out_strobe} (\cref{sec:orx-timing-ack}). $W$ was calibrated with it on the air. & 1.9\,\textmu s. $W$ can be lowered to 32 (\cref{tab:xpu-wlimits}). \\*
   PHY length & Until \port{fcs_out_strobe}, when \module{xpu} locks the ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{321}, \hwsrc{ip/xpu/src/tx_control.v}{350}). & 1 cycle after the start cycle for one symbol, otherwise $N_\mathrm{SYM} + 1$ cycles (stage 16). & Almost the whole data field. \\
   \bottomrule
 \end{longtable}
 }
 
-\paragraph{Adding latency.} Every cycle added between \port{sample_in} and \port{fcs_out_strobe} delays the ACK by one cycle. \Cref{sec:orx-timing-ack} gives the rules.
+\paragraph{Adding latency:} Every cycle added between \port{sample_in} and \port{fcs_out_strobe} delays the ACK by one cycle. \Cref{sec:orx-timing-ack} gives the rules.
 
-\paragraph{Adding cycles per sample or per symbol.} Stage 3 has no spare cycle at 100 MHz. The decoder has the smallest per-symbol margin, at MCS 7 with short GI. If a stage needs more than a symbol time, the next symbol arrives before it is done. The equalizer then drops the new bins (stage 7), and the deinterleaver writes them over the symbol it is still reading (stage 10).
+\paragraph{Adding cycles per sample or per symbol:} Stage 3 has no spare cycle at 100 MHz. The decoder has the smallest per-symbol margin, at MCS 7 with short GI. If a stage needs more than a symbol time, the next symbol arrives before it is done. The equalizer then drops the new bins (stage 7), and the deinterleaver writes them over the symbol it is still reading (stage 10).
 
 \subsection{\texorpdfstring{ACK timing contract with \texttt{xpu}}{ACK timing contract with xpu}}
 \label{sec:orx-timing-ack}
 
-\module{xpu} answers a frame with an ACK, CTS or Block ACK that must start on the air SIFS after the end of the frame. \module{xpu} does not see the end of the frame. It starts a fixed wait at \port{fcs_out_strobe} and shortens it by about one cycle for each bit in the last OFDM symbol, which it reads from \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}). The response is on time only while this core keeps the guarantees of \cref{tab:orx-ack-contract}. The driver value of the wait was calibrated on the air with the latency of this core included, so the guarantees are about staying the same, not about a particular number.
+\module{xpu} answers a frame with an ACK, CTS or Block ACK that must start on the air SIFS after the end of the frame. \module{xpu} does not see the end of the frame. It starts a fixed wait at \port{fcs_out_strobe} and shortens it by about one cycle for each bit in the last OFDM symbol, which it reads from \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}). The response is on time only while this core keeps the guarantees of \cref{tab:orx-ack-contract}. The driver value of the wait was calibrated on the air with the latency of this core included, so each guarantee requires that a timing stays unchanged. None of them requires a particular value.
 
 {\small
 \begin{longtable}{@{}L{0.38}L{0.30}L{0.32}@{}}
@@ -212,16 +212,16 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   \port{n_bit_in_last_sym} has its final value in the cycle before \port{fcs_out_strobe}. & \module{xpu} registers the wait one cycle before it locks it (\hwsrc{ip/xpu/src/tx_control.v}{271}). & Stage 16 takes longer than the data field. It needs $N_\mathrm{SYM} + 1$ cycles. \\
   \port{fcs_ok}, \port{ht_aggr} and \port{ht_aggr_last} are valid in the cycle of \port{fcs_out_strobe}. & The choice between no response, ACK and Block ACK (\hwsrcr{ip/xpu/src/tx_control.v}{309}{353}). & The flags change timing relative to the strobe. \\
   The frame control, Duration and address 1 of the MPDU arrive on \port{byte_out} with \port{byte_count} 0 to 9 before \port{fcs_out_strobe}. & The header parser of \module{xpu} (\cref{tab:xpu-parse}). & \port{byte_count} no longer restarts at 0 for each MPDU. \\*
-  The header strobe of a 6\,Mb/s ACK and its \port{fcs_out_strobe} come within the ACK timeouts of \module{xpu}. & The wait for the ACK of an own frame (\cref{sec:xpu-timing-ackrx}). & The header path of 6\,Mb/s frames or the decoding of the last symbol gets slower. \\
+  The header strobe of a 6\,Mb/s ACK and its \port{fcs_out_strobe} come within the ACK timeouts of \module{xpu}. & The wait for the ACK of a transmitted frame (\cref{sec:xpu-timing-ackrx}). & The header path of 6\,Mb/s frames or the decoding of the last symbol gets slower. \\
   \bottomrule
 \end{longtable}
 }
 
-\paragraph{Why the latency grows with $n$.} The decoder handles the last symbol one bit per cycle. The deinterleaver starts its output once the whole symbol is written (stage 10), and from then on each decoder input pair and each decoded bit takes one cycle (stage 11). After the last data pair, \module{ofdm_decoder} feeds one flush pair per cycle (\srcr{ofdm_decoder.v}{279}{283}), so the 189-cycle delay of the Viterbi core stays the same. The last data byte, and \port{fcs_out_strobe} two cycles after it, therefore come one cycle later for each bit of the PSDU in the last symbol. The tail and pad bits after the PSDU cost nothing, so they are part of $T_0$.
+\paragraph{Why the latency grows with $n$:} The decoder handles the last symbol one bit per cycle. The deinterleaver starts its output once the whole symbol is written (stage 10), and from then on each decoder input pair and each decoded bit takes one cycle (stage 11). After the last data pair, \module{ofdm_decoder} feeds one flush pair per cycle (\srcr{ofdm_decoder.v}{279}{283}), so the 189-cycle delay of the Viterbi core stays the same. The last data byte, and \port{fcs_out_strobe} two cycles after it, therefore come one cycle later for each bit of the PSDU in the last symbol. The tail and pad bits after the PSDU cost nothing, so they are part of $T_0$.
 
-\paragraph{What else is in $T_0$.} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. The value of $T_0$ is the open question of \cref{sec:orx-latency}.
+\paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. The value of $T_0$ is the open question of \cref{sec:orx-latency}.
 
-\paragraph{A-MPDU.} \module{xpu} sends the Block ACK after the FCS strobe of the MPDU with \port{ht_aggr_last}, while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
+\paragraph{A-MPDU:} \module{xpu} sends the Block ACK after the FCS strobe of the MPDU with \port{ht_aggr_last}, while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
 
 {\small
 \begin{longtable}{@{}L{0.34}L{0.30}L{0.36}@{}}
@@ -234,13 +234,13 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   Change & Effect & What to do \\
   \midrule
   \endhead
-  Add or remove fixed latency anywhere from \port{sample_in} to \port{fcs_out_strobe}: a pipeline register, the FFT or Viterbi configuration, the equalizer pass. & The response moves later or earlier by the same time. & Change $W$ in \reg[xpu]{18} by the time in 0.1\,\textmu s, keep $W \ge 32$, and check the ACK timeouts (\cref{sec:orx-acktiming-check}). \\
+  Add or remove fixed latency anywhere from \port{sample_in} to \port{fcs_out_strobe}: a pipeline register, the FFT or Viterbi configuration, the equalizer pass. & The response moves later or earlier by the same time. & Change $W$ in \reg[xpu]{18} by the time in 0.1\,\textmu s, keep $W \ge 32$, and check the ACK timeouts (\cref{sec:xpu-ackmeasure}). \\
   Change the decoding rate: more bits per cycle, a Viterbi configuration that can stall, another clock. & $r$ no longer cancels the growth with $n$. The response time varies with the length of the frame. & Change the factor $25/256$ at \hwsrc{ip/xpu/src/xpu.v}{337} to the new time per bit, then recalibrate $W$. \\
   Change \sig{num_bits_to_decode}, the $N_\mathrm{DBPS}$ table or \module{phy_len_calculation}. & Wrong $n$, wrong correction. & Keep the definition of \cref{tab:orx-ack-contract}. \\
   Change the FFT start rule, the guard interval skip, or the driver value of \regf{5}{3:0}. & $T_0$ changes. & Recalibrate $W$. \\
   Gate \port{sample_in_strobe} after the frame. & The last FFT never starts, so there is no FCS and no response. & Keep the samples running until \port{fcs_out_strobe}. \\
   Move \port{fcs_out_strobe} relative to the last byte. & Also breaks \module{rx_intf} (\cref{tab:orx-impact}). & Keep exactly 2 cycles. \\*
-  Slow down the header of a 6\,Mb/s frame or the decoding of the last symbol. & Own frames time out waiting for their ACK and are retransmitted. & Raise \regf[xpu]{16}{14:0} and \regf[xpu]{17}{14:0}, or bits [30:16] for the header (\cref{reg:xpu-16}). \\
+  Slow down the header of a 6\,Mb/s frame or the decoding of the last symbol. & Transmitted frames time out waiting for their ACK and are retransmitted. & Raise \regf[xpu]{16}{14:0} and \regf[xpu]{17}{14:0}, or bits [30:16] for the header (\cref{reg:xpu-16}). \\
   \bottomrule
 \end{longtable}
 }

@@ -1,0 +1,101 @@
+% Signals between the receive state machine of dot11.v and the stages.
+% Left: datapath stages, in signal-flow order from top to bottom. Arrows to
+% the right are inputs of the state machine, arrows to the left are its
+% control outputs (tab:orx-fsm-events, tab:orx-fsm-ctrl). Right: logic outside
+% the state machine that decodes state (tab:orx-fsm-users). Stage numbers
+% match the architecture section.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=1.5pt,
+              minimum height=9mm,text width=23mm},
+  aux/.style={stg,fill=owfillc,text width=27mm},
+  fsm/.style={draw,rounded corners=2pt,fill=owfillb,align=center,inner sep=2pt,
+              minimum width=24mm},
+  arr/.style={-{Stealth[length=1.5mm]},semithick},
+  sl/.style={font=\tiny\ttfamily,align=left,inner sep=1pt},
+  num/.style={font=\tiny\bfseries,anchor=south west,inner sep=1pt},
+]
+% ---------------------------------------------------------------- stages
+\def\xs{1.85}
+\node[stg] (pt)  at (\xs, 0)     {Power trigger\\\texttt{dot11.v}};
+\node[stg] (ss)  at (\xs,-1.35)  {\texttt{sync\_short}};
+\node[stg] (sl)  at (\xs,-2.85)  {\texttt{sync\_long}\\L-LTF, FFT};
+\node[stg] (raf) at (\xs,-4.25)  {\texttt{rot\_after\_fft}};
+\node[stg] (eq)  at (\xs,-5.75)  {\texttt{equalizer}};
+\node[stg] (dl)  at (\xs,-7.15)  {Delay line\\17 cycles};
+\node[stg] (dec) at (\xs,-8.85)  {\texttt{ofdm\_decoder}};
+\node[stg] (fcs) at (\xs,-10.55) {\texttt{crc32}\\FCS};
+\node[stg] (hc)  at (\xs,-11.95) {\texttt{ht\_sig\_crc}\\CRC-8};
+\foreach \n/\k in {pt/1,ss/2,sl/3--4,raf/5,eq/6--7,dec/9--12,fcs/15}
+  {\node[num] at (\n.north west) {\k};}
+
+% inputs from rx_intf
+\node[sl,anchor=south] (rssi) at (\xs,0.95) {rssi\_half\_db};
+\draw[arr] (rssi.south) -- (pt.north);
+\node[sl,anchor=south] (smp) at (0.2,0.95) {sample\_in};
+\draw[semithick] (smp.south) -- (0.2,-2.85);
+\draw[arr] (0.2,-1.35) -- (ss.west);
+\draw[arr] (0.2,-2.85) -- (sl.west);
+
+% datapath between the stages
+\draw[arr] (sl.south) -- (raf.north);
+\draw[arr] (raf.south) -- (eq.north);
+\draw[arr] (eq.south) -- (dl.north);
+\draw[arr] (dec.south) -- (fcs.north);
+
+% ---------------------------------------------------------------- state machine
+\node[fsm,minimum height=133mm,anchor=north] (fsm) at (8.8,0.55)
+  {\textbf{Receive state}\\\textbf{machine}\\[2pt]\texttt{dot11.v}\\\texttt{544--1188}\\[6pt]
+   \texttt{state}\\\texttt{old\_state}\\[6pt]
+   Contains stages\\8, 13 and 14};
+% Stages 8 (HT detection), 13 (L-SIG and HT-SIG parsing) and 14 (A-MPDU
+% delimiters) are code inside the state machine (dot11.v:790-825, 708-957,
+% 1004-1103), so they have no block of their own.
+\node[sl,anchor=south] (sis) at (8.8,0.95) {sample\_in\_strobe};
+\draw[arr] (sis.south) -- (fsm.north);
+\def\xf{7.6}   % west edge of the state machine box
+\def\xe{10.0}  % east edge
+
+% one row: event to the right above the axis, control to the left below
+\newcommand*{\fsmev}[3]{%
+  \draw[arr] ([yshift=1.2mm]#1.east) -- ([yshift=1.2mm]#1.east -| \xf,0)
+    node[sl,pos=0.5,above=0.3mm,anchor=south] {#2};
+  \def\tmp{#3}\ifx\tmp\empty\else
+  \draw[arr] ([yshift=-1.2mm]#1.east -| \xf,0) -- ([yshift=-1.2mm]#1.east)
+    node[sl,pos=0.5,below=0.3mm,anchor=north] {#3};\fi}
+\newcommand*{\fsmct}[2]{%
+  \draw[arr] (#1.east -| \xf,0) -- (#1.east)
+    node[sl,pos=0.5,below=0.3mm,anchor=north] {#2};}
+
+\fsmev{pt}{power\_trigger}{}
+\fsmev{ss}{short\_preamble\_detected}{sync\_short\_reset}
+\fsmev{sl}{long\_preamble\_detected, sync\_long\_out\_strobe,\\num\_ofdm\_symbol}{sync\_long\_reset, sync\_long\_enable,\\short\_gi}
+\fsmct{raf}{ht\_detected, sync\_long\_reset}
+\fsmev{eq}{equalizer\_out, equalizer\_out\_strobe}{equalizer\_reset, equalizer\_enable,\\ht\_next, pkt\_ht, input gate (state)}
+\fsmev{dl}{delayed copy of equalizer\_out}{}
+\fsmev{dec}{byte\_out, byte\_out\_strobe}{ofdm\_in\_stb, ofdm\_in\_i, ofdm\_in\_q,\\ofdm\_reset, ofdm\_enable,\\do\_descramble, num\_bits\_to\_decode,\\pkt\_rate, state, old\_state}
+\fsmev{fcs}{pkt\_fcs}{fcs\_enable, fcs\_reset (from state)}
+\fsmev{hc}{crc\_out}{crc\_reset, crc\_in, crc\_in\_stb}
+
+% ---------------------------------------------------------------- outside users
+\def\xr{13.75}
+\node[aux] (wd)  at (\xr, 0)     {Signal watchdog\\\texttt{openofdm\_rx.v}};
+\node[aux] (pl)  at (\xr,-2.85)  {\texttt{phy\_len\_}\\\texttt{calculation}};
+\node[aux] (sh)  at (\xr,-5.75)  {State history\\\texttt{slv\_reg20}};
+\node[aux] (out) at (\xr,-8.85)  {Output ports\\to \texttt{rx\_intf}, \texttt{xpu}};
+\foreach \n/\k in {wd/17,pl/16}
+  {\node[num] at (\n.north west) {\k};}
+
+\draw[arr] ([yshift=1.2mm]wd.west -| \xe,0) -- ([yshift=1.2mm]wd.west)
+  node[sl,pos=0.5,above=0.3mm,anchor=south] {state};
+\draw[arr] ([yshift=-1.2mm]wd.west) -- ([yshift=-1.2mm]wd.west -| \xe,0)
+  node[sl,pos=0.5,below=0.3mm,anchor=north] {receiver\_rst\\(resets dot11)};
+\draw[arr] (pl.west -| \xe,0) -- (pl.west)
+  node[sl,pos=0.5,above=0.3mm,anchor=south] {state, old\_state,\\num\_bits\_to\_decode,\\pkt\_rate};
+\draw[arr] (sh.west -| \xe,0) -- (sh.west)
+  node[sl,pos=0.5,above=0.3mm,anchor=south] {state,\\state\_changed};
+\draw[arr] (out.west -| \xe,0) -- (out.west)
+  node[sl,pos=0.5,above=0.3mm,anchor=south] {header, FCS,\\demod\_is\_ongoing};
+% where the outputs of the outside users go
+\draw[arr] (pl.south) -- ++(0,-0.45) node[sl,below=0.3mm,anchor=north] {to \texttt{xpu}};
+\draw[arr] (sh.south) -- ++(0,-0.45) node[sl,below=0.3mm,anchor=north] {AXI read};
+\end{tikzpicture}
