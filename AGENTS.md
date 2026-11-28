@@ -4,7 +4,7 @@ Guidance for AI agents working on the openwifi FPGA Reference Manual. `CLAUDE.md
 
 ## What this project is
 
-This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core and follows the layout of a vendor IP product guide (AMD/Xilinx PG, Arm TRM). Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, and chapter 2 covers `xpu`, the real-time MAC. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
+This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core. Each chapter combines the external view of a vendor IP product guide (AMD/Xilinx PG, Arm TRM) with the internal view of a micro-architecture specification. Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, and chapter 2 covers `xpu`, the real-time MAC. Later chapters will cover the other cores in `openwifi-hw/ip/`: `openofdm_tx`, `rx_intf`, `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
 
 - **This folder is a git repository:** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload or share only when the user asks.
 
@@ -27,7 +27,7 @@ The manual holds every fact a developer needs, and nothing that slows down findi
 
 ## The manual and the wiki
 
-The openwifi wiki (`../OpenWifi-Wiki`, published at `https://thomas-montano.github.io/OpenWifi-Wiki/`) and this manual split the documentation the way chip and IP vendors do. A vendor ships a reference document for each core (an AMD/Xilinx product guide, an Arm technical reference manual) and keeps its how-to material elsewhere: user guides, application notes, a wiki, a knowledge base. This manual is the reference document, fixed at the commits on its title page. The wiki holds the procedures, the tutorials and the system overview, and follows the current code.
+The openwifi wiki (`../OpenWifi-Wiki`, published at `https://thomas-montano.github.io/OpenWifi-Wiki/`) and this manual split the documentation in two. This manual is the reference document, fixed at the commits on its title page. The wiki holds the procedures, the tutorials and the system overview, and follows the current code.
 
 ### Two tests
 
