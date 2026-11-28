@@ -177,6 +177,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 - The title page is numbered A, the front matter i, ii and so on, and the chapters 1 onwards. A PDF viewer that shows the physical page number in its link tooltips reports a number higher than the printed page, by the number of front pages. The links are correct. Do not change the numbering because of this.
 - Every captioned figure and table appears in the list of figures or tables, where the whole entry is a link. PDF links cannot nest, so a caption that contains a link (`\src`, `\port`, `\cref` and so on) needs a short form without links: `\caption[Short title]{Full caption with \src{dot11.v}{337}.}`. Give long captions a short form too.
 - Keep the author block on the title page as it is.
+- The date on the title page is the date the manual is compiled. `\owtoday` in `main.tex` prints it. Never type a fixed date there.
 
 ### Figures
 
@@ -210,7 +211,7 @@ The `openofdm_rx` chapter still lacks resource use and timing slack, which need 
 
 1. Read all of the RTL, the Tcl, the block-design connections and the driver code of the core before you write. Record each fact with its file and line in `internal/<core>-factsheet.md`, and write the chapter from that fact sheet.
 2. Create `chapters/<core>/` with `chapter.tex`, `quickref.tex` and the section files, and create `figures/<core>/`. Follow the structure of `chapters/openofdm_rx/`.
-3. Add one line to `main.tex`: `\IPCore{<folder>}{<prefix>}{<description>}`, for example `\IPCore{xpu}{xpu}{the real-time MAC core}`. That line includes the chapter, places its quick reference after the title page, adds its line to the title page and sets the label prefix (see "Labels").
+3. Add one line to `main.tex`: `\IPCore{<folder>}{<prefix>}`, for example `\IPCore{xpu}{xpu}`. That line includes the chapter, places its quick reference after the title page and sets the label prefix (see "Labels"). The title page does not list the chapters.
 4. Cores that live in openwifi-hw cite with the `\hwsrc` macros. For a core from another repository, add URL and commit macros next to the existing ones in `main.tex`, a citation macro for it, and a row in the commit table of the title page.
 5. Add new terms to the glossary in alphabetical order, and a row to the revision history.
 6. Run the full gate.
@@ -220,7 +221,7 @@ The `openofdm_rx` chapter still lacks resource use and timing slack, which need 
 The manual is fixed at the commits on its title page. Moving any of them makes a new edition.
 
 1. The user moves the checkout, or approves that you do it.
-2. Update the commit macros in `main.tex` and the date on the title page.
+2. Update the commit macros in `main.tex`. The date on the title page updates by itself (see "Page layout").
 3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed.
 4. Update the source snapshot table of each affected chapter.
 5. Add an entry to the revision history.

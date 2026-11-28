@@ -9,28 +9,28 @@
 %        chapters/<core>/quickref.tex  the 1 to 2 page quick reference
 %   2. Add one \IPCore line below, in chapter order.
 % The quick reference of every core is placed right after the title page,
-% every chapter is pulled in with \include, and the title page lists them.
+% and every chapter is pulled in with \include.
 
 \documentclass[10pt,a4paper,oneside]{report}
 
 % ---------------------------------------------------------------- cores
-% \IPCore{<folder>}{<prefix>}{<description>} declares one chapter.
+% \IPCore{<folder>}{<prefix>} declares one chapter.
 %   <folder>       the folder under chapters/ and figures/
 %   <prefix>       the short name in every label of the chapter:
 %                  sec:<prefix>-..., tab:<prefix>-..., fig:<prefix>-...,
 %                  reg:<prefix>-<n> and st:<prefix>-<state>
-%   <description>  what the core is, for the title page
+% The title page does not list the chapters. The table of contents does,
+% and a list on the title page would not fit once all cores are covered.
 % While the chapter or quick reference of a core is typeset, \owcore holds
 % its folder and \owcp its prefix. \reg, \regf, \port, \portdef and \state
 % build their link targets from \owcp, so equal names in two cores never
 % collide.
 \makeatletter
 \newcommand*{\IPCores}{}
-\newcommand*{\IPCore}[3]{%
+\newcommand*{\IPCore}[2]{%
   \ifx\IPCores\@empty\gdef\IPCores{#1}\else\g@addto@macro\IPCores{,#1}\fi
   \expandafter\gdef\csname owcp@#1\endcsname{#2}%
-  \expandafter\gdef\csname owname@#2\endcsname{#1}%
-  \expandafter\gdef\csname owdesc@#1\endcsname{#3}}
+  \expandafter\gdef\csname owname@#2\endcsname{#1}}
 \newcommand*{\owcore}{}
 \newcommand*{\owcp}{}
 % \owsetcore{<folder>} makes <folder> the current core.
@@ -38,15 +38,10 @@
 % \owsetcorelocal{<prefix>} does the same inside a group. Open question
 % entries start with it, so their links go to the core they came from.
 \DeclareRobustCommand*{\owsetcorelocal}[1]{\def\owcp{#1}\edef\owcore{\@nameuse{owname@#1}}}
-% The chapter lines of the title page, one per core.
-\newcommand*{\owchapterlist}{%
-  \@tempcnta=\z@
-  \@for\ipcore:=\IPCores\do{\advance\@tempcnta\@ne
-    {\large Chapter \the\@tempcnta: \expandafter\sigfmt\expandafter{\ipcore}, \@nameuse{owdesc@\ipcore}\par}}}
 \makeatother
 
-\IPCore{openofdm_rx}{orx}{the 802.11a/g/n OFDM receiver}
-\IPCore{xpu}{xpu}{the real-time MAC core}
+\IPCore{openofdm_rx}{orx}
+\IPCore{xpu}{xpu}
 
 % ---------------------------------------------------------------- packages
 \usepackage[T1]{fontenc}
@@ -316,29 +311,33 @@
   {\huge Reference Manual\par}
   \vspace{10mm}
   {\Large IP cores of the openwifi FPGA design\par}
-  \vspace{4mm}
-  \owchapterlist
-  \vspace{12mm}
+  \vspace{16mm}
   {\large Thomas Montano\par}
+  \vspace{1mm}
+  {\normalsize IDLab, Ghent University -- imec\par}
   \vspace{1mm}
   {\normalsize\href{mailto:thomas.montano@ugent.be}{\texttt{thomas.montano@ugent.be}}\par}
   \vspace{14mm}
-  \begin{minipage}{0.86\textwidth}
+  % The snapshot block and its table span the full text width, so the
+  % table rules line up with the paragraphs above and below it.
+  \begin{minipage}{\textwidth}
     \small
-    \textbf{Source snapshot.} This manual documents the RTL at the commits below. Line citations in the text link to these exact commits. When this manual and the code disagree, the code wins.\par\medskip
-    \begin{tabular}{@{}p{0.44\linewidth}@{\hspace{3mm}}l@{}}
+    \textbf{Source snapshot.} This manual documents the RTL at the commits below. Line citations in the text link to these exact commits. When this manual and the code disagree, the code is correct.\par\medskip
+    \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
       \toprule
       Repository and role & Commit \\
       \midrule
       \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
-      \texttt{open-sdr/openwifi-hw}: the \texttt{xpu} IP, integration and board designs & {\footnotesize\texttt{\HwCommit}} \\
+      \texttt{open-sdr/openwifi-hw}: the \texttt{xpu} IP and board designs & {\footnotesize\texttt{\HwCommit}} \\
       \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
-    \end{tabular}\par\medskip
+    \end{tabular*}\par\medskip
     openwifi-hw at \texttt{\HwCommitShort} pins the \texttt{ip/openofdm\_rx} submodule to \texttt{\OfdmPinCommitShort}, an ancestor of \texttt{\OfdmCommitShort}. \Cref{sec:orx-commits} lists the differences.
   \end{minipage}
   \vfill
   {\small Written \owtoday\par}
+  \vspace{3mm}
+  {\footnotesize \textcopyright\ 2026 Thomas Montano. Licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. Code excerpts quoted from openofdm (Apache 2.0) and openwifi-hw (AGPL 3.0) keep the licenses of those repositories.\par}
 \end{titlepage}
 \pagenumbering{roman}
 
