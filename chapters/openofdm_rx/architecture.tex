@@ -249,7 +249,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 8: HT detection}
 \label{sec:orx-stage-htdetect}
 
-\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6 Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK. An HT-mixed format PPDU always has RATE 6 Mb/s in its L-SIG (\std{10.27.4}), and its HT-SIG is the BPSK of the L-SIG rotated by $90^\circ$ (\std{19.3.9.4.3}).
+\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6 Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK. An HT-mixed format PPDU always has RATE 6 Mb/s in its L-SIG (\std{10.27.4}), and its HT-SIG is the BPSK of the L-SIG rotated by $90^\circ$ (\std{19.3.9.4.3}). The 6 Mb/s condition applies only to L-SIG, not to the HT payload. \state{S_HT_SIGNAL} obtains the actual rate from the HT-SIG MCS field (\src{dot11.v}{863}).
 
 \stagefield{Algorithm} For each equalized data subcarrier the state machine compares $|Q|$ with $|I|$ of the previous output. It counts $|Q| \ge |I|$ and $|Q| < |I|$ separately. The symbol is HT at 8 or more of the first kind, and legacy at more than 8 of the second kind (\srcr{dot11.v}{799}{824}). The decoder is fed from the delayed copy of the equalizer output rotated by $-90^\circ$, so that a QBPSK HT-SIG reaches it as BPSK. A legacy decision switches the feed back to unrotated (\srcr{dot11.v}{822}{823}).
 
