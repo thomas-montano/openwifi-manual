@@ -2,9 +2,11 @@
 
 Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, and `xpu`, the real-time MAC core. It documents the RTL at the fixed commits listed on its title page.
 
+Chapter sources are in `chapters/`, with figures in `figures/`.
+
 ## Get the PDF
 
-Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
+Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The [development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf) is also available. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
 
 ## Build
 
