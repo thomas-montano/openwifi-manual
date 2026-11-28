@@ -178,10 +178,11 @@ The AMD product guides describe the handshakes, latency and configuration of the
 
 No synthesis or implementation results are recorded for the two device families. \todo{Measure resource use and worst negative slack for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, achieved frequency and worst negative slack. These facts are not established by the source files.}
 
+\Needspace{14\baselineskip}% keep heading, three-line lead-in and first rows together
 \subsection{Testbenches}
 \label{sec:orx-tb}
 
-\leadin
+\leadin[10]
 \srcf{dot11_tb.v} instantiates \module{dot11} directly, not the \sigfmt{openofdm_rx} top level, so the AXI register file is not in the loop. It also instantiates its own \module{signal_watchdog}. Both get fixed settings that match the driver defaults in most places:
 
 {\small

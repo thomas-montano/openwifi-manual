@@ -10,7 +10,7 @@ Writable registers reset to 0 on \port{s00_axi_aresetn} (\hwsrcr{ip/xpu/src/xpu_
 The reset values do not give a working MAC. With \reg{18} at 0 the response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0 every transmitted frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0 \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
 \end{warnbox}
 
-\leadin
+\leadin[12]
 \paragraph{Access from Linux:} The driver module \sigfmt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings. Index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
 
 \begin{lstlisting}[style=shell]

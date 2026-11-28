@@ -225,6 +225,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 - End the next-to-last row with `\\*`, so the last row never sits alone on a new page.
 - A `longtable` without a caption still steps the table counter. Follow it with `\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step`. This makes pdfTeX warn "destination with the same identifier" for those tables. The warning is known and harmless.
 - When rows that belong together leave the first cell empty after the first row, end each row of the group except the last with `\\*`, so a page break never separates them.
+- `main.tex` draws a light hairline under every body row, so rows need no markup to look separate. Never add `\midrule`, `\hline` or a blank row between body rows. The hairline is left out before a row whose source line starts with `&`, which keeps a group together. Start every row that continues a group with `&`, never with `{}` or a macro, or a hairline cuts the group.
 - Start a cell that begins with `[` with `{}`, as in `{}[23:16]`. Otherwise LaTeX reads the bracket as an argument of the preceding `\\` and stops with "Illegal unit of measure".
 - In typewriter text write a double hyphen as `-{}-`, as in `-{}-pretty`, or it prints as an en dash.
 

@@ -179,6 +179,55 @@
 \setlength{\LTpre}{4pt}
 \setlength{\LTpost}{6pt}
 \renewcommand{\arraystretch}{1.12}
+% Row separators. In a longtable, \\ draws a light hairline under the row it
+% ends, so table sources need no markup for it. There is no hairline when the
+% next row starts with &, because that row continues a group (see the table
+% rules in AGENTS.md), when a rule or the end of a head or foot follows, or
+% after \\[<length>]. After \\* the hairline keeps the no-break of the star. A
+% page break falls after the hairline, so a page that splits a table ends with
+% one. The hairline is a row across all columns, the way booktabs draws its
+% rules in a longtable, so it is as wide as the table. owrowsep and
+% \owrowsepgap set its color and the space above and below it.
+% The patch wraps \LT@tabularcr, an internal of longtable. If a later longtable
+% drops it, the log has a warning and the tables have no hairlines.
+\colorlet{owrowsep}{black!25}
+\newlength{\owrowsepgap}
+\setlength{\owrowsepgap}{1.5pt}
+\makeatletter
+\newif\ifow@rowstar
+\newif\ifow@rowsep
+% The brace trick on the first line, as in longtable, stops the & of the next
+% row from ending the cell while \@ifnextchar looks at it.
+\protected\def\ow@tabularcr{%
+  \relax\iffalse{\fi\ifnum0=`}\fi
+  \@ifstar{\global\ow@rowstartrue\ow@rowsep@peek}%
+          {\global\ow@rowstarfalse\ow@rowsep@peek}}
+\def\ow@rowsep@peek{\@ifnextchar&{\ow@rowsepfalse\ow@rowsep@end}\ow@rowsep@test}
+\def\ow@rowsep@stop#1{\ifx\@let@token#1\ow@rowsepfalse\fi}
+\def\ow@rowsep@test{%
+  \ow@rowseptrue
+  \ow@rowsep@stop\midrule \ow@rowsep@stop\bottomrule \ow@rowsep@stop\toprule
+  \ow@rowsep@stop\cmidrule \ow@rowsep@stop\addlinespace \ow@rowsep@stop\noalign
+  \ow@rowsep@stop\endhead \ow@rowsep@stop\endfirsthead
+  \ow@rowsep@stop\endfoot \ow@rowsep@stop\endlastfoot \ow@rowsep@stop\end
+  \ifx\@let@token[\ow@rowsepfalse\fi
+  \ow@rowsep@end}
+\def\ow@rowsep@end{%
+  \ifnum0=`{}\fi
+  \edef\ow@next{\noexpand\ow@LT@tabularcr\ifow@rowstar*\fi
+    \ifow@rowsep\noexpand\ow@rowsep@rule\fi}%
+  \ow@next}
+\def\ow@rowsep@rule{\noalign{\nobreak\vskip\owrowsepgap}%
+  \multispan\LT@cols{\color{owrowsep}\leaders\hrule\@height.3pt\hfill}\cr
+  \noalign{\ifow@rowstar\nobreak\fi\vskip\owrowsepgap}}
+\ifdefined\LT@tabularcr
+  \let\ow@LT@tabularcr\LT@tabularcr
+  \let\LT@tabularcr\ow@tabularcr
+\else
+  \PackageWarningNoLine{main}{longtable has no \string\LT@tabularcr.\MessageBreak
+    Tables are set without row separators}
+\fi
+\makeatother
 
 \pagestyle{fancy}
 \fancyhf{}
