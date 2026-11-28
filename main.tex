@@ -171,7 +171,6 @@
 \newcommand*{\OfdmRepoURL}{https://github.com/open-sdr/openofdm}
 \newcommand*{\OfdmCommit}{0330d6a2cf6b435b148923a0aefbecc75bce9c87}
 \newcommand*{\OfdmCommitShort}{0330d6a}
-\newcommand*{\OfdmPinCommitShort}{2bb3ad1}
 \newcommand*{\HwRepoURL}{https://github.com/open-sdr/openwifi-hw}
 \newcommand*{\HwCommit}{fa6c89687e4637f07adbfb41299056b6d18fd80e}
 \newcommand*{\HwCommitShort}{fa6c896}
@@ -350,8 +349,7 @@
       \texttt{open-sdr/openwifi-hw}: the \texttt{xpu} IP and board designs & {\footnotesize\texttt{\HwCommit}} \\
       \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
-    \end{tabular*}\par\medskip
-    openwifi-hw at \texttt{\HwCommitShort} pins the \texttt{ip/openofdm\_rx} submodule to \texttt{\OfdmPinCommitShort}, an ancestor of \texttt{\OfdmCommitShort}. \Cref{sec:orx-commits} lists the differences.
+    \end{tabular*}
   \end{minipage}
   \vfill
   {\small\bfseries \owreleaseline\par}
@@ -369,8 +367,13 @@
 \cleardoublepage
 % The lists use no paragraph spacing between entries.
 {\setlength{\parskip}{0pt plus 1pt}
+\pdfbookmark[0]{\contentsname}{contents}
 \tableofcontents
+\cleardoublepage
+\pdfbookmark[0]{\listfigurename}{figures}
 \listoffigures
+\cleardoublepage
+\pdfbookmark[0]{\listtablename}{tables}
 \listoftables}
 
 \input{chapters/frontmatter/about}

@@ -193,7 +193,14 @@
 
 \stagefield{Purpose} Keep the channel busy for the time other stations reserve with the Duration field (virtual carrier sense, \std{10.3.2.4}).
 
-\stagefield{Algorithm} A valid header strobe starts the NAV state machine (\cref{tab:xpu-navstates}). When the Duration has bit 15 clear and address 1 is not \port{mac_addr}, a correct FCS sets the NAV to the larger of its current value and the Duration in microseconds (\hwsrc{ip/xpu/src/csma_ca.v}{185}, \hwsrc{ip/xpu/src/csma_ca.v}{231}). The code sets the new value for a PS-Poll to the ACK time plus SIFS (\hwsrc{ip/xpu/src/csma_ca.v}{229}), as \std{10.3.2.4} requires. A standard PS-Poll never reaches that line. It carries the AID in its Duration/ID field with bits 14 and 15 set (\std{9.2.4.2}, \std{Table 9-9}), so the NAV state machine stays in \state{NAV_WAIT_FOR_DURATION} and the PS-Poll does not change the NAV. The NAV counts down once per microsecond (\hwsrc{ip/xpu/src/csma_ca.v}{187}). After an RTS that set the NAV, a counter runs for $2\,\mathrm{SIFS} + T_\mathrm{CTS} + T_\mathrm{RXstart} + 2\,\mathrm{slot}$ microseconds and then resets the NAV, unless a later frame other than an RTS reaches \state{NAV_UPDATE} with a correct FCS first (\hwsrcr{ip/xpu/src/csma_ca.v}{203}{204}, \hwsrcr{ip/xpu/src/csma_ca.v}{234}{241}). This counter is the NAVTimeout of \std{10.3.2.4}. $T_\mathrm{CTS}$ is $\mathit{preamble} + N \cdot \mathit{symbol}$, with $N$ the data symbols of a 14-byte frame at the received rate (\hwsrc{ip/xpu/src/csma_ca.v}{140}, \hwfile{ip/xpu/src/n_sym_len14_pkt.v}).
+\stagefield{Algorithm} \Cref{fig:xpu-navfsm} and \cref{tab:xpu-navstates} show the NAV state machine. A valid header strobe starts it. When the Duration has bit 15 clear and address 1 is not \port{mac_addr}, a correct FCS sets the NAV to the larger of its current value and the Duration in microseconds (\hwsrc{ip/xpu/src/csma_ca.v}{185}, \hwsrc{ip/xpu/src/csma_ca.v}{231}). The code sets the new value for a PS-Poll to the ACK time plus SIFS (\hwsrc{ip/xpu/src/csma_ca.v}{229}), as \std{10.3.2.4} requires. A standard PS-Poll never reaches that line. It carries the AID in its Duration/ID field with bits 14 and 15 set (\std{9.2.4.2}, \std{Table 9-9}), so the NAV state machine stays in \state{NAV_WAIT_FOR_DURATION} and the PS-Poll does not change the NAV. The NAV counts down once per microsecond (\hwsrc{ip/xpu/src/csma_ca.v}{187}). After an RTS that set the NAV, a counter runs for $2\,\mathrm{SIFS} + T_\mathrm{CTS} + T_\mathrm{RXstart} + 2\,\mathrm{slot}$ microseconds and then resets the NAV, unless a later frame other than an RTS reaches \state{NAV_UPDATE} with a correct FCS first (\hwsrcr{ip/xpu/src/csma_ca.v}{203}{204}, \hwsrcr{ip/xpu/src/csma_ca.v}{234}{241}). This counter is the NAVTimeout of \std{10.3.2.4}. $T_\mathrm{CTS}$ is $\mathit{preamble} + N \cdot \mathit{symbol}$, with $N$ the data symbols of a 14-byte frame at the received rate (\hwsrc{ip/xpu/src/csma_ca.v}{140}, \hwfile{ip/xpu/src/n_sym_len14_pkt.v}).
+
+\begin{figure}[H]
+  \centering
+  \input{figures/xpu/navfsm}
+  \caption[NAV state machine of \sigfmt{csma_ca.v}]{NAV state machine of \sigfmt{csma_ca.v}. Each state holds until its shown exit condition or a header strobe. From any state, a valid header strobe goes to state 1 and an invalid one to state 0. A reset forces state 0.}
+  \label{fig:xpu-navfsm}
+\end{figure}
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.30}L{0.62}@{}}
@@ -464,6 +471,15 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \subsection{Filter state machine}
 \label{sec:xpu-fsm-filter}
+
+\Cref{fig:xpu-filterfsm} shows the state machine of \file{pkt_filter_ctl.v} and \cref{tab:xpu-filterstates} describes each state. The state codes are in \hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{88}{93}.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/xpu/filterfsm}
+  \caption[Filter state machine of \sigfmt{pkt_filter_ctl.v}]{Filter state machine of \sigfmt{pkt_filter_ctl.v}. Transitions out of states 1 to 3 occur only when the indicated address is valid. These states have no timeout. A reset forces state 0.}
+  \label{fig:xpu-filterfsm}
+\end{figure}
 
 {\small
 \begin{longtable}{@{}L{0.08}L{0.26}L{0.66}@{}}

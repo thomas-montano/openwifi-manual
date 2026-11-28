@@ -76,7 +76,6 @@ Apply both to every piece of content before you write it.
 | Linux driver and `sdrctl` | `open-sdr/openwifi` on GitHub. Not cloned locally. Read files at the pinned commit. | `\DrvCommit` (`c721b67`) |
 
 - The `master` branch of `open-sdr/openofdm` is the 2017 USRP N210 design. It is not the IP. Never document it.
-- openwifi-hw pins its `ip/openofdm_rx` submodule to `2bb3ad1` (`\OfdmPinCommitShort`), an ancestor of `0330d6a`. The source snapshot table in the overview lists the differences. Keep it current when either commit moves.
 - The source checkouts are read only. Do not edit them, and do not check out another commit or branch in them, because every line citation depends on the commits above. If a checkout is not at the documented commit, stop and tell the user.
 - When sources disagree, trust them in this order: the RTL, then the Tcl and shell build scripts, then `docs/source/*.rst`. The `.rst` files describe the USRP design. Use them for algorithm background only, and check every number and signal name against the RTL.
 - When the manual and the code disagree, the code is correct. Fix the manual.
@@ -137,7 +136,7 @@ Do not report a change as done until all five checks pass after a clean build.
     grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapters --include=*.tex
     ```
 
-3. **Coverage:** Every port of the top-level module of the core has a row in a port table, and every implemented register of its AXI slave has an entry in the register map. List the ports and registers from the RTL for this check, not from memory or from the fact sheet.
+3. **Coverage:** Every port of the top-level module of the core has a row in a port table, every implemented register of its AXI slave has an entry in the register map, and every documented state machine has a corresponding state-machine diagram next to its state table. List the ports and registers from the RTL for this check, not from memory or from the fact sheet.
 4. **Citations:** For each line citation you added or changed, print the cited lines from the checkout next to the sentence that cites them, and confirm that the code says what the sentence claims. A check that the line exists does not prove that the citation is right. Write this check in Python. A shell `read` loop mangles backslashes.
 5. **Visual:** Render every page you changed and look at it. Check the items in "Page layout" and "Figures". A clean log does not mean a clean page.
 
@@ -245,6 +244,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 ### Figures
 
 - Use TikZ for block and state diagrams and tikz-timing for waveforms. No external images.
+- Every documented state machine has a corresponding TikZ state diagram next to its state table. Show every state and its normal transitions. Identify any omitted exceptional transitions in the caption.
 - A figure fits the text width of 166 mm.
 - Every block shows where its inputs come from and where its outputs go. A block that runs beside the datapath, such as a watchdog, shows what it watches and what it resets. No block is left without a connection. Datapath figures number their stages as the architecture section does.
 - No label touches or crosses a box edge or another label, and no edge passes through a node. Check at 300 dpi.
@@ -258,10 +258,10 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 Every core chapter has these parts, in this order. Change the outline only where the core gives a reason, and say so in the report.
 
 1. **Quick reference:** In `quickref.tex`, 1 to 2 pages. Block diagram, key facts, port summary, register summary with driver values, and source locations.
-2. **Overview:** Function, supported modes, limitations, gotchas (one table of traps collected from the chapter, the code comments and the TODOs, each row pointing to its detail), position in the openwifi chain with the board-level connection of every port, and the source snapshot (the differences between the documented commit and the commit openwifi-hw pins).
+2. **Overview:** Function, supported modes, limitations, gotchas (one table of traps collected from the chapter, the code comments and the TODOs, each row pointing to its detail), and position in the openwifi chain with the board-level connection of every port.
 3. **Interfaces:** Clocking and reset (every clock, every clock domain crossing, every reset source and what it clears), port tables (name, direction, width, clock, reset value, description), parameters, macros, strobe and valid conventions, how a packet or transaction ends as seen on the ports, and the change impact on neighboring cores (one table: for each output, which consumers depend on it and what they assume).
 4. **Register map:** A summary table, then for each register its offset, access, reset value, every bit field, the RTL signal each field drives, and how the driver uses it, with values. Tables that interpret values read on a board, where a register needs one. The initialization sequence of the driver. At the end, the free slots and the edit points of a new register, through to the driver.
-5. **Architecture:** A table of number formats, the RTL conventions of the core (naming, reset style, stream handshake, debug attributes), one subsection per processing stage in signal-flow order, the state machine as a diagram and a state table, and the constraints a new or changed stage must keep. Every stage uses the same fields in this order: Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput, Configuration, Source. Throughput is the number of clock cycles the stage needs per input sample or item, compared with the number available (5 cycles per sample at 100 MHz and 20 Msps).
+5. **Architecture:** A table of number formats, the RTL conventions of the core (naming, reset style, stream handshake, debug attributes), one subsection per processing stage in signal-flow order, every documented state machine as a diagram and a state table, and the constraints a new or changed stage must keep. Every stage uses the same fields in this order: Purpose, Algorithm, Inputs, Outputs, Fixed point, Latency, Throughput, Configuration, Source. Throughput is the number of clock cycles the stage needs per input sample or item, compared with the number available (5 cycles per sample at 100 MHz and 20 Msps).
 6. **Timing:** Waveforms and milestone tables for the normal case and for every failure path, the latency of each block, the end-to-end latency, and the budgets the system sets. A budget states the deadline, who sets it, how much the core uses and the margin. An example is the time from the end of a frame on the air to the FCS result, which `xpu` needs to send an ACK within SIFS. Where a value is calibrated on the air, the facts the calibration relies on: target, correction rule, limits and where the driver keeps the value.
 7. **Build and simulation:** Source tree, generated files, project creation (script arguments and what each script does), packaging into the bitstream, sub-IP for each device family, resource use and timing slack for each device family (with the Vivado version they came from), testbenches and their fixed settings, test vectors, simulation settings and scripts, expected output and dump files.
 
@@ -287,9 +287,8 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 1. The user moves the checkout, or approves that you do it.
 2. Update the commit macros in `main.tex`. The date on the title page updates by itself (see "Page layout").
 3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed.
-4. Update the source snapshot table of each affected chapter.
-5. If the user asks for a release of the new edition, write its row in the revision history (see "CI and releases"). Otherwise leave the revision history as it is.
-6. Run the full gate.
+4. If the user asks for a release of the new edition, write its row in the revision history (see "CI and releases"). Otherwise leave the revision history as it is.
+5. Run the full gate.
 
 ## Open questions
 

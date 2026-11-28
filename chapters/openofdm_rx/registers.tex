@@ -253,7 +253,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort. Before commit \texttt{b91aacc} the slices were 4 bits wide (\cref{tab:orx-commits}).
+The history shifts by 5 bits on every state change (\srcr{dot11.v}{161}{172}). \port{s00_axi_aresetn} and \regf{0}{0} clear it. Watchdog resets do not, so the history shows the states that led to a watchdog abort.
 
 \Needspace{9\baselineskip}% keep this lead-in with the block below
 \paragraph{Driver use:} \texttt{sdrctl} reads it as register 20 of category \texttt{rx}. The openwifi wiki uses a frozen value as a sign of the Viterbi evaluation license timeout (\wiki{Troubleshooting}{Troubleshooting}). These shell lines split a read into the six newest states:

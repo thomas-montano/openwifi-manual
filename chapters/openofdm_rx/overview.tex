@@ -6,7 +6,7 @@
 
 The core decodes every packet it can detect. It does no address filtering, and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
 
-The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers. \Cref{sec:orx-commits} lists the differences between the commit documented here and the commit that openwifi-hw pins.
+The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers.
 
 \subsection{Supported modes and rates}
 \label{sec:orx-modes}
@@ -86,7 +86,6 @@ These traps can change a build, a register write or a packet result. The linked 
   Interface & \port{short_preamble_detected} is not gated by the receive state. An unsupported HT-SIG has no header strobe. & \cref{tab:orx-hdr-outcomes} \\
   Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-package}, \cref{sec:orx-standalone} \\
   Simulation & Add the carrier-frequency metadata line to every vector that lacks it. & \cref{sec:orx-vectors} \\
-  Source version & The pinned commit stores 4-bit state-history slices, not the 5-bit slices documented here. & \cref{tab:orx-commits} \\
   RTL & The HT-STF skip depends on decoder progress. The FCS reset is asynchronous. & \cref{sec:orx-fsm}, \cref{sec:orx-reset} \\
   Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
   ACK timing & Every cycle added before \port{fcs_out_strobe} delays the ACK of \module{xpu}. Recalibrate its register 18 after the change. & \cref{sec:orx-timing-ack}, \cref{tab:orx-ack-changes} \\
@@ -136,32 +135,6 @@ These traps can change a build, a register write or a packet result. The linked 
   \port{n_ofdm_sym}, \port{n_bit_in_last_sym}, \port{phy_len_valid} & \module{xpu}. \\
   \port{phase_offset_taken} & \module{side_ch} and \module{rx_intf}. \\*
   \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Source snapshot}
-\label{sec:orx-commits}
-
-This chapter documents commit \texttt{\OfdmCommit} of \texttt{open-sdr/openofdm}. openwifi-hw \texttt{\HwCommitShort} pins its \file{ip/openofdm_rx} submodule to \texttt{\OfdmPinCommitShort}, and \file{get_ip_openofdm_rx.sh} checks out that pinned commit. \Cref{tab:orx-commits} lists what changed in between. Only one change affects the hardware: the layout of \reg{20}.
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.14}L{0.74}@{}}
-  \caption{Commits between the submodule pin and the documented commit.}\label{tab:orx-commits}\\
-  \toprule
-  Commit & Date & Effect \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Commit & Date & Effect \\
-  \midrule
-  \endhead
-  \texttt{44f88d0} & 2025-07-09 & \file{openofdm_rx.tcl} appends to \file{openofdm_rx_pre_def.v} instead of rewriting it. \\
-  \texttt{1346659} & 2025-07-09 & Debug attributes on the watchdog event wires. No functional change. \\
-  \texttt{b91aacc} & 2025-07-11 & \reg{20} stores 5 bits per state instead of 4. At \texttt{\OfdmPinCommitShort}, decode \reg{20} in 4-bit slices. \\
-  \texttt{01b56c3} & 2025-12-05 & Adds the \texttt{zcu102\_adrv9002} board to the build scripts. \\
-  \texttt{232199c} & 2026-02-24 & \file{create_vivado_proj.sh} deletes \file{openofdm_rx_pre_def.v} before it creates the project. \\*
-  \texttt{0330d6a} & 2026-10-05 & Adds the \texttt{plutosky\_r2} board. \file{openofdm_rx.tcl} takes the synthesis flow year from the running Vivado and invokes \file{get_git_rev.sh} through \texttt{bash} so that it also works on a Windows host. \\
   \bottomrule
 \end{longtable}
 }
