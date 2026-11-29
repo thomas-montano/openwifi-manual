@@ -54,7 +54,7 @@ The Complex Multiplier configuration and the scale factors in \module{sync_long}
   \item \textbf{Complex values:} 32 bits, I in [31:16] and Q in [15:0], 16-bit two's complement each (\cref{tab:orx-formats}).
   \item \textbf{Constants:} States \sigfmt{S_*} and status codes \sigfmt{E_*} are in \srcf{common_params.v}, included inside the module body (\src{sync_short.v}{23}). Fixed-point shifts are in \srcf{common_defs.v}, included at the top of the file (\src{sync_short.v}{1}).
   \item \textbf{Debug nets:} \srcf{dot11.v}, \srcf{dot11_setting_agent.v}, \srcf{openofdm_rx.v}, \srcf{signal_watchdog.v}, \srcf{sync_long.v} and \srcf{sync_short.v} define \sigfmt{DEBUG_PREFIX} from \vdef{OPENOFDM_RX_ENABLE_DBG} at the top (\srcr{sync_short.v}{3}{7}). In front of a declaration it keeps that net through synthesis for an ILA. The marked nets include \sig{sample_in}, \sig{state}, \sig{state_history}, \sig{power_trigger} and the watchdog inputs (\srcr{dot11.v}{30}{86}, \srcr{signal_watchdog.v}{37}{39}). A build with \texttt{ENABLE\_DBG} sets the macro (\cref{sec:orx-package}).
-  \item \textbf{Helpers:} Sample delays and moving averages use \module{fifo_sample_delay} and \module{mv_avg}. Both are built on \sigfmt{xpm_fifo_sync} and need gaps between strobes (\cref{sec:orx-conventions}). Fixed delays use \module{delayT} (\src{deinterleave.v}{150}).
+  \item \textbf{Helpers:} Sample delays use \module{fifo_sample_delay}. Moving averages use \module{mv_avg} for one value and \module{mv_avg_dual_ch} for two, the I and Q of a complex product (\src{sync_short.v}{83}, \src{sync_short.v}{120}, \src{sync_long.v}{152}). All three are built on \sigfmt{xpm_fifo_sync} and need gaps between strobes (\cref{sec:orx-conventions}). Fixed delays use \module{delayT} (\src{deinterleave.v}{150}).
 \end{itemize}
 
 % ---------------------------------------------------------------- stage 1
@@ -90,7 +90,7 @@ The Complex Multiplier configuration and the scale factors in \module{sync_long}
   C[n] = \frac{1}{16}\sum_{i=0}^{15} s[n-i]\, s^*[n-i-16], \qquad
   P[n] = \frac{1}{16}\sum_{i=0}^{15} |s[n-i]|^2,
 \end{equation*}
-a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had a positive I and more than \sigfmt{min_plateau}/4 a negative I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO.
+a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k = 0.75$ (\src{sync_short.v}{184}). $|C|$ uses the estimate $\max(|x|,|y|) + \min(|x|,|y|)/4$ (\srcr{complex_to_mag.v}{36}{56}). \module{fifo_sample_delay} supplies $s[n-16]$, \module{mv_avg} computes $P$, and \module{mv_avg_dual_ch} computes the I and Q of $C$ (\srcr{sync_short.v}{83}{102}, \srcr{sync_short.v}{120}{132}). The detector counts consecutive passing samples and reports a short preamble when the count exceeds \sigfmt{min_plateau} and more than \sigfmt{min_plateau}/4 of the samples had a positive I and more than \sigfmt{min_plateau}/4 a negative I (\srcr{sync_short.v}{179}{207}). The sign test rejects a constant input that would correlate perfectly (\srcr{sync_short.v}{60}{62}). This stage does not estimate the CFO.
 
 \stagefield{Inputs} \port*{sample_in}, \port*{sample_in_strobe}, \sig{min_plateau}, \sig{threshold_scale}.
 
@@ -100,7 +100,7 @@ a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k
 
 \stagefield{Latency} \module{complex_to_mag_sq} 4 cycles, \module{complex_mult} 3 cycles, \module{complex_to_mag} 3 cycles. The moving averages add a delay that depends on the FIFO count timing of \sigfmt{xpm_fifo_sync}. The end-to-end figure is an open question in \cref{sec:orx-latency}.
 
-\stagefield{Throughput} One sample per strobe, pipelined. \module{mv_avg} and \module{fifo_sample_delay} detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{fifo_sample_delay.v}{33}), so they rely on idle cycles between strobes (\cref{sec:orx-conventions}).
+\stagefield{Throughput} One sample per strobe, pipelined. \module{mv_avg}, \module{mv_avg_dual_ch} and \module{fifo_sample_delay} detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{mv_avg_dual_ch.v}{45}, \src{fifo_sample_delay.v}{33}), so they rely on idle cycles between strobes (\cref{sec:orx-conventions}).
 
 \stagefield{Configuration} \reg{3}, \regf{1}{8}.
 
@@ -117,7 +117,7 @@ a sample passes when $|C[n]| > k\,P[n]$ with $k = 0.375$ (\regf{1}{8} = 0) or $k
   M[n] = \Bigl|\sum_{i=0}^{31} s[n+i]\, l^*[i]\Bigr|, \qquad
   \mathit{addr1} = \arg\max_n M[n] - 1 - \mathit{fft\_win\_shift}.
 \end{equation*}
-In parallel it averages $s[n]\,s^*[n-64]$ over 32 samples while it skips and searches (\srcr{sync_long.v}{105}{106}, \srcr{sync_long.v}{126}{164}). The shared \module{phase} module returns the angle $\varphi$, and the CFO value is $\Delta = \mathrm{round}(-\varphi/64)$ (\srcr{sync_long.v}{366}{367}, \srcr{sync_long.v}{419}{431}). \regf{19}{31} can replace $\Delta$. \port{long_preamble_detected} pulses once the window is set and the phase is available. If that takes more than 320 samples, the state machine gives up (\srcr{dot11.v}{675}{681}).
+In parallel, during the 22-sample skip and the search, \module{fifo_sample_delay} delays the input by 64 samples, one L-LTF symbol, and \module{mv_avg_dual_ch} averages the I and Q of $s[n]\,s^*[n-64]$ over 32 samples (\srcr{sync_long.v}{105}{106}, \srcr{sync_long.v}{126}{164}). The shared \module{phase} module returns the angle $\varphi$, and the CFO value is $\Delta = \mathrm{round}(-\varphi/64)$ (\srcr{sync_long.v}{366}{367}, \srcr{sync_long.v}{419}{431}). \regf{19}{31} can replace $\Delta$. \port{long_preamble_detected} pulses once the window is set and the phase is available. If that takes more than 320 samples, the state machine gives up (\srcr{dot11.v}{675}{681}).
 
 \stagefield{Inputs} \port*{sample_in}, \port*{sample_in_strobe}, \sig{fft_win_shift}, \sig{phase_offset_override_en}, \sig{phase_offset_override_val}.
 
@@ -131,7 +131,7 @@ In parallel it averages $s[n]\,s^*[n-64]$ over 32 samples while it skips and sea
 
 \stagefield{Configuration} \regf{5}{3:0}, \reg{19}.
 
-\stagefield{Source} \srcr{sync_long.v}{47}{56}, \srcr{sync_long.v}{105}{164}, \srcr{sync_long.v}{340}{436}, \srcr{sync_long.v}{532}{647}, \srcf{stage_mult.v}, \srcf{phase.v}, \srcf{divider.v}.
+\stagefield{Source} \srcr{sync_long.v}{47}{56}, \srcr{sync_long.v}{105}{164}, \srcr{sync_long.v}{340}{436}, \srcr{sync_long.v}{532}{647}, \srcf{stage_mult.v}, \srcf{fifo_sample_delay.v}, \srcf{mv_avg_dual_ch.v}, \srcf{phase.v}, \srcf{divider.v}.
 
 % ---------------------------------------------------------------- stage 4
 \subsection{Stage 4: CFO correction and FFT}
