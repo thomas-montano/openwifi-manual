@@ -82,13 +82,13 @@
 
 \stagefield{Purpose} Select ADC or transmit-loopback I/Q and deliver both streams to the receiver, low MAC and side channel.
 
-\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1} and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
+\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). Both sources carry I in [15:0] and Q in [31:16]. For the loopback inputs, \module{tx_intf} packs its transmit samples with I in [15:0] (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}, \hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{63}{64}). \port{sample0} and \port{sample1} are packed the other way, with I in [31:16] and Q in [15:0] (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{238}). The I and Q lanes therefore swap in this stage, in the same way for both sources, so a loopback sample reaches \module{openofdm_rx} in the lane order of an ADC sample. A source added on either input must put I in [15:0]. \module{tx_intf} drives \sigfmt{iq1_for_check} with 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}), so \port{sample1} is 0 while \regf{3}{8} is 1 on every board. In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1} and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
 
 \stagefield{Inputs} Stage 1 data and valid, TX loopback data and valid, \regf{3}{8}. \reg{4} and \regf{3}{4} are connected but inactive.
 
 \stagefield{Outputs} \port{sample0}, \port{sample1}, \port{sample_strobe}, and zero \sig{rf_iq} for the direct DMA source mux.
 
-\stagefield{Fixed point} Unchanged signed 16-bit I and Q per stream.
+\stagefield{Fixed point} Signed 16-bit I and Q per stream, unchanged in value. I moves from [15:0] to [31:16].
 
 \stagefield{Latency} Combinational in the active branch. Source selection changes without a handshake or frame boundary.
 
@@ -96,7 +96,7 @@
 
 \stagefield{Configuration} \regf{3}{8}, \regf{0}{3}. \reg{4} and \regf{3}{4} have no current effect.
 
-\stagefield{Source} \hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}, \hwfile{ip/rx_intf/src/rx_iq_intf.v}.
+\stagefield{Source} \hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{238}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}, \hwfile{ip/rx_intf/src/rx_iq_intf.v}.
 
 % ---------------------------------------------------------------- stage 3
 \subsection{Stage 3: AGC status transport and averaging}

@@ -50,7 +50,7 @@
   \endhead
   \reg{0}  & 0x00 & RW & [7:0] submodule resets & pulsed at init \\
   \reg{1}  & 0x04 & RW & receive mute override, DMA filter bypass & not written \\
-  \reg{2}, \reg{3} & 0x08 & RW & TSF load value, load on falling [63] & 0 at start \\
+  \reg{2}, \reg{3} & 0x08, 0x0C & RW & TSF load value, load on falling [63] & 0 at start \\
   \reg{4}  & 0x10 & RW & [24] short slot, [19:16] band, [15:0] RX LO MHz & after each tuning \\
   \reg{5}  & 0x14 & RW & DIFS and backoff advance, maximum length & 0x06A40002 \\
   \reg{6}  & 0x18 & RW & forced idle, NAV, DIFS, EIFS, CW controls & 0x0400004B \\
@@ -61,15 +61,15 @@
   \reg{11} & 0x2C & RW & retry limit override, ACK disables & not written \\
   \reg{12} & 0x30 & RW & Block ACK history, TID & not written \\
   \reg{13} & 0x34 & RW & TX LO switching disable & 0 while running \\
-  \reg{16}, \reg{17} & 0x40 & RW & ACK timeouts, 2.4 and 5\,GHz & 0x8235000D \\
+  \reg{16}, \reg{17} & 0x40, 0x44 & RW & ACK timeouts, 2.4 and 5\,GHz & 0x8235000D \\
   \reg{18} & 0x48 & RW & response delay $W$ & 0x00330033 \\
   \reg{19} & 0x4C & RW & CW exponents per queue & from \texttt{mac80211} \\
-  \reg{20} to \reg{22} & 0x50 & RW & time slices & always open \\
+  \reg{20} to \reg{22} & 0x50--0x58 & RW & time slices & always open \\
   \reg{26} & 0x68 & RW & response rate, extra duration, CTS disable & 0x000B0000 \\
   \reg{27} & 0x6C & RW & receive filter flags and mask & from \texttt{mac80211} \\
-  \reg{28} to \reg{31} & 0x70 & RW & BSSID, station MAC address & from \texttt{mac80211} \\
+  \reg{28} to \reg{31} & 0x70--0x7C & RW & BSSID, station MAC address & from \texttt{mac80211} \\
   \reg{57} & 0xE4 & RO & level, gain, busy flags & read only \\
-  \reg{58}, \reg{59} & 0xE8 & RO & TSF & read only \\
+  \reg{58}, \reg{59} & 0xE8, 0xEC & RO & TSF & read only \\
   \reg{62} & 0xF8 & RO & address 2 read back & read only \\*
   \reg{63} & 0xFC & RO & openwifi-hw git revision & read only \\
   \bottomrule

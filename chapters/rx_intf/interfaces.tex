@@ -116,10 +116,10 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \portdef{adc_rst} & in & 1 & adc & n/a & Synchronous active-high reset for the ADC-domain logic and AGC FIFO. \\
   \portdef{adc_data} & in & [63:0] & adc & n/a & Four signed 16-bit lanes: antenna 0 I, Q in [15:0], [31:16], antenna 1 I, Q in [47:32], [63:48] before selection. \\
   \portdef{adc_valid} & in & 1 & adc & n/a & Advances the decimation counter when high. The ADC data shift itself is qualified by the decimation level, not directly by this input. \\
-  \portdef{iq0_from_tx_intf} & in & [31:0] & m00 & n/a & Loopback I in [15:0] and Q in [31:16] for stream 0, selected by \regf{3}{8} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{263}). \\
-  \portdef{iq1_from_tx_intf} & in & [31:0] & m00 & n/a & Same lane order for stream 1. \\
+  \portdef{iq0_from_tx_intf} & in & [31:0] & m00 & n/a & Loopback I in [15:0] and Q in [31:16] for stream 0, the lane order of \port{adc_data}. Selected by \regf{3}{8} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{263}). \\
+  \portdef{iq1_from_tx_intf} & in & [31:0] & m00 & n/a & Same lane order for stream 1. Its source \sigfmt{iq1_for_check} is 0 in \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}). \\
   \portdef{iq_valid_from_tx_intf} & in & 1 & m00 & n/a & Valid for both loopback inputs. \\*
-  \portdef{sample0} & out & [31:0] & m00 & comb. & I in [31:16], Q in [15:0]. To \module{openofdm_rx}, \module{xpu} through slices, and \module{side_ch} (\hwsrc{ip/rx_intf/src/rx_intf.v}{237}). \\
+  \portdef{sample0} & out & [31:0] & m00 & comb. & I in [31:16], Q in [15:0], the lanes of either input source swapped (\cref{sec:rxi-stage-iq}). To \module{openofdm_rx}, \module{xpu} through slices, and \module{side_ch} (\hwsrc{ip/rx_intf/src/rx_intf.v}{237}). \\
   \portdef{sample1} & out & [31:0] & m00 & comb. & Same format for stream 1. To \module{side_ch} only in the board designs. \\
   \portdef{sample_strobe} & out & 1 & m00 & comb. & Valid for both sample outputs. Directly follows the selected input valid in the active bypass (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{55}). \\
   \bottomrule

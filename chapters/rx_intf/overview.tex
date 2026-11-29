@@ -46,6 +46,8 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
   Configuration & Register 4 and parts of registers 3 and 5 belong to bypassed or removed logic. The loopback branch of the driver still writes them. & \cref{sec:rxi-regs} \\
   Antenna, mute & \regf{16}{0} and \port{mute_adc_out_to_bb} cross into \port{adc_clk}. The mute zeros the selected low pair after the antenna swap, not both antennas. & \cref{sec:rxi-stage-adc} \\
   ADC gain & \regf{11}{2:0} shifts without saturation. Code 7 uses a different coding style from codes 0 to 6 and shifts by 4. & \cref{sec:rxi-stage-adc} \\
+  I/Q lanes & Both input sources carry I in [15:0]. \port{sample0} and \port{sample1} carry I in [31:16], for ADC and loopback samples alike. & \cref{sec:rxi-stage-iq} \\
+  Loopback & With \regf{3}{8} at 1, \port{sample1} is 0 on every board. \module{tx_intf} ties its stream 1 loopback output to 0. & \cref{sec:rxi-stage-iq} \\
   AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. & \cref{sec:rxi-stage-agc} \\
   AGC & Raw and filtered status have different reset sources and latency. Four boards connect the filtered status rather than the raw one to \module{side_ch}. & \cref{sec:rxi-chain} \\
   Packet filter & \module{rx_intf} and \module{xpu} each apply their own maximum-length register. Keep both consistent with the receiver and the DMA buffer. & \cref{sec:rxi-conventions} \\

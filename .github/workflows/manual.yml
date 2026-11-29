@@ -37,12 +37,15 @@ jobs:
             exit 1
           fi
 
+      # The title page names the manual commit (\owsource), and for a v* tag
+      # also the release (\owrelease).
       - name: Build
         run: |
+          pretex="\def\owsource{$(git describe --always --dirty --abbrev=7 --exclude='*')}"
           if [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then
-            set -- "-usepretex=\def\owrelease{$GITHUB_REF_NAME}"
+            pretex="\def\owrelease{$GITHUB_REF_NAME}$pretex"
           fi
-          docker run --rm --network=none -v "$PWD":/work -w /work "$TEXLIVE_IMAGE" latexmk -pdf "$@" main.tex < /dev/null
+          docker run --rm --network=none -v "$PWD":/work -w /work "$TEXLIVE_IMAGE" latexmk -pdf "-usepretex=$pretex" main.tex < /dev/null
 
       - name: Gate (log and prose)
         run: docker run --rm --network=none -v "$PWD":/work -w /work "$TEXLIVE_IMAGE" sh .github/scripts/gate.sh

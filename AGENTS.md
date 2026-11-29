@@ -106,12 +106,13 @@ The 802.11 standard is not a source of truth for the RTL either. The manual cite
 TeX is not on the host `PATH`. Build in the TeX Live container, from this folder:
 
 ```bash
-podman run --rm --network=none --security-opt label=disable -v "$PWD":/work -w /work docker.io/texlive/texlive:latest-full latexmk -pdf main.tex < /dev/null
+podman run --rm --network=none --security-opt label=disable -v "$PWD":/work -w /work docker.io/texlive/texlive:latest-full latexmk -pdf -usepretex="\def\owsource{$(git describe --always --dirty --abbrev=7 --exclude='*')}" main.tex < /dev/null
 ```
 
+- The `-usepretex` argument puts the manual commit on the title page (see "CI and releases"). `git` runs on the host, before the container starts.
 - The first `podman run` of a session may need the user's approval in a permission prompt.
 - `label=disable` stops SELinux from relabeling the user's files. `--network=none` keeps the build offline. Keep `"$PWD"` quoted, because the folder name contains a space.
-- For a clean build, run the same command with `latexmk -C` in place of `latexmk -pdf main.tex`, then build again. Always do a clean build before you report a task as done.
+- For a clean build, run the same command with `latexmk -C` in place of everything from `latexmk -pdf` to `main.tex`, then build again. Always do a clean build before you report a task as done.
 - The build must not need shell escape. latexmk runs `makeindex` itself.
 - The user's VS Code also builds the PDF, with its own TeX Live, but only when the user saves a file in the editor. Its `main.log` is real compiler output that you can read. An interrupted editor build leaves truncated `.aux` files that break the next build. If a build fails inside an `.aux` file, run `latexmk -C` and build again.
 
@@ -153,7 +154,8 @@ Do not report a change as done until all five checks pass after a clean build.
 - The rolling tag `draft` creates or updates a GitHub prerelease with the same PDF file name. Its title page says "Draft, not a release", and it has no revision-history row. Move and push the tag only when the user asks.
 - The revision history changes only at an official release. Do not add or edit a row for work between releases, and do not record changes there while you work. Until the first release it holds one placeholder row, "Initial release".
 - At a release, and only when the user asks for one, write the row of the release, with the tag at the start of its Edition cell, as in `v1.0, 5 December 2026`, the source commits, and the changes since the previous release (from `git log`). For the first release, replace "Initial release" in the Edition cell of the placeholder row with the tag and date. CI refuses to build a tag that no row names, so the PDF, the tag and the revision history always name the same release.
-- For an official tag, CI builds with `latexmk -pdf -usepretex='\def\owrelease{v1.0}' main.tex`, and the title page prints "Release v1.0". Every other build, including the `draft` prerelease, prints "Draft, not a release". Run the same command locally to check the title page of an official release.
+- Every build in CI passes the commit of the manual source as `\owsource`, from `git describe --always --dirty --abbrev=7 --exclude='*'`, and the title page prints "Compiled <date> from manual commit 938d979". The local build command passes it the same way, with `-dirty` added when the working tree has uncommitted changes. A build without it, such as the editor build, prints "manual commit not recorded".
+- For an official tag, CI builds with `latexmk -pdf -usepretex='\def\owrelease{v1.0}\def\owsource{938d979}' main.tex`, and the title page prints "Release v1.0". Every other build, including the `draft` prerelease, prints "Draft, not a release". Run the same command locally to check the title page of an official release.
 - A re-run of the release job replaces the PDF of the release it already created. Moving the `draft` tag also updates the commit named in its prerelease notes.
 - The current development draft is at `https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf`. The latest official release is at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`, which ignores prereleases. This is the link the wiki should use after the first official release. Release files of a private repository can be downloaded only by people with access to it. Check that the repository is public before you give either link to the wiki.
 
@@ -243,7 +245,7 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 - The title page is numbered A, the front matter i, ii and so on, and the chapters 1 onwards. A PDF viewer that shows the physical page number in its link tooltips reports a number higher than the printed page, by the number of front pages. The links are correct. Do not change the numbering because of this.
 - Every captioned figure and table appears in the list of figures or tables, where the whole entry is a link. PDF links cannot nest, so a caption that contains a link (`\src`, `\port`, `\cref` and so on) needs a short form without links: `\caption[Short title]{Full caption with \src{dot11.v}{337}.}`. Give long captions a short form too.
 - Keep the author block on the title page as it is.
-- The date on the title page is the date the manual is compiled. `\owtoday` in `main.tex` prints it. Never type a fixed date there. The line above it names the release, or says "Draft" (see "CI and releases").
+- The date on the title page is the date the manual is compiled. `\owtoday` in `main.tex` prints it. Never type a fixed date there. The same line names the commit of the manual source. The line above it names the release, or says "Draft" (see "CI and releases").
 
 ### Figures
 

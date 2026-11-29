@@ -63,7 +63,7 @@
   \reg{19} & 0x4C & RW & [31] CFO override enable, [15:0] override value & not written \\
   \reg{20} & 0x50 & RO & state history, newest state in [4:0] & read only \\
   \reg{21} & 0x54 & RO & [31:16] \port{Fc_in_MHz}, [15:0] CFO value in use & read only \\
-  \reg{30} & 0x78 & RO & [21:0] selected event counter. A write clears it. & read only \\
+  \reg{30} & 0x78 & RO, W clears & [21:0] selected event counter & read only \\
   \reg{31} & 0x7C & RO & git revision of the IP source & read only \\*
   6--16, 22--29 & & & not implemented, read as 0, writes ignored & \\
   \bottomrule
