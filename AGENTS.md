@@ -97,6 +97,7 @@ The 802.11 standard is not a source of truth for the RTL either. The manual cite
 - `figures/<core>/`: one TikZ or tikz-timing file per figure.
 - `internal/`: fact sheets (`<core>-factsheet.md`) and scratch notes. Create it when you need it. It is not part of the manual. Never cite it.
 - `.github/`: the CI workflow and the gate script it runs (see "CI and releases").
+- `.latexmkrc`: makes latexmk run makeindex through a filter that keeps only the bold page where a definition and a plain reference share a page (see "Index").
 - Build artifacts (`*.aux`, `*.log`, `main.pdf` and so on) are listed in `.gitignore`, so they are never committed. Never edit them. If a build creates a new kind of artifact, add its pattern to `.gitignore`.
 
 ## Build and verify
@@ -113,7 +114,7 @@ podman run --rm --network=none --security-opt label=disable -v "$PWD":/work -w /
 - The first `podman run` of a session may need the user's approval in a permission prompt.
 - `label=disable` stops SELinux from relabeling the user's files. `--network=none` keeps the build offline. Keep `"$PWD"` quoted, because the folder name contains a space.
 - For a clean build, run the same command with `latexmk -C` in place of everything from `latexmk -pdf` to `main.tex`, then build again. Always do a clean build before you report a task as done.
-- The build must not need shell escape. latexmk runs `makeindex` itself.
+- The build must not need shell escape. latexmk runs `makeindex` itself, through the filter in `.latexmkrc`. A build without latexmk, such as `pdflatex` and `makeindex` run by hand, prints a page twice in the index where a definition and a plain reference share it.
 - The user's VS Code also builds the PDF, with its own TeX Live, but only when the user saves a file in the editor. Its `main.log` is real compiler output that you can read. An interrupted editor build leaves truncated `.aux` files that break the next build. If a build fails inside an `.aux` file, run `latexmk -C` and build again.
 
 ### The gate
@@ -137,7 +138,7 @@ Do not report a change as done until all five checks pass after a clean build.
     grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapters --include=*.tex
     ```
 
-3. **Coverage:** Every port of the top-level module of the core has a row in a port table, every implemented register of its AXI slave has an entry in the register map, and every documented state machine has a corresponding state-machine diagram next to its state table. List the ports and registers from the RTL for this check, not from memory or from the fact sheet.
+3. **Coverage:** Every port of the top-level module of the core has a row in a port table, every implemented register of its AXI slave has an entry in the register map, and every documented state machine has a corresponding state-machine diagram next to its state table. List the ports and registers from the RTL for this check, not from memory or from the fact sheet. Each port table row names its port with `\portdef`, each register map entry has its `\regdef`, and each state table row names its state with `\statedef` or `\statedefin`, so that the index has a bold page for every port, register and state.
 4. **Citations:** For each line citation you added or changed, print the cited lines from the checkout next to the sentence that cites them, and confirm that the code says what the sentence claims. A check that the line exists does not prove that the citation is right. Write this check in Python. A shell `read` loop mangles backslashes.
 5. **Visual:** Render every page you changed and look at it. Check the items in "Page layout" and "Figures". A clean log does not mean a clean page.
 
@@ -191,17 +192,20 @@ These rules apply to everything under `chapters/` and `figures/`, to the comment
 
 ### Macros
 
-Never type a signal, port, register, state, module or file name as raw `\texttt`. The macros below keep names on one line where TeX can (see the comment at `\sigfmt` in `main.tex`), link to the definition and add an index entry. All of them are defined in `main.tex`, each with a usage comment.
+Never type a signal, port, register, state, module or file name as raw `\texttt`. The macros below keep names on one line where TeX can (see the comment at `\sigfmt` in `main.tex`), link to the definition and add the index entries described in "Index". All of them are defined in `main.tex`, each with a usage comment.
 
 | Macro | Use |
 |---|---|
-| `\sig{name}` | Any RTL signal. Indexed. |
-| `\portdef{name}` | A port in its own port table row. Link target. |
-| `\port[core]{name}` | A reference to a port. Links to its row. |
-| `\reg[core]{n}`, `\regf[core]{n}{bits}` | Register n, or a field such as `\regf{4}{15:12}`. Links to the register map. |
-| `\state[core]{S_NAME}` | A state of the state machine. Links to the state table. |
-| `\statein[core]{module}{S_NAME}` | A state whose name repeats within the core. Links to the module-qualified state table entry and indexes it under the module. |
-| `\module{name}`, `\file{path}`, `\vdef{NAME}` | A Verilog module, a file or path, a `` `define `` macro. |
+| `\sig[core]{name}` | Any RTL signal. Indexed. |
+| `\portdef{name}` | A port in its own port table row. Link target. Indexed in bold as the definition. |
+| `\port[core]{name}` | A reference to a port. Links to its row. Not indexed. |
+| `\port*[core]{name}` | The same, indexed. Only for a major reference (see "Index"). |
+| `\reg[core]{n}`, `\regf[core]{n}{bits}` | Register n, or a field such as `\regf{4}{15:12}`. Links to the register map. Indexed. |
+| `\regdef{n}` | Right after the heading of the register map entry of register n. Its label, indexed in bold. An entry for registers 2 and 3 has `\regdef{2}\regdef{3}`. |
+| `\state[core]{S_NAME}` | A state of the state machine. Links to the state table. Indexed. |
+| `\statein[core]{module}{S_NAME}` | A state whose name repeats within the core. Links to the module-qualified state table entry and indexes it with the module. |
+| `\statedef{S_NAME}`, `\statedefin{module}{S_NAME}` | A state in its own state table row, the second for a state name that repeats within the core. Link target. Indexed in bold. |
+| `\module[core]{name}`, `\file{path}`, `\vdef{NAME}` | A Verilog module, a file or path, a `` `define `` macro. `\module` and `\vdef` are indexed, except `\module` with the name of a whole core. |
 | `\sigfmt{text}` | Typewriter text with the same line-break rule, no link and no index entry. Use it in captions, headers and short captions. |
 | `\src[dir]{file}{line}`, `\srcr[dir]{file}{from}{to}`, `\srcf[dir]{file}` | Citation into openofdm at `\OfdmCommit`. `dir` defaults to `verilog/`. Pass `[]` for the repository root. |
 | `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. |
@@ -217,9 +221,20 @@ Never type a signal, port, register, state, module or file name as raw `\texttt`
 
 ### Labels
 
-- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>` and `st:orx-<state>` for `openofdm_rx`. Write register labels as `\label{reg:orx-2}` and state labels as `\label{st:orx-S_NAME}`, because `\reg` and `\state` link to those names. For a state name repeated within a core, use `st:<prefix>-<module>-<state>` and `\statein{module}{state}` instead. `\portdef` builds its target from the prefix by itself.
-- The prefix keeps equal names in two cores apart, such as the `s00_axi_aclk` and the register 0 that every core has. The index lists registers under "registers", then the core, for the same reason.
+- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>` and `st:orx-<state>` for `openofdm_rx`. `\regdef` writes the register labels and `\statedef` the state labels, because `\reg` and `\state` link to those names. For a state name repeated within a core, `\statedefin{module}{state}` writes `st:<prefix>-<module>-<state>`, and `\statein{module}{state}` links to it. `\portdef` builds its target from the prefix by itself.
+- The prefix keeps equal names in two cores apart, such as the `s00_axi_aclk` and the register 0 that every core has. Every index line names its core for the same reason.
 - Open questions remember their core, so their links work in the appendix after all chapters have been typeset.
+
+### Index
+
+- The index has one line for each name and core, as in "byte_count (openofdm_rx), 4, **7**, 10". The lines of a name sort together. A bold page is the definition: the port table row, the state table row or the register map entry. Registers sit under "registers", then the core, then the number. Each core chapter has one line, such as "xpu (core)", with the page range of the chapter. `main.tex` writes it from the `\IPCores` loop.
+- The line names the core that owns the name, not the chapter of the page. Give `[core]` when the name belongs to another core, as in `\reg[xpu]{18}` in the `openofdm_rx` chapter.
+- A plain `\port` adds no entry, because ports are named on most pages. Write `\port*` where the text states a fact about the port that its table row does not hold: the board-level connection table, the clocking and reset tables, the strobe and valid conventions, the Output column of the change impact table, the Inputs and Outputs fields of a stage, and the timing row or sentence that says when the port changes. In those places, mark the ports of the core that the chapter documents. A reference to a port of another core stays plain.
+- `\sig`, `\state`, `\statein`, `\module`, `\vdef`, `\reg` and `\regf` index every use. `\module` skips the names of whole cores, listed in `\owcorenames`, because the `(core)` line covers them. `\file` and `\sigfmt` add no entries.
+- The quick references and the list of open questions add no entries. They repeat facts that the chapters hold.
+- `\SharedModule` in `main.tex` lists the helper modules whose source file is the same in several cores, such as `mv_avg_dual_ch`. The index line of each copy ends with "same file in" and the other cores. When a new core has a copy of a listed module, add the core to its list. List a module only after you have compared the files.
+- Never write a raw `\index` in a chapter. Add a new kind of entry only in `main.tex`.
+- makeindex would print a page twice where a definition and a plain reference of the same line share it. The filter in `.latexmkrc` drops the plain one before makeindex runs.
 
 ### Tables
 
@@ -284,7 +299,8 @@ The `openofdm_rx` chapter still lacks resource use and timing slack, which need 
 3. Add one line to `main.tex`: `\IPCore{<folder>}{<prefix>}`, for example `\IPCore{xpu}{xpu}`. That line includes the chapter, places its quick reference after the title page and sets the label prefix (see "Labels"). The title page does not list the chapters.
 4. Cores that live in openwifi-hw cite with the `\hwsrc` macros. For a core from another repository, add URL and commit macros next to the existing ones in `main.tex`, a citation macro for it, and a row in the commit table of the title page.
 5. Add new terms to the glossary in alphabetical order. Do not touch the revision history. It changes only at a release (see "CI and releases").
-6. Run the full gate.
+6. If the core has a copy of a helper module from another core, compare the two files. If they are the same, add the core to the `\SharedModule` line of that module in `main.tex` (see "Index").
+7. Run the full gate.
 
 ## New editions
 
@@ -292,7 +308,7 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 
 1. The user moves the checkout, or approves that you do it.
 2. Update the commit macros in `main.tex`. The date on the title page updates by itself (see "Page layout").
-3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed.
+3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed. Compare the files of every `\SharedModule` again.
 4. If the user asks for a release of the new edition, write its row in the revision history (see "CI and releases"). Otherwise leave the revision history as it is.
 5. Run the full gate.
 

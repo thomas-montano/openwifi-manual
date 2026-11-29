@@ -59,7 +59,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 0
 \subsection{Register 0 (0x00): submodule resets}
-\label{reg:rxi-0}
+\regdef{0}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -81,7 +81,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 1
 \subsection{Register 1 (0x04): debug triggers}
-\label{reg:rxi-1}
+\regdef{1}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -99,7 +99,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 2
 \subsection{Register 2 (0x08): receive interrupt source and override}
-\label{reg:rxi-2}
+\regdef{2}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -119,7 +119,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 3
 \subsection{Register 3 (0x0C): I/Q source and inactive valid delay}
-\label{reg:rxi-3}
+\regdef{3}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -138,7 +138,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 4
 \subsection{Register 4 (0x10): inactive rate-adapter controls}
-\label{reg:rxi-4}
+\regdef{4}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -158,7 +158,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): DMA start mode and control}
-\label{reg:rxi-5}
+\regdef{5}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -201,7 +201,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 6
 \subsection{Register 6 (0x18): external start and maximum frame length}
-\label{reg:rxi-6}
+\regdef{6}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -220,7 +220,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 7
 \subsection{Register 7 (0x1C): direct DMA source}
-\label{reg:rxi-7}
+\regdef{7}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -238,7 +238,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 8, 9
 \subsection{Registers 8 and 9 (0x20, 0x24): manual DMA lengths}
-\label{reg:rxi-8}\label{reg:rxi-9}
+\regdef{8}\regdef{9}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -257,7 +257,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 10
 \subsection{Register 10 (0x28): stored configuration without a load}
-\label{reg:rxi-10}
+\regdef{10}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -275,7 +275,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 11
 \subsection{Register 11 (0x2C): ADC baseband gain}
-\label{reg:rxi-11}
+\regdef{11}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -293,7 +293,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 12
 \subsection{Register 12 (0x30): filter and TLAST timeout}
-\label{reg:rxi-12}
+\regdef{12}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -312,7 +312,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 13
 \subsection{Register 13 (0x34): S2MM interrupt delay}
-\label{reg:rxi-13}
+\regdef{13}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -330,7 +330,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 16
 \subsection{Register 16 (0x40): antenna selection}
-\label{reg:rxi-16}
+\regdef{16}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -348,7 +348,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 
 % ------------------------------------------------------------------ reg 31
 \subsection{Register 31 (0x7C): partially driven read-only slot}
-\label{reg:rxi-31}
+\regdef{31}
 
 The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment for this slot (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{743}{774}). In \file{rx_intf.v}, only bit 31 is assigned, to 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{268}). Bits [30:0] have no driver in the top level. It has no driver macro. \todo{The synthesized read value of \regf{31}{30:0}. The RTL drives only bit 31, and the standalone project has no testbench or simulation sources. Elaborate and simulate the AXI read, then inspect synthesis treatment of the undriven bits.}
 

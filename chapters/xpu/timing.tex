@@ -26,12 +26,12 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
   Cycle & Event & Source \\
   \midrule
   \endhead
-  $F-1$ & $10\,(W - r)$ is computed from \port{n_bit_in_last_sym} and registered. $n$ must hold its final value in this cycle. & \hwsrc{ip/xpu/src/tx_control.v}{271} \\
-  $F$ & \port{fcs_in_strobe}. In \statein{tx_control}{IDLE}, a correct frame addressed to this station that needs an answer locks $N$ and moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{350}, \hwsrc{ip/xpu/src/tx_control.v}{321} \\
+  $F-1$ & $10\,(W - r)$ is computed from \port*{n_bit_in_last_sym} and registered. $n$ must hold its final value in this cycle. & \hwsrc{ip/xpu/src/tx_control.v}{271} \\
+  $F$ & \port*{fcs_in_strobe}. In \statein{tx_control}{IDLE}, a correct frame addressed to this station that needs an answer locks $N$ and moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{350}, \hwsrc{ip/xpu/src/tx_control.v}{321} \\
   $F+1$ & First \state{PREP_ACK} cycle, counter 0. \sig{ack_cts_is_ongoing} is high from here on, so the receiver is muted and the channel is busy. & \hwsrc{ip/xpu/src/tx_control.v}{176}, \hwsrc{ip/xpu/src/xpu.v}{348} \\
-  $F+2$ & \port{ack_tx_flag} high. & \hwsrc{ip/xpu/src/tx_control.v}{409} \\
+  $F+2$ & \port*{ack_tx_flag} high. & \hwsrc{ip/xpu/src/tx_control.v}{409} \\
   $F+1+N$ & Counter reaches $N$. & \hwsrcr{ip/xpu/src/tx_control.v}{455}{457} \\
-  $F+2+N$ & \port{start_tx_ack} high for one cycle. State \state{SEND_DFL_ACK} or \state{SEND_BLK_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{456} \\*
+  $F+2+N$ & \port*{start_tx_ack} high for one cycle. State \state{SEND_DFL_ACK} or \state{SEND_BLK_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{456} \\*
   later & \module{tx_intf} starts the response (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \port{phy_tx_done} of the response returns the state to \statein{tx_control}{IDLE}. & \hwsrc{ip/xpu/src/tx_control.v}{466} \\
   \bottomrule
 \end{longtable}
@@ -149,10 +149,10 @@ The FCS timeout runs from the header strobe. The 24\,\textmu s are the six data 
   \midrule
   \endhead
   \sig{tx_core_is_ongoing} & With \port{phy_tx_start}. 1 cycle after \port{phy_tx_done}. & \hwsrc{ip/xpu/src/tx_on_detection.v}{61} \\
-  \port{tx_bb_is_ongoing} & 1 cycle after the I/Q FIFO turns non-empty. 5 cycles after it turns empty. & \hwsrcr{ip/xpu/src/tx_on_detection.v}{63}{66} \\
-  \port{tx_rf_is_ongoing} & 0.9\,\textmu s after the start of the baseband. 3.5\,\textmu s after its end. & \hwsrcr{ip/xpu/src/tx_on_detection.v}{148}{151} \\
+  \port*{tx_bb_is_ongoing} & 1 cycle after the I/Q FIFO turns non-empty. 5 cycles after it turns empty. & \hwsrcr{ip/xpu/src/tx_on_detection.v}{63}{66} \\
+  \port*{tx_rf_is_ongoing} & 0.9\,\textmu s after the start of the baseband. 3.5\,\textmu s after its end. & \hwsrcr{ip/xpu/src/tx_on_detection.v}{148}{151} \\
   \sig{tx_chain_on} & At the start of the baseband. 1.6\,\textmu s after its end. The SPI word follows in about 0.5\,\textmu s. & \hwsrcr{ip/xpu/src/tx_on_detection.v}{154}{157} \\*
-  \port{mute_adc_out_to_bb} & While \port{tx_rf_is_ongoing}, a CTS-to-self or a response (from $F+1$) is on. & \hwsrc{ip/xpu/src/xpu.v}{348} \\
+  \port*{mute_adc_out_to_bb} & While \port{tx_rf_is_ongoing}, a CTS-to-self or a response (from $F+1$) is on. & \hwsrc{ip/xpu/src/xpu.v}{348} \\
   \bottomrule
 \end{longtable}
 }

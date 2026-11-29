@@ -117,24 +117,24 @@ These traps can change a build, a register write or a packet result. The linked 
   Port & Connected to \\
   \midrule
   \endhead
-  \port{sample_in} & \sigfmt{rx_intf_0/sample0}, which is \texttt{\{rf\_i0\_to\_acc, rf\_q0\_to\_acc\}} (\hwsrc{ip/rx_intf/src/rx_intf.v}{237}). Also \sigfmt{side_ch_0/sample0_in}. \\
-  \port{sample_in_strobe} & \sigfmt{rx_intf_0/sample_strobe}. Also \sigfmt{xpu_0/ddc_iq_valid} and \sigfmt{side_ch_0/sample_in_strobe}. \\
-  \port{rssi_half_db} & \sigfmt{xpu_0/rssi_half_db} (\hwsrc{ip/xpu/src/xpu.v}{44}). \\
-  \port{Fc_in_MHz} & \sigfmt{xpu_0/channel}, which is \module{xpu} \sigfmt{slv_reg4[15:0]} (\hwsrc{ip/xpu/src/xpu.v}{329}). \\
-  \port{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
-  \port{para_valid}, \port{para_rx_sensitivity_th} & Not connected. \\
+  \port*{sample_in} & \sigfmt{rx_intf_0/sample0}, which is \texttt{\{rf\_i0\_to\_acc, rf\_q0\_to\_acc\}} (\hwsrc{ip/rx_intf/src/rx_intf.v}{237}). Also \sigfmt{side_ch_0/sample0_in}. \\
+  \port*{sample_in_strobe} & \sigfmt{rx_intf_0/sample_strobe}. Also \sigfmt{xpu_0/ddc_iq_valid} and \sigfmt{side_ch_0/sample_in_strobe}. \\
+  \port*{rssi_half_db} & \sigfmt{xpu_0/rssi_half_db} (\hwsrc{ip/xpu/src/xpu.v}{44}). \\
+  \port*{Fc_in_MHz} & \sigfmt{xpu_0/channel}, which is \module{xpu} \sigfmt{slv_reg4[15:0]} (\hwsrc{ip/xpu/src/xpu.v}{329}). \\
+  \port*{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
+  \port*{para_valid}, \port*{para_rx_sensitivity_th} & Not connected. \\
   \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
-  \port{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{adrv9364z7020} and \texttt{antsdr}. \todo{\texttt{zcu102\_fmcs2} does not set \sigfmt{CLKOUT1_REQUESTED_OUT_FREQ} of \sigfmt{clk_wiz_0} in its \file{system.bd}, so it uses the Clocking Wizard default. The file stores the feedback multiplier \sigfmt{MMCM_CLKFBOUT_MULT_F} 30.000 for the 40 MHz input, but neither the input divider nor the output divider (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). With an input divider of 1 the VCO runs at 1200 MHz, and 100 MHz needs an output divider of 12. \texttt{zed\_fmcs2} stores 100 MHz, multiplier 25, output divider 10 and input divider 1 (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4643}{4684}). Confirm that the output is 100 MHz in the generated design, from the \file{.xci} of \sigfmt{clk_wiz_0} or a Vivado clock report.} \\
-  \port{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
-  \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} and \module{xpu}. \\
-  \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_len}, \port{pkt_rate}, \port{ht_unsupport} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
-  \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port{fcs_out_strobe} also feeds \module{tx_intf}. \\
-  \port{ht_aggr}, \port{ht_aggr_last} & \module{rx_intf} and \module{xpu}. \\
-  \port{ht_sgi} & \module{rx_intf}. \\
-  \port{demod_is_ongoing} & \module{xpu} and \module{side_ch}. \texttt{zcu102\_fmcs2} also routes it to the PMOD pin \sigfmt{gpio_pmod1_2}. \\
-  \port{n_ofdm_sym}, \port{n_bit_in_last_sym}, \port{phy_len_valid} & \module{xpu}. \\
-  \port{phase_offset_taken} & \module{side_ch} and \module{rx_intf}. \\*
-  \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch}. \\
+  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{adrv9364z7020} and \texttt{antsdr}. \todo{\texttt{zcu102\_fmcs2} does not set \sigfmt{CLKOUT1_REQUESTED_OUT_FREQ} of \sigfmt{clk_wiz_0} in its \file{system.bd}, so it uses the Clocking Wizard default. The file stores the feedback multiplier \sigfmt{MMCM_CLKFBOUT_MULT_F} 30.000 for the 40 MHz input, but neither the input divider nor the output divider (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). With an input divider of 1 the VCO runs at 1200 MHz, and 100 MHz needs an output divider of 12. \texttt{zed\_fmcs2} stores 100 MHz, multiplier 25, output divider 10 and input divider 1 (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4643}{4684}). Confirm that the output is 100 MHz in the generated design, from the \file{.xci} of \sigfmt{clk_wiz_0} or a Vivado clock report.} \\
+  \port*{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
+  \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} and \module{xpu}. \\
+  \port*{pkt_header_valid}, \port*{pkt_header_valid_strobe}, \port*{pkt_len}, \port*{pkt_rate}, \port*{ht_unsupport} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port*{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
+  \port*{fcs_out_strobe}, \port*{fcs_ok} & \module{rx_intf}, \module{xpu} and \module{side_ch}. \port*{fcs_out_strobe} also feeds \module{tx_intf}. \\
+  \port*{ht_aggr}, \port*{ht_aggr_last} & \module{rx_intf} and \module{xpu}. \\
+  \port*{ht_sgi} & \module{rx_intf}. \\
+  \port*{demod_is_ongoing} & \module{xpu} and \module{side_ch}. \texttt{zcu102\_fmcs2} also routes it to the PMOD pin \sigfmt{gpio_pmod1_2}. \\
+  \port*{n_ofdm_sym}, \port*{n_bit_in_last_sym}, \port*{phy_len_valid} & \module{xpu}. \\
+  \port*{phase_offset_taken} & \module{side_ch} and \module{rx_intf}. \\*
+  \port*{csi}, \port*{csi_valid}, \port*{equalizer}, \port*{equalizer_valid}, \port*{ofdm_symbol_eq_out_pulse}, \port*{short_preamble_detected}, \port*{long_preamble_detected} & \module{side_ch}. \\
   \bottomrule
 \end{longtable}
 }

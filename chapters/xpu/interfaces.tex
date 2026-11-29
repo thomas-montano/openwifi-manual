@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:xpu-reset}
 
-All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter, 100\,MHz on the openwifi boards. The only other clock is \port{ps_clk}, which clocks the input register of a 4-stage \sigfmt{xpm_cdc_array_single} that brings \port{spi0_csn} into aclk (\hwsrcr{ip/xpu/src/spi.v}{25}{37}). \port{spi0_sclk} and \port{spi0_mosi} pass to the outputs without a clock (\hwsrcr{ip/xpu/src/spi.v}{62}{64}). Every other input must be synchronous to aclk. In the board designs all of them come from cores on the same clock net.
+All logic of the core runs on \port*{s00_axi_aclk}, called aclk in this chapter, 100\,MHz on the openwifi boards. The only other clock is \port*{ps_clk}, which clocks the input register of a 4-stage \sigfmt{xpm_cdc_array_single} that brings \port*{spi0_csn} into aclk (\hwsrcr{ip/xpu/src/spi.v}{25}{37}). \port*{spi0_sclk} and \port*{spi0_mosi} pass to the outputs without a clock (\hwsrcr{ip/xpu/src/spi.v}{62}{64}). Every other input must be synchronous to aclk. In the board designs all of them come from cores on the same clock net.
 
 The core derives three time bases from aclk. \sigfmt{NUM_CLK_PER_US} comes from the generated \file{clock_speed.v} (\cref{sec:xpu-generated}).
 
@@ -22,8 +22,8 @@ The core derives three time bases from aclk. \sigfmt{NUM_CLK_PER_US} comes from 
   \endhead
   aclk cycle & 10\,ns & State machines, the response wait. \\
   \vdef{COUNT_SCALE} = \sigfmt{NUM_CLK_PER_US}/10 & 10 cycles, 0.1\,\textmu s & Register fields in 0.1\,\textmu s: \regf{6}{7:0}, \reg{10}, \reg{16}, \reg{17}, \reg{18} (\hwsrc{ip/board_def.v}{13}). \\
-  \port{tsf_pulse_1M} & One cycle every 100, 1\,\textmu s & TSF, NAV, DIFS, EIFS, backoff slots, time slices, the RTS NAV timeout (\hwsrcr{ip/xpu/src/tsf_timer.v}{35}{47}). \\*
-  \port{ddc_iq_valid} & One cycle every 5, 20\,Msps & RSSI measurement, the gain delay of \regf{7}{6:0}. \\
+  \port*{tsf_pulse_1M} & One cycle every 100, 1\,\textmu s & TSF, NAV, DIFS, EIFS, backoff slots, time slices, the RTS NAV timeout (\hwsrcr{ip/xpu/src/tsf_timer.v}{35}{47}). \\*
+  \port*{ddc_iq_valid} & One cycle every 5, 20\,Msps & RSSI measurement, the gain delay of \regf{7}{6:0}. \\
   \bottomrule
 \end{longtable}
 }
@@ -41,17 +41,17 @@ Every reset is synchronous and active low inside the modules. \Cref{tab:xpu-rese
   Source & Clears & Does not clear \\
   \midrule
   \endhead
-  \port{s00_axi_aresetn} low & All registers to 0 (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}), every submodule, the TSF to 0 (\hwsrcr{ip/xpu/src/tsf_timer.v}{25}{31}), the SPI switch to its idle state (\hwsrc{ip/xpu/src/spi.v}{68}). & The window counts stored in \module{time_slice_gen} (\hwsrcr{ip/xpu/src/time_slice_gen.v}{62}{75}). \\
+  \port*{s00_axi_aresetn} low & All registers to 0 (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}), every submodule, the TSF to 0 (\hwsrcr{ip/xpu/src/tsf_timer.v}{25}{31}), the SPI switch to its idle state (\hwsrc{ip/xpu/src/spi.v}{68}). & The window counts stored in \module{time_slice_gen} (\hwsrcr{ip/xpu/src/time_slice_gen.v}{62}{75}). \\
   \regf{0}{0} & \module{tx_on_detection} (\hwsrc{ip/xpu/src/xpu.v}{427}). & \\
   \regf{0}{2} & \module{pkt_filter_ctl} (\hwsrc{ip/xpu/src/xpu.v}{615}). & \\
   \regf{0}{3} & \module{phy_rx_parse} (\hwsrc{ip/xpu/src/xpu.v}{649}). & \\
-  \regf{0}{4} & \module{rssi} and its pipeline. \port{rssi_half_db} is 0 during the reset (\hwsrc{ip/xpu/src/xpu.v}{701}). & The gain delay FIFO, which \regf{7}{31} resets. \\
+  \regf{0}{4} & \module{rssi} and its pipeline. \port*{rssi_half_db} is 0 during the reset (\hwsrc{ip/xpu/src/xpu.v}{701}). & The gain delay FIFO, which \regf{7}{31} resets. \\
   \regf{0}{5} & \module{tx_control} and \module{cw_exp} (\hwsrc{ip/xpu/src/xpu.v}{528}, \hwsrc{ip/xpu/src/xpu.v}{543}). & \\
   \regf{0}{6} & \module{cca} and \module{csma_ca}, with the NAV (\hwsrc{ip/xpu/src/xpu.v}{449}, \hwsrc{ip/xpu/src/xpu.v}{470}). & \\
   \regf{0}{7} & The four counters of \module{time_slice_gen}, so all windows restart together (\hwsrc{ip/xpu/src/xpu.v}{726}). & The stored window counts. \\
-  \regf{7}{31} & The FIFO that delays \port{gpio_status}, held for 4 more cycles after the bit falls (\hwsrc{ip/xpu/src/rssi.v}{84}, \hwsrcr{ip/xpu/src/rssi.v}{110}{123}). & \\
-  \port{pkt_header_valid_strobe}, valid or not & The fields of \module{phy_rx_parse} (\hwsrc{ip/xpu/src/xpu.v}{649}). It also restarts the NAV state machine (\hwsrcr{ip/xpu/src/csma_ca.v}{192}{200}). & \\*
-  \port{reset_backoff} & The backoff state machine and its EIFS flags (\hwsrc{ip/xpu/src/csma_ca.v}{304}). & The NAV. \\
+  \regf{7}{31} & The FIFO that delays \port*{gpio_status}, held for 4 more cycles after the bit falls (\hwsrc{ip/xpu/src/rssi.v}{84}, \hwsrcr{ip/xpu/src/rssi.v}{110}{123}). & \\
+  \port*{pkt_header_valid_strobe}, valid or not & The fields of \module{phy_rx_parse} (\hwsrc{ip/xpu/src/xpu.v}{649}). It also restarts the NAV state machine (\hwsrcr{ip/xpu/src/csma_ca.v}{192}{200}). & \\*
+  \port*{reset_backoff} & The backoff state machine and its EIFS flags (\hwsrc{ip/xpu/src/csma_ca.v}{304}). & The NAV. \\
   \bottomrule
 \end{longtable}
 }
@@ -306,9 +306,9 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
 \begin{itemize}
   \item Every strobe is active high and lasts one aclk cycle unless the port table says otherwise. The valid flags of the parsed header fields are high from the cycle after their last byte until the cycle after the next byte, not for one cycle.
   \item The parsed fields are cleared by every header strobe and filled as the bytes arrive. A field holds its value from the rise of its valid flag until the next header strobe.
-  \item \module{phy_rx_parse} places bytes by \port{byte_count}, which \module{openofdm_rx} also counts for the L-SIG, the HT-SIG and the A-MPDU delimiters. Those bytes therefore enter the parser too. The L-SIG has only 3 bytes and is followed by the header strobe, so it sets no valid flag. The 6 bytes of an HT-SIG raise \port{FC_DI_valid} before the header strobe, and the 4 bytes of a delimiter raise it in the cycle of the header strobe, both with content that is not a MAC header. A consumer of \port{FC_DI_valid} must ignore it until the cycle after the header strobe of the frame.
-  \item Register fields in 0.1\,\textmu s are multiplied by \vdef{COUNT_SCALE} and counted in aclk cycles. Fields in microseconds are counted with \port{tsf_pulse_1M}, which runs freely. The first pulse of a wait can come in any cycle, so a wait of $k$\,\textmu s lasts between $k-1$ and $k$\,\textmu s.
-  \item The AXI4-Lite slave is the Xilinx template, in a newer version than the one of \module{openofdm_rx}. As there, the slave raises \port{s00_axi_awready} only when address and data are both valid (\cref{sec:orx-conventions}). It also takes no new write address until the master has accepted the previous write response (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{328}). Every write to any address also pulses \sig{slv_reg_wren_signal} one cycle later (\hwsrc{ip/xpu/src/xpu_s_axi.v}{449}), which loads the time slice registers (\cref{reg:xpu-20}).
+  \item \module{phy_rx_parse} places bytes by \port*{byte_count}, which \module{openofdm_rx} also counts for the L-SIG, the HT-SIG and the A-MPDU delimiters. Those bytes therefore enter the parser too. The L-SIG has only 3 bytes and is followed by the header strobe, so it sets no valid flag. The 6 bytes of an HT-SIG raise \port*{FC_DI_valid} before the header strobe, and the 4 bytes of a delimiter raise it in the cycle of the header strobe, both with content that is not a MAC header. A consumer of \port*{FC_DI_valid} must ignore it until the cycle after the header strobe of the frame.
+  \item Register fields in 0.1\,\textmu s are multiplied by \vdef{COUNT_SCALE} and counted in aclk cycles. Fields in microseconds are counted with \port*{tsf_pulse_1M}, which runs freely. The first pulse of a wait can come in any cycle, so a wait of $k$\,\textmu s lasts between $k-1$ and $k$\,\textmu s.
+  \item The AXI4-Lite slave is the Xilinx template, in a newer version than the one of \module{openofdm_rx}. As there, the slave raises \port*{s00_axi_awready} only when address and data are both valid (\cref{sec:orx-conventions}). It also takes no new write address until the master has accepted the previous write response (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{316}{328}). Every write to any address also pulses \sig{slv_reg_wren_signal} one cycle later (\hwsrc{ip/xpu/src/xpu_s_axi.v}{449}), which loads the time slice registers (\cref{reg:xpu-20}).
 \end{itemize}
 
 \subsection{Change impact on neighboring cores}
@@ -327,21 +327,21 @@ The cores that read the outputs of \texttt{xpu} depend on more than the port wid
   Output & Consumer & Assumption \\
   \midrule
   \endhead
-  \port{rssi_half_db} & \module{openofdm_rx} & Same scale as the power threshold the driver writes into \regf[orx]{2}{10:0} with the same RSSI correction. A change of the scale or offset shifts the receiver sensitivity (\cref{reg:orx-2}). \\*
+  \port*{rssi_half_db} & \module{openofdm_rx} & Same scale as the power threshold the driver writes into \regf[orx]{2}{10:0} with the same RSSI correction. A change of the scale or offset shifts the receiver sensitivity (\cref{reg:orx-2}). \\*
   & \module{side_ch} & Captured as is. \\
-  \port{channel} & \module{openofdm_rx} & The carrier frequency in MHz, used for the phase correction after the FFT (\cref{tab:orx-bdnets}). \\
-  \port{mute_adc_out_to_bb} & \module{rx_intf} & Level. The samples are 0 while it is high (\hwsrc{ip/rx_intf/src/rx_intf.v}{260}). \\
-  \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid} & \module{rx_intf} & One valid pulse per frame, with the decision valid in the same cycle. \module{rx_intf} waits for it before the DMA, and resets its DMA path after its own timeout (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{229}{247}). \\
-  \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid} & \module{rx_intf} & Valid from the header strobe on, copied into the DMA header word (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). The driver reads the RSSI of each frame from there (\drvsrc{sdr.c}{516}). \\
-  \port{tsf_runtime_val} & \module{rx_intf} & Latched at the valid header strobe as the receive timestamp (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{156}). \\
-  \port{tsf_pulse_1M} & \module{rx_intf}, \module{tx_intf} & One pulse per microsecond for their timeouts (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{248}). \\
-  \port{ack_tx_flag}, \port{start_tx_ack}, \port{dina} & \module{tx_intf} & While \port{ack_tx_flag} is high the frame comes from \port{dina}, by the \port{bram_addr} that \module{tx_intf} drives, and no queued frame starts. \port{start_tx_ack} is the start pulse (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
-  \port{retrans_in_progress}, \port{wea}, \port{addra}, \port{dina} & \module{tx_intf} & While \port{retrans_in_progress} is high the frame buffer write port belongs to \texttt{xpu} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{247}), and queues 1 to 3 start no frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{372}). \\
-  \port{backoff_done}, \port{slice_en}, \port{tx_control_state_idle} & \module{tx_intf} & A queued frame starts only with its slice enabled, \texttt{xpu} idle and the backoff done (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{403}). \\
-  \port{tx_status}, \port{tx_try_complete}, \port{cw}, \port{num_slot_random} & \module{tx_intf} & Stored in the transmit status FIFO of \module{tx_intf} with the layout of \cref{tab:xpu-ports-txout}. The FIFO writes one cycle after \port{tx_try_complete}, when \port{tx_status} holds the new result (\hwsrc{ip/tx_intf/src/tx_status_fifo.v}{85}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{135}). \\
-  \port{band}, \port{mac_addr} & \module{tx_intf} & Band code 1 is 2.4\,GHz for the CTS-to-self delay of \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_intf.v}{252}). \port{mac_addr} is registered there (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{344}). \\
-  \port{tx_control_state} & \module{side_ch} & The state codes of \cref{tab:xpu-txstates}. The I/Q capture triggers on a change to a target state (\hwsrc{ip/side_ch/src/side_ch_control.v}{324}), and the ACK timing measurement of \cref{sec:xpu-ackmeasure} uses codes 2, 3 and 6. \\*
-  \port{FC_DI}, \port{addr1} to \port{addr3}, their valid flags, \port{pkt_for_me}, \port{ch_idle_final}, \port{tx_rf_is_ongoing}, \port{tx_bb_is_ongoing} & \module{side_ch} & Side information and trigger conditions. \\
+  \port*{channel} & \module{openofdm_rx} & The carrier frequency in MHz, used for the phase correction after the FFT (\cref{tab:orx-bdnets}). \\
+  \port*{mute_adc_out_to_bb} & \module{rx_intf} & Level. The samples are 0 while it is high (\hwsrc{ip/rx_intf/src/rx_intf.v}{260}). \\
+  \port*{block_rx_dma_to_ps}, \port*{block_rx_dma_to_ps_valid} & \module{rx_intf} & One valid pulse per frame, with the decision valid in the same cycle. \module{rx_intf} waits for it before the DMA, and resets its DMA path after its own timeout (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{229}{247}). \\
+  \port*{rssi_half_db_lock_by_sig_valid}, \port*{gpio_status_lock_by_sig_valid} & \module{rx_intf} & Valid from the header strobe on, copied into the DMA header word (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). The driver reads the RSSI of each frame from there (\drvsrc{sdr.c}{516}). \\
+  \port*{tsf_runtime_val} & \module{rx_intf} & Latched at the valid header strobe as the receive timestamp (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{156}). \\
+  \port*{tsf_pulse_1M} & \module{rx_intf}, \module{tx_intf} & One pulse per microsecond for their timeouts (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{248}). \\
+  \port*{ack_tx_flag}, \port*{start_tx_ack}, \port*{dina} & \module{tx_intf} & While \port{ack_tx_flag} is high the frame comes from \port{dina}, by the \port{bram_addr} that \module{tx_intf} drives, and no queued frame starts. \port{start_tx_ack} is the start pulse (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
+  \port*{retrans_in_progress}, \port*{wea}, \port*{addra}, \port*{dina} & \module{tx_intf} & While \port{retrans_in_progress} is high the frame buffer write port belongs to \texttt{xpu} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{247}), and queues 1 to 3 start no frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{372}). \\
+  \port*{backoff_done}, \port*{slice_en}, \port*{tx_control_state_idle} & \module{tx_intf} & A queued frame starts only with its slice enabled, \texttt{xpu} idle and the backoff done (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{403}). \\
+  \port*{tx_status}, \port*{tx_try_complete}, \port*{cw}, \port*{num_slot_random} & \module{tx_intf} & Stored in the transmit status FIFO of \module{tx_intf} with the layout of \cref{tab:xpu-ports-txout}. The FIFO writes one cycle after \port{tx_try_complete}, when \port{tx_status} holds the new result (\hwsrc{ip/tx_intf/src/tx_status_fifo.v}{85}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{135}). \\
+  \port*{band}, \port*{mac_addr} & \module{tx_intf} & Band code 1 is 2.4\,GHz for the CTS-to-self delay of \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_intf.v}{252}). \port{mac_addr} is registered there (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{344}). \\
+  \port*{tx_control_state} & \module{side_ch} & The state codes of \cref{tab:xpu-txstates}. The I/Q capture triggers on a change to a target state (\hwsrc{ip/side_ch/src/side_ch_control.v}{324}), and the ACK timing measurement of \cref{sec:xpu-ackmeasure} uses codes 2, 3 and 6. \\*
+  \port*{FC_DI}, \port*{addr1} to \port*{addr3}, their valid flags, \port*{pkt_for_me}, \port*{ch_idle_final}, \port*{tx_rf_is_ongoing}, \port*{tx_bb_is_ongoing} & \module{side_ch} & Side information and trigger conditions. \\
   \bottomrule
 \end{longtable}
 }

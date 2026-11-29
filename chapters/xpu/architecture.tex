@@ -58,9 +58,9 @@
 
 \stagefield{Algorithm} \module{dc_rm} subtracts a 128-sample moving average from I and Q (\hwsrcr{ip/xpu/src/dc_rm.v}{29}{30}, \hwsrc{ip/xpu/src/dc_rm.v}{43}). \module{iq_abs_avg} takes $|I|$ and $|Q|$, averages each over 32 samples and takes half their sum (\hwsrcr{ip/xpu/src/iq_abs_avg.v}{35}{39}, \hwsrc{ip/xpu/src/iq_abs_avg.v}{65}). \module{iq_rssi_to_db} converts the result to 0.5\,dB steps with $(p_1 x^2 + p_2 x + p_3) \gg s$, with coefficients per segment (\hwsrcr{ip/xpu/src/iq_rssi_to_db.v}{89}{118}, \hwsrc{ip/xpu/src/iq_rssi_to_db.v}{145}). \module{fifo_sample_delay} delays the AD9361 gain by \regf{7}{6:0} samples, and \module{rssi} subtracts twice the delayed gain and adds the offset (\hwsrcr{ip/xpu/src/rssi.v}{82}{104}). The moving averages are \module{mv_avg_dual_ch} instances on \sigfmt{xpm_fifo_sync}, built like the ones of \module{openofdm_rx}. They detect a write from a rise of the FIFO write count (\hwsrc{ip/xpu/src/mv_avg_dual_ch.v}{45}).
 
-\stagefield{Inputs} \port{ddc_i}, \port{ddc_q}, \port{ddc_iq_valid}, \port{gpio_status}, \port{pkt_header_valid_strobe}, \reg{7}.
+\stagefield{Inputs} \port*{ddc_i}, \port*{ddc_q}, \port*{ddc_iq_valid}, \port*{gpio_status}, \port*{pkt_header_valid_strobe}, \reg{7}.
 
-\stagefield{Outputs} \port{rssi_half_db}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \sig{iq_rssi_half_db} and the delayed gain in \reg{57}.
+\stagefield{Outputs} \port*{rssi_half_db}, \port*{rssi_half_db_lock_by_sig_valid}, \port*{gpio_status_lock_by_sig_valid}, \sig{iq_rssi_half_db} and the delayed gain in \reg{57}.
 
 \stagefield{Fixed point} 16-bit samples, 16-bit averages, 9-bit level, 11-bit result (\cref{tab:xpu-formats}).
 
@@ -103,9 +103,9 @@
 \end{longtable}
 }
 
-\stagefield{Inputs} \port{byte_in}, \port{byte_in_strobe}, \port{byte_count}, \port{pkt_header_valid_strobe}.
+\stagefield{Inputs} \port*{byte_in}, \port*{byte_in_strobe}, \port*{byte_count}, \port*{pkt_header_valid_strobe}.
 
-\stagefield{Outputs} \port{FC_DI}, \port{addr1} to \port{addr3} and their valid flags, the sequence control, address 4, the Block ACK fields and the QoS fields inside the core.
+\stagefield{Outputs} \port*{FC_DI}, \port*{addr1} to \port*{addr3} and their valid flags, the sequence control, address 4, the Block ACK fields and the QoS fields inside the core.
 
 \stagefield{Fixed point} Bytes, little endian.
 
@@ -151,9 +151,9 @@
 \end{longtable}
 }
 
-\stagefield{Inputs} \sig{sig_valid}, \port{ht_unsupport}, \port{pkt_len}, the frame control, addresses 1 to 3 and their valid flags, \port{mac_addr}, the BSSID.
+\stagefield{Inputs} \sig{sig_valid}, \port*{ht_unsupport}, \port*{pkt_len}, the frame control, addresses 1 to 3 and their valid flags, \port*{mac_addr}, the BSSID.
 
-\stagefield{Outputs} \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}.
+\stagefield{Outputs} \port*{block_rx_dma_to_ps}, \port*{block_rx_dma_to_ps_valid}.
 
 \stagefield{Fixed point} Not applicable.
 
@@ -173,7 +173,7 @@
 
 \stagefield{Algorithm} The channel is idle when \port{rssi_half_db} is at most \regf{8}{10:0}, \port{demod_is_ongoing} is low, and neither a transmitted frame, a CTS-to-self nor a response is on the air (\hwsrcr{ip/xpu/src/cca.v}{60}{61}). After the FCS strobe of a frame that is not part of an A-MPDU, or of the last MPDU, the level and receiver conditions are ignored for \regf{6}{7:0} times 0.1\,\textmu s (\hwsrcr{ip/xpu/src/cca.v}{49}{56}). \Cref{reg:xpu-6} gives the driver value and its reason. \module{csma_ca} adds the NAV. \port{ch_idle_final} is high when the channel is idle and the NAV is zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}).
 
-\stagefield{Inputs} \port{rssi_half_db}, \port{demod_is_ongoing}, \port{fcs_in_strobe}, \port{rx_ht_aggr}, \port{rx_ht_aggr_last}, \port{tx_rf_is_ongoing}, \port{cts_toself_rf_is_ongoing}, \sig{ack_cts_is_ongoing}.
+\stagefield{Inputs} \port*{rssi_half_db}, \port*{demod_is_ongoing}, \port*{fcs_in_strobe}, \port*{rx_ht_aggr}, \port*{rx_ht_aggr_last}, \port*{tx_rf_is_ongoing}, \port*{cts_toself_rf_is_ongoing}, \sig{ack_cts_is_ongoing}.
 
 \stagefield{Outputs} \sig{ch_idle} to \module{csma_ca}.
 
@@ -213,17 +213,17 @@
   Code & State & Action and exit \\
   \midrule
   \endhead
-  0 & \leavevmode\phantomsection\label{st:xpu-NAV_IDLE}\sigfmt{NAV_IDLE} & Waits for a valid header strobe, then to 1. Any header strobe with valid low stays here. \\
-  1 & \leavevmode\phantomsection\label{st:xpu-NAV_WAIT_FOR_DURATION}\sigfmt{NAV_WAIT_FOR_DURATION} & To 2 when the frame control is valid and Duration bit 15 is 0. A Duration with bit 15 set, an AID, leaves the state machine here until the next header strobe (\hwsrc{ip/xpu/src/csma_ca.v}{214}). \\
-  2 & \leavevmode\phantomsection\label{st:xpu-NAV_CHECK_RA}\sigfmt{NAV_CHECK_RA} & To 3 when address 1 is valid and not \port{mac_addr}. A frame addressed to this station stays here (\hwsrc{ip/xpu/src/csma_ca.v}{222}). \\*
-  3 & \leavevmode\phantomsection\label{st:xpu-NAV_UPDATE}\sigfmt{NAV_UPDATE} & On a correct FCS, loads the NAV and goes to 0. A wrong FCS leaves it here until the next header strobe (\hwsrcr{ip/xpu/src/csma_ca.v}{226}{242}). \\
+  0 & \statedef{NAV_IDLE} & Waits for a valid header strobe, then to 1. Any header strobe with valid low stays here. \\
+  1 & \statedef{NAV_WAIT_FOR_DURATION} & To 2 when the frame control is valid and Duration bit 15 is 0. A Duration with bit 15 set, an AID, leaves the state machine here until the next header strobe (\hwsrc{ip/xpu/src/csma_ca.v}{214}). \\
+  2 & \statedef{NAV_CHECK_RA} & To 3 when address 1 is valid and not \port{mac_addr}. A frame addressed to this station stays here (\hwsrc{ip/xpu/src/csma_ca.v}{222}). \\*
+  3 & \statedef{NAV_UPDATE} & On a correct FCS, loads the NAV and goes to 0. A wrong FCS leaves it here until the next header strobe (\hwsrcr{ip/xpu/src/csma_ca.v}{226}{242}). \\
   \bottomrule
 \end{longtable}
 }
 
-\stagefield{Inputs} \port{pkt_header_valid_strobe}, \port{pkt_header_valid}, \port{FC_DI_valid}, the frame control and Duration, \port{addr1}, \port{addr1_valid}, \sig{fcs_valid}, \port{pkt_rate}, \port{pkt_len}, \port{tsf_pulse_1M}.
+\stagefield{Inputs} \port*{pkt_header_valid_strobe}, \port*{pkt_header_valid}, \port*{FC_DI_valid}, the frame control and Duration, \port*{addr1}, \port*{addr1_valid}, \sig{fcs_valid}, \port*{pkt_rate}, \port*{pkt_len}, \port*{tsf_pulse_1M}.
 
-\stagefield{Outputs} \sig{nav}, folded into \port{ch_idle_final}.
+\stagefield{Outputs} \sig{nav}, folded into \port*{ch_idle_final}.
 
 \stagefield{Fixed point} 15-bit microseconds.
 
@@ -256,13 +256,13 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
   Code & State & Action and exit \\
   \midrule
   \endhead
-  0 & \leavevmode\phantomsection\label{st:xpu-csma_ca-IDLE}\statein{csma_ca}{IDLE} (\hwsrcr{ip/xpu/src/csma_ca.v}{340}{370}) & Channel idle: a new frame or \port{quit_retrans} goes to 2, a retransmission to 3, each with DIFS or EIFS loaded. Channel busy: any of them goes to 1. \\
-  1 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_CH_BUSY}\sigfmt{BACKOFF_CH_BUSY} (\hwsrcr{ip/xpu/src/csma_ca.v}{372}{389}) & Waits for an idle channel, then loads DIFS or EIFS and goes to 3. \\
-  2 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_WAIT_1}\sigfmt{BACKOFF_WAIT_1} (\hwsrcr{ip/xpu/src/csma_ca.v}{391}{405}) & Counts DIFS or EIFS down. At 0 to 6. A busy channel goes to 1. \\
-  3 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_WAIT_2}\sigfmt{BACKOFF_WAIT_2} (\hwsrcr{ip/xpu/src/csma_ca.v}{407}{438}) & Counts DIFS or EIFS down. At 0 loads $\mathit{slots} \cdot \mathit{slot} - $ \regf{5}{15:8} and goes to 4. \port{quit_retrans} goes to 2. A busy channel goes to 1. \\
-  4 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_RUN}\sigfmt{BACKOFF_RUN} (\hwsrcr{ip/xpu/src/csma_ca.v}{440}{473}) & Counts the backoff down while the channel is idle. At 0 to 6. A busy channel goes to 5, or to 1 if the count is 0. \\
-  5 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_SUSPEND}\sigfmt{BACKOFF_SUSPEND} (\hwsrcr{ip/xpu/src/csma_ca.v}{475}{502}) & Holds the count. An idle channel goes back to 4. \\*
-  6 & \leavevmode\phantomsection\label{st:xpu-BACKOFF_WAIT_FOR_OWN}\sigfmt{BACKOFF_WAIT_FOR_OWN} (\hwsrcr{ip/xpu/src/csma_ca.v}{504}{516}) & \port{backoff_done} is high. When the baseband transmission starts: to 0, or to 1 if it is a response. \\
+  0 & \statedefin{csma_ca}{IDLE} (\hwsrcr{ip/xpu/src/csma_ca.v}{340}{370}) & Channel idle: a new frame or \port{quit_retrans} goes to 2, a retransmission to 3, each with DIFS or EIFS loaded. Channel busy: any of them goes to 1. \\
+  1 & \statedef{BACKOFF_CH_BUSY} (\hwsrcr{ip/xpu/src/csma_ca.v}{372}{389}) & Waits for an idle channel, then loads DIFS or EIFS and goes to 3. \\
+  2 & \statedef{BACKOFF_WAIT_1} (\hwsrcr{ip/xpu/src/csma_ca.v}{391}{405}) & Counts DIFS or EIFS down. At 0 to 6. A busy channel goes to 1. \\
+  3 & \statedef{BACKOFF_WAIT_2} (\hwsrcr{ip/xpu/src/csma_ca.v}{407}{438}) & Counts DIFS or EIFS down. At 0 loads $\mathit{slots} \cdot \mathit{slot} - $ \regf{5}{15:8} and goes to 4. \port{quit_retrans} goes to 2. A busy channel goes to 1. \\
+  4 & \statedef{BACKOFF_RUN} (\hwsrcr{ip/xpu/src/csma_ca.v}{440}{473}) & Counts the backoff down while the channel is idle. At 0 to 6. A busy channel goes to 5, or to 1 if the count is 0. \\
+  5 & \statedef{BACKOFF_SUSPEND} (\hwsrcr{ip/xpu/src/csma_ca.v}{475}{502}) & Holds the count. An idle channel goes back to 4. \\*
+  6 & \statedef{BACKOFF_WAIT_FOR_OWN} (\hwsrcr{ip/xpu/src/csma_ca.v}{504}{516}) & \port{backoff_done} is high. When the baseband transmission starts: to 0, or to 1 if it is a response. \\
   \bottomrule
 \end{longtable}
 }
@@ -274,9 +274,9 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
   \label{fig:xpu-backoff}
 \end{figure}
 
-\stagefield{Inputs} \port{ch_idle_final}, \port{high_trigger}, \port{quit_retrans}, \port{reset_backoff}, \sig{retrans_trigger}, \port{tx_bb_is_ongoing}, \port{ack_tx_flag}, \port{fcs_in_strobe}, \sig{fcs_valid}, \port{pkt_len}, \port{tx_try_complete}, \port{tx_status}, \port{tx_queue_idx}, \port{tsf_pulse_1M}.
+\stagefield{Inputs} \port*{ch_idle_final}, \port*{high_trigger}, \port*{quit_retrans}, \port*{reset_backoff}, \sig{retrans_trigger}, \port*{tx_bb_is_ongoing}, \port*{ack_tx_flag}, \port*{fcs_in_strobe}, \sig{fcs_valid}, \port*{pkt_len}, \port*{tx_try_complete}, \port*{tx_status}, \port*{tx_queue_idx}, \port*{tsf_pulse_1M}.
 
-\stagefield{Outputs} \port{backoff_done}, \port{num_slot_random}, \port{cw}.
+\stagefield{Outputs} \port*{backoff_done}, \port*{num_slot_random}, \port*{cw}.
 
 \stagefield{Fixed point} 13-bit microsecond timers.
 
@@ -332,9 +332,9 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \todo{The Block ACK word 4 places the TID in bits [19:16], which is the fragment number subfield of the starting sequence control, and leaves the TID\_INFO subfield of the BA control, bits [15:12], at 0 (\hwsrc{ip/xpu/src/tx_control.v}{491}, \hwsrc{ip/xpu/src/tx_control.v}{493}). \std{9.3.1.8.2} puts the TID of a Compressed BlockAck in TID\_INFO, B12 to B15 of the BA Control (\std{Figure 9-53}), and sets the Fragment Number to 0 when the frame is sent to or from a non-HE STA. The code matches this only for TID 0. Whether the layout is intended, and whether peers accept such a Block ACK for another TID, is not established from the code. Capture a Block ACK for a TID other than 0 with a sniffer, and check whether the peer retransmits the MPDUs it acknowledges.}
 
-\stagefield{Inputs} \sig{fcs_valid}, \port{fcs_in_strobe}, \sig{sig_valid}, \port{pkt_len}, the parsed header fields, \port{rx_ht_aggr}, \port{rx_ht_aggr_last}, \port{n_bit_in_last_sym}, \port{phy_tx_done}, \sig{pulse_tx_bb_end}, \sig{tx_core_is_ongoing}, \port{backoff_done}, \port{quit_retrans}, \port{tx_pkt_need_ack}, \port{tx_pkt_retrans_limit}, \port{tx_ht_aggr}, \port{douta}, \port{bram_addr}, \port{cts_toself_bb_is_ongoing}.
+\stagefield{Inputs} \sig{fcs_valid}, \port*{fcs_in_strobe}, \sig{sig_valid}, \port*{pkt_len}, the parsed header fields, \port*{rx_ht_aggr}, \port*{rx_ht_aggr_last}, \port*{n_bit_in_last_sym}, \port*{phy_tx_done}, \sig{pulse_tx_bb_end}, \sig{tx_core_is_ongoing}, \port*{backoff_done}, \port*{quit_retrans}, \port*{tx_pkt_need_ack}, \port*{tx_pkt_retrans_limit}, \port*{tx_ht_aggr}, \port*{douta}, \port*{bram_addr}, \port*{cts_toself_bb_is_ongoing}.
 
-\stagefield{Outputs} \port{start_tx_ack}, \port{ack_tx_flag}, \port{dina}, \port{wea}, \port{addra}, \port{start_retrans}, \port{retrans_in_progress}, \port{tx_try_complete}, \port{tx_status}, \port{tx_control_state}, \port{tx_control_state_idle}, \sig{retrans_trigger}, \sig{ack_cts_is_ongoing}.
+\stagefield{Outputs} \port*{start_tx_ack}, \port*{ack_tx_flag}, \port*{dina}, \port*{wea}, \port*{addra}, \port*{start_retrans}, \port*{retrans_in_progress}, \port*{tx_try_complete}, \port*{tx_status}, \port*{tx_control_state}, \port*{tx_control_state_idle}, \sig{retrans_trigger}, \sig{ack_cts_is_ongoing}.
 
 \stagefield{Fixed point} 15-bit cycle counter for the waits.
 
@@ -354,9 +354,9 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \stagefield{Algorithm} \sig{tx_core_is_ongoing} is high from \port{phy_tx_start} to \port{phy_tx_done} (\hwsrc{ip/xpu/src/tx_on_detection.v}{61}, \hwsrcr{ip/xpu/src/tx_on_detection.v}{113}{116}). The baseband activity starts when the I/Q FIFO of \module{tx_intf} first turns non-empty after \port{phy_tx_started}, and ends when it turns empty after \port{phy_tx_done} (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{126}). \port{tx_bb_is_ongoing} extends it by 4 cycles so that \sig{pulse_tx_bb_end} falls inside it (\hwsrcr{ip/xpu/src/tx_on_detection.v}{63}{66}). \port{tx_rf_is_ongoing} and \sig{tx_chain_on} are copies of the baseband activity, delayed at the start and at the end by the times in \reg{10} (\hwsrcr{ip/xpu/src/tx_on_detection.v}{135}{160}). One counter serves all four delays and restarts at each start and end, so every delay is measured from the last edge of the baseband activity.
 
-\stagefield{Inputs} \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, \port{tx_iq_fifo_empty}, \reg{10}.
+\stagefield{Inputs} \port*{phy_tx_start}, \port*{phy_tx_started}, \port*{phy_tx_done}, \port*{tx_iq_fifo_empty}, \reg{10}.
 
-\stagefield{Outputs} \sig{tx_core_is_ongoing}, \port{tx_bb_is_ongoing}, \port{tx_rf_is_ongoing}, \sig{tx_chain_on}, \sig{pulse_tx_bb_end}.
+\stagefield{Outputs} \sig{tx_core_is_ongoing}, \port*{tx_bb_is_ongoing}, \port*{tx_rf_is_ongoing}, \sig{tx_chain_on}, \sig{pulse_tx_bb_end}.
 
 \stagefield{Fixed point} 14-bit cycle counter.
 
@@ -376,9 +376,9 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \stagefield{Algorithm} At each rising edge of \sig{tx_chain_on} the module sends the 24-bit word \vdef{SPI_LOW}, and at each falling edge \vdef{SPI_HIGH}, least significant bit first, at aclk/2 (\hwsrcr{ip/xpu/src/spi.v}{86}{135}). It waits while the processing system drives its own chip select, and it does not send \sigfmt{SPI_HIGH} while \sig{tx_chain_on} is high (\hwsrcr{ip/xpu/src/spi.v}{97}{98}). Its SPI signals replace those of the processing system only while its chip select is low (\hwsrcr{ip/xpu/src/spi.v}{62}{64}). \regf{13}{0} sends \sigfmt{SPI_LOW} once and stops (\hwsrc{ip/xpu/src/spi.v}{89}, \hwsrcr{ip/xpu/src/spi.v}{127}{128}). The words come from the build scripts: 0x088A01 and 0x008A01, or 0xC22001 and 0xC02001 for RF port control (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}).
 
-\stagefield{Inputs} \sig{tx_chain_on}, \port{spi0_sclk}, \port{spi0_mosi}, \port{spi0_csn}, \regf{13}{0}.
+\stagefield{Inputs} \sig{tx_chain_on}, \port*{spi0_sclk}, \port*{spi0_mosi}, \port*{spi0_csn}, \regf{13}{0}.
 
-\stagefield{Outputs} \port{spi_sclk}, \port{spi_mosi}, \port{spi_csn}.
+\stagefield{Outputs} \port*{spi_sclk}, \port*{spi_mosi}, \port*{spi_csn}.
 
 \stagefield{Fixed point} Not applicable.
 
@@ -400,7 +400,7 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \stagefield{Inputs} \reg{2}, \reg{3}.
 
-\stagefield{Outputs} \port{tsf_runtime_val}, \port{tsf_pulse_1M}, \reg{58}, \reg{59}.
+\stagefield{Outputs} \port*{tsf_runtime_val}, \port*{tsf_pulse_1M}, \reg{58}, \reg{59}.
 
 \stagefield{Fixed point} 64-bit microseconds, 8-bit cycle counter.
 
@@ -420,9 +420,9 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 
 \stagefield{Algorithm} Each queue $q$ has a microsecond counter that runs from 0 to its period and wraps (\hwsrcr{ip/xpu/src/time_slice_gen.v}{104}{107}). \port{slice_en}[$q$] is high while the counter is between the start and the end of the window, both included (\hwsrcr{ip/xpu/src/time_slice_gen.v}{109}{112}). The values are loaded at each AXI write (\cref{reg:xpu-20}). \port{cycle_start0_led} toggles each time the counter of queue 0 reaches its period (\hwsrc{ip/xpu/src/time_slice_gen.v}{58}).
 
-\stagefield{Inputs} \reg{20}, \reg{21}, \reg{22}, \sig{slv_reg_wren_signal}, \port{tsf_pulse_1M}.
+\stagefield{Inputs} \reg{20}, \reg{21}, \reg{22}, \sig{slv_reg_wren_signal}, \port*{tsf_pulse_1M}.
 
-\stagefield{Outputs} \port{slice_en}, \sig{cycle_start0}.
+\stagefield{Outputs} \port*{slice_en}, \sig{cycle_start0}.
 
 \stagefield{Fixed point} 20-bit microseconds.
 
@@ -458,13 +458,13 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
   Code & State & Action & Exit \\
   \midrule
   \endhead
-  0 & \leavevmode\phantomsection\label{st:xpu-tx_control-IDLE}\statein{tx_control}{IDLE} (\hwsrcr{ip/xpu/src/tx_control.v}{279}{401}) & Clears the counters and pulses. Copies address 2, the Duration and the frame type of the current frame. & To 1 for a response, to 4 after a transmitted frame that needs an ACK (\cref{sec:xpu-stage-txctl}). \\
-  1 & \leavevmode\phantomsection\label{st:xpu-PREP_ACK}\sigfmt{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{403}{459}) & Sets \port{ack_tx_flag}, prepares the type and Duration, builds the bitmap, counts $N$ cycles. & To 2 or 3 with \port{start_tx_ack} after $N$ cycles. To 0 without a response if \sig{tx_core_is_ongoing} is high. \\
-  2 & \leavevmode\phantomsection\label{st:xpu-SEND_DFL_ACK}\sigfmt{SEND_DFL_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{461}{476}) & Serves the ACK or CTS words. & To 0 on \port{phy_tx_done}. \\
-  3 & \leavevmode\phantomsection\label{st:xpu-SEND_BLK_ACK}\sigfmt{SEND_BLK_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{478}{498}) & Serves the Block ACK words. & To 0 on \port{phy_tx_done}, clearing the A-MPDU flags. \\
-  4 & \leavevmode\phantomsection\label{st:xpu-RECV_ACK_WAIT_TX_BB_DONE}\sigfmt{RECV_ACK_WAIT_TX_BB_DONE} (\hwsrcr{ip/xpu/src/tx_control.v}{500}{531}) & Sets the retry bit in the frame buffer. & To 5 on \sig{pulse_tx_bb_end}. \\
-  5 & \leavevmode\phantomsection\label{st:xpu-RECV_ACK_WAIT_SIG_VALID}\sigfmt{RECV_ACK_WAIT_SIG_VALID} (\hwsrcr{ip/xpu/src/tx_control.v}{533}{583}) & Counts cycles. & To 6 on a valid header of 14 or 32 bytes before the timeout, otherwise to 0 with a retry or the end of the frame. \\*
-  6 & \leavevmode\phantomsection\label{st:xpu-RECV_ACK}\sigfmt{RECV_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{585}{640}) & Counts cycles. & To 0 when an ACK or Block ACK addressed to this station arrives in time (frame finished), or at the timeout (retry or end). \\
+  0 & \statedefin{tx_control}{IDLE} (\hwsrcr{ip/xpu/src/tx_control.v}{279}{401}) & Clears the counters and pulses. Copies address 2, the Duration and the frame type of the current frame. & To 1 for a response, to 4 after a transmitted frame that needs an ACK (\cref{sec:xpu-stage-txctl}). \\
+  1 & \statedef{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{403}{459}) & Sets \port{ack_tx_flag}, prepares the type and Duration, builds the bitmap, counts $N$ cycles. & To 2 or 3 with \port{start_tx_ack} after $N$ cycles. To 0 without a response if \sig{tx_core_is_ongoing} is high. \\
+  2 & \statedef{SEND_DFL_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{461}{476}) & Serves the ACK or CTS words. & To 0 on \port{phy_tx_done}. \\
+  3 & \statedef{SEND_BLK_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{478}{498}) & Serves the Block ACK words. & To 0 on \port{phy_tx_done}, clearing the A-MPDU flags. \\
+  4 & \statedef{RECV_ACK_WAIT_TX_BB_DONE} (\hwsrcr{ip/xpu/src/tx_control.v}{500}{531}) & Sets the retry bit in the frame buffer. & To 5 on \sig{pulse_tx_bb_end}. \\
+  5 & \statedef{RECV_ACK_WAIT_SIG_VALID} (\hwsrcr{ip/xpu/src/tx_control.v}{533}{583}) & Counts cycles. & To 6 on a valid header of 14 or 32 bytes before the timeout, otherwise to 0 with a retry or the end of the frame. \\*
+  6 & \statedef{RECV_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{585}{640}) & Counts cycles. & To 0 when an ACK or Block ACK addressed to this station arrives in time (frame finished), or at the timeout (retry or end). \\
   \bottomrule
 \end{longtable}
 }
@@ -492,12 +492,12 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
   Code & State & Action and exit \\
   \midrule
   \endhead
-  0 & \leavevmode\phantomsection\label{st:xpu-FILTER_IDLE}\sigfmt{FILTER_IDLE} & On a valid header: clears the flags, to 1 if $14 \le$ \port{pkt_len} $\le$ \regf{5}{31:16}, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{151}{178}). \\
-  1 & \leavevmode\phantomsection\label{st:xpu-WAIT_FOR_ADDR1}\sigfmt{WAIT_FOR_ADDR1} & On address 1: to 4 for an ACK or control wrapper, to 2 if the length is at least 20, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{180}{220}). \\
-  2 & \leavevmode\phantomsection\label{st:xpu-WAIT_FOR_ADDR2}\sigfmt{WAIT_FOR_ADDR2} & On address 2: to 4 for RTS, PS-Poll, CF-End, CF-End+CF-Ack, BAR or BA, to 3 if the length is at least 26, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{222}{262}). \\
-  3 & \leavevmode\phantomsection\label{st:xpu-WAIT_FOR_ADDR3}\sigfmt{WAIT_FOR_ADDR3} & On address 3: to 4 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{264}{292}). \\
-  4 & \leavevmode\phantomsection\label{st:xpu-FILTER_ACTION}\sigfmt{FILTER_ACTION} & Sets the pass and drop flags and the valid pulse. To 0. \\*
-  5 & \leavevmode\phantomsection\label{st:xpu-ABNORMAL_STATE}\sigfmt{ABNORMAL_STATE} & Clears the pass flags, sets all drop flags and the valid pulse. To 0. \\
+  0 & \statedef{FILTER_IDLE} & On a valid header: clears the flags, to 1 if $14 \le$ \port{pkt_len} $\le$ \regf{5}{31:16}, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{151}{178}). \\
+  1 & \statedef{WAIT_FOR_ADDR1} & On address 1: to 4 for an ACK or control wrapper, to 2 if the length is at least 20, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{180}{220}). \\
+  2 & \statedef{WAIT_FOR_ADDR2} & On address 2: to 4 for RTS, PS-Poll, CF-End, CF-End+CF-Ack, BAR or BA, to 3 if the length is at least 26, otherwise to 5 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{222}{262}). \\
+  3 & \statedef{WAIT_FOR_ADDR3} & On address 3: to 4 (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{264}{292}). \\
+  4 & \statedef{FILTER_ACTION} & Sets the pass and drop flags and the valid pulse. To 0. \\*
+  5 & \statedef{ABNORMAL_STATE} & Clears the pass flags, sets all drop flags and the valid pulse. To 0. \\
   \bottomrule
 \end{longtable}
 }

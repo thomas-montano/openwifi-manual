@@ -44,6 +44,21 @@
 \IPCore{xpu}{xpu}
 \IPCore{rx_intf}{rxi}
 
+% \SharedModule{<module>}{<cores>}: a helper module whose source file is the
+% same, byte for byte, in each core of the comma list <cores>. Each core
+% builds its own copy. The index line of the module in each of these cores
+% ends with "same file in" and the other cores, so that a reader who looks it
+% up under one core finds the others, and a change to one copy is made in all
+% of them. Checked at \HwCommit and \OfdmCommit by comparing the files in
+% ip/<core>/src and ip/openofdm_rx/verilog.
+\makeatletter
+\newcommand*{\owsharedmodules}{}
+\newcommand*{\SharedModule}[2]{\g@addto@macro\owsharedmodules{\owsharedentries{#1}{#2}}}
+\makeatother
+\SharedModule{fifo_sample_delay}{openofdm_rx,xpu}
+\SharedModule{mv_avg}{openofdm_rx,xpu}
+\SharedModule{mv_avg_dual_ch}{openofdm_rx,rx_intf,xpu}
+
 % ---------------------------------------------------------------- packages
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -323,37 +338,110 @@
 \ExplSyntaxOff
 
 % Signals, ports, registers, states, modules and files.
-%   \sig{name}               any RTL signal, indexed
-%   \portdef{name}           a port in a port table (link target), indexed
-%   \port[core]{name}        a reference to a port, linked to its table row, indexed
+%   \sig[core]{name}         any RTL signal, indexed
+%   \portdef{name}           a port in its port table row (link target), indexed
+%                            in bold as the definition
+%   \port[core]{name}        a reference to a port, linked to its table row
+%   \port*[core]{name}       the same, indexed, for a major reference (see below)
 %   \reg[core]{n}            register n, linked to its register map entry, indexed
 %   \regf[core]{n}{bits}     a field of register n, for example \regf{4}{15:12}
+%   \regdef{n}               the label of register n, right after the heading
+%                            of its register map entry, indexed in bold
 %   \state[core]{S_NAME}     a state, linked to the state table, indexed
 %   \statein[core]{module}{S_NAME}
 %                            a repeated state name, linked to its module's state
 %                            table and indexed under the module
-%   \module{name}            a Verilog module, indexed
+%   \statedef{S_NAME}        a state in its state table row (link target),
+%                            indexed in bold
+%   \statedefin{module}{S_NAME}
+%                            the same for a repeated state name
+%   \module[core]{name}      a Verilog module, indexed
 %   \file{path}              a file name or path
 %   \vdef{NAME}              a Verilog `define macro, indexed
 % [core] is the label prefix of another core's chapter. It defaults to the
 % current core. The targets are port.<prefix>-<name>, and the labels
-% reg:<prefix>-<n> and st:<prefix>-<state>. \statein instead uses
-% st:<prefix>-<module>-<state>.
-\NewDocumentCommand{\sig}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1}}}
-\NewDocumentCommand{\portdef}{m}{\leavevmode\hypertarget{port.\owcp-#1}{\sigfmt{#1}}\index{#1@\sigfmt{#1}}}
-\NewDocumentCommand{\port}{O{\owcp}m}{\hyperlink{port.#1-#2}{\sigfmt{#2}}\index{#2@\sigfmt{#2}}}
+% reg:<prefix>-<n> and st:<prefix>-<state>. \statein and \statedefin instead
+% use st:<prefix>-<module>-<state>.
+%
+% The index has one line for each name and core, such as
+% "byte_count (openofdm_rx), 5, 30" or "IDLE (xpu, csma_ca state), 85". The
+% lines of one name sort together, by core. [core] picks the line, so a line
+% names the core that owns the port, state or register, not the chapter of
+% the page. A bold page is the definition. Registers sit under "registers",
+% then the core, then the number. Each core chapter has the line
+% "<core> (core)" with its page range.
+% \port alone adds no entry, because ports are named on most pages. Write
+% \port* where the text states a fact about the port that its table row does
+% not hold: the board-level connection table, the clocking and reset tables,
+% the strobe and valid conventions, the Output column of the change impact
+% table, the Inputs and Outputs fields of a stage, and the timing row or
+% sentence that says when the port changes. \sig, \state, \statein, \module,
+% \vdef, \reg and \regf index every use, except \module for the name of a
+% whole core (\owcorenames).
+% The quick references and the list of open questions add no entries, because
+% they repeat facts the chapters hold.
+% These helpers are defined without \makeatletter, so that the @ that
+% separates the sort key from the text of an entry is never read as part of a
+% command name.
+\newif\ifowindex
+\owindextrue
+% \owix{name}{kind}{core}{module}{encap}: the index line "name (core, module
+% kind)". <core> is a folder name, <kind> is state, module, macro or empty,
+% <module> is empty unless a state name repeats in the core, and <encap> is
+% empty or an encapsulator such as |textbf.
+\newcommand*{\owix}[5]{\ifowindex\index{%
+  #1 #3\ifx\relax#4\relax\else\space#4\fi\ifx\relax#2\relax\else\space#2\fi
+  @\sigfmt{#1} (\sigfmt{#3}\ifx\relax#4\relax\else, \sigfmt{#4}\fi
+  \ifx\relax#2\relax\else\space#2\fi)#5}\fi}
+% \owcorename{prefix}: the folder name of the core with that label prefix.
+\newcommand*{\owcorename}[1]{\csname owname@#1\endcsname}
 % Registers are indexed under "registers", then the core, so that register 2
-% of one core and register 2 of another stay apart.
+% of one core and register 2 of another stay apart. \owkeep stops a column
+% break after the "registers" line and after each core line.
+\protected\def\owkeep{\vadjust{\penalty10000}}
+\newcommand*{\owregindex}[3]{\ifowindex\index{registers@registers\owkeep!\owcorename{#1}@\sigfmt{\owcorename{#1}}\owkeep!\ifnum#2<10 0\fi#2@register #2 (\sigfmt{slv_reg#2})#3}\fi}
+% \owcorenames: the top-level modules of all cores in openwifi-hw/ip, with a
+% chapter or without one. \module does not index these names, because a
+% reference to a whole core is not a definition.
+\newcommand*{\owcorenames}{openofdm_rx,openofdm_tx,rx_intf,side_ch,tx_intf,xpu}
 \makeatletter
-\newcommand*{\owregindex}[2]{\index{registers!\@nameuse{owname@#1}@\sigfmt{\@nameuse{owname@#1}}!\ifnum#2<10 0\fi#2@register #2 (\sigfmt{slv_reg#2})}}
+\@for\ow@tmp:=\owcorenames\do{\expandafter\let\csname owcore@\ow@tmp\endcsname\@empty}
+\newcommand*{\owifcore}[1]{\ifcsname owcore@#1\endcsname\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
 \makeatother
-\NewDocumentCommand{\reg}{O{\owcp}m}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2}}\owregindex{#1}{#2}}
-\NewDocumentCommand{\regf}{O{\owcp}mm}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2[#3]}}\owregindex{#1}{#2}}
-\NewDocumentCommand{\state}{O{\owcp}m}{\hyperref[st:#1-#2]{\sigfmt{#2}}\index{#2@\sigfmt{#2} (state)}}
-\NewDocumentCommand{\statein}{O{\owcp}mm}{\hyperref[st:#1-#2-#3]{\sigfmt{#3}}\index{#3@\sigfmt{#3} (state)!#2@\sigfmt{#2}}}
-\NewDocumentCommand{\module}{m}{\sigfmt{#1}\index{#1@\sigfmt{#1} (module)}}
+% \owsharedentries{module}{cores}: for each core of a \SharedModule, the note
+% "same file in <the other cores>" at the end of the module's index line.
+% The note is an encapsulator on the title page (A), so it sorts after the
+% page numbers and \owsharednote drops that page.
+\ExplSyntaxOn
+\seq_new:N \l__owm_cores_seq
+\seq_new:N \l__owm_others_seq
+\cs_new_protected:Npn \owsharedentries #1#2
+  {
+    \seq_set_from_clist:Nn \l__owm_cores_seq {#2}
+    \seq_map_inline:Nn \l__owm_cores_seq
+      {
+        \seq_clear:N \l__owm_others_seq
+        \seq_map_inline:Nn \l__owm_cores_seq
+          { \str_if_eq:nnF {##1} {####1} { \seq_put_right:Nn \l__owm_others_seq { \sigfmt {####1} } } }
+        \owix {#1} {module} {##1} {}
+          { |owsharednote{ \seq_use:Nnnn \l__owm_others_seq { ~and~ } { ,~ } { ~and~ } } }
+      }
+  }
+\ExplSyntaxOff
+\newcommand*{\owsharednote}[2]{\textit{same file in} #1}
+\NewDocumentCommand{\sig}{O{\owcp}m}{\sigfmt{#2}\owix{#2}{}{\owcorename{#1}}{}{}}
+\NewDocumentCommand{\portdef}{m}{\leavevmode\hypertarget{port.\owcp-#1}{\sigfmt{#1}}\owix{#1}{}{\owcore}{}{|textbf}}
+\NewDocumentCommand{\port}{sO{\owcp}m}{\hyperlink{port.#2-#3}{\sigfmt{#3}}\IfBooleanT{#1}{\owix{#3}{}{\owcorename{#2}}{}{}}}
+\NewDocumentCommand{\reg}{O{\owcp}m}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2}}\owregindex{#1}{#2}{}}
+\NewDocumentCommand{\regf}{O{\owcp}mm}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2[#3]}}\owregindex{#1}{#2}{}}
+\NewDocumentCommand{\regdef}{m}{\label{reg:\owcp-#1}\owregindex{\owcp}{#1}{|textbf}}
+\NewDocumentCommand{\state}{O{\owcp}m}{\hyperref[st:#1-#2]{\sigfmt{#2}}\owix{#2}{state}{\owcorename{#1}}{}{}}
+\NewDocumentCommand{\statein}{O{\owcp}mm}{\hyperref[st:#1-#2-#3]{\sigfmt{#3}}\owix{#3}{state}{\owcorename{#1}}{#2}{}}
+\NewDocumentCommand{\statedef}{m}{\leavevmode\phantomsection\label{st:\owcp-#1}\sigfmt{#1}\owix{#1}{state}{\owcore}{}{|textbf}}
+\NewDocumentCommand{\statedefin}{mm}{\leavevmode\phantomsection\label{st:\owcp-#1-#2}\sigfmt{#2}\owix{#2}{state}{\owcore}{#1}{|textbf}}
+\NewDocumentCommand{\module}{O{\owcp}m}{\sigfmt{#2}\owifcore{#2}{}{\owix{#2}{module}{\owcorename{#1}}{}{}}}
 \NewDocumentCommand{\file}{m}{\sigfmt{#1}}
-\NewDocumentCommand{\vdef}{m}{\texttt{\textasciigrave}\sigfmt{#1}\index{#1@\sigfmt{#1} (macro)}}
+\NewDocumentCommand{\vdef}{m}{\texttt{\textasciigrave}\sigfmt{#1}\owix{#1}{macro}{\owcore}{}{}}
 
 % Line citations into the documented commits.
 %   \src[dir]{file}{line}         openofdm, dir defaults to verilog/
@@ -398,7 +486,8 @@
   #1\nobreak\hfill\nobreak\hbox{\enspace p.\,#2}\par\endgroup}
 % Entries of this list contain source links of their own, and PDF links
 % cannot nest, so only the page numbers link here.
-\newcommand{\listofopenquestions}{\begingroup\setlength{\parskip}{0pt plus 1pt}\hypersetup{linktoc=page}\@starttoc{toq}\endgroup}
+% The list adds no index entries (see \owix).
+\newcommand{\listofopenquestions}{\begingroup\owindexfalse\setlength{\parskip}{0pt plus 1pt}\hypersetup{linktoc=page}\@starttoc{toq}\endgroup}
 \makeatother
 \NewDocumentCommand{\todo}{m}{%
   \refstepcounter{todo}%
@@ -428,6 +517,17 @@
   July\or August\or September\or October\or November\or December\fi
   \space\the\year}
 \newcommand*{\owsourceline}{Compiled \owtoday\ifx\owsource\empty, manual commit not recorded\else\ from manual commit \texttt{\owsource}\fi}
+
+% Index entries of whole cores and of shared helper modules.
+% Each core chapter gets the entry "<core> (core)" with its page range. The
+% include hooks run after the \clearpage that starts the chapter and before
+% the one that ends it, so the range covers exactly the chapter pages.
+\newif\ifowcorechapter
+\newcommand*{\owcorerange}[1]{\index{\owcore @\sigfmt{\owcore} (core)|#1}}
+\AddToHook{include/before}{\ifowcorechapter\owcorerange{(}\fi}
+\AddToHook{include/end}{\ifowcorechapter\owcorerange{)}\fi}
+% The notes of \SharedModule (see \owsharedentries).
+\AtBeginDocument{\owsharedmodules}
 
 % ---------------------------------------------------------------- document
 \begin{document}
@@ -474,9 +574,12 @@
 \end{titlepage}
 \pagenumbering{roman}
 
+% The quick references add no index entries (see \owix).
+\owindexfalse
 \makeatletter
 \@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\input{chapters/\ipcore/quickref}}
 \makeatother
+\owindextrue
 
 \cleardoublepage
 % The lists use no paragraph spacing between entries.
@@ -496,7 +599,8 @@
 \pagenumbering{arabic}
 
 \makeatletter
-\@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\include{chapters/\ipcore/chapter}}
+\@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\global\owcorechaptertrue
+  \include{chapters/\ipcore/chapter}\global\owcorechapterfalse}
 \makeatother
 
 \appendix
@@ -504,6 +608,8 @@
 \include{chapters/backmatter/openquestions}
 \include{chapters/backmatter/revisions}
 
+% How to read the index (see \owix).
+\indexprologue{\small Each line names an entry and the core it belongs to. A bold page number marks the definition: the port table row, the state table row or the register map entry. A port appears at its definition and where the text states a fact about it, not on every page that names it.\par}
 \printindex
 
 \end{document}

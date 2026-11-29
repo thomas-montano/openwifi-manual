@@ -79,7 +79,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 0
 \subsection{Register 0 (0x00): submodule resets}
-\label{reg:xpu-0}
+\regdef{0}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -103,7 +103,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 1
 \subsection{Register 1 (0x04): receive mute override and DMA filter bypass}
-\label{reg:xpu-1}
+\regdef{1}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -123,7 +123,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 2, 3
 \subsection{Registers 2 and 3 (0x08, 0x0C): TSF load value}
-\label{reg:xpu-2}\label{reg:xpu-3}
+\regdef{2}\regdef{3}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -142,7 +142,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 4
 \subsection{Register 4 (0x10): short slot, band and receive frequency}
-\label{reg:xpu-4}
+\regdef{4}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -162,7 +162,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): DIFS and backoff advance, maximum frame length}
-\label{reg:xpu-5}
+\regdef{5}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -182,7 +182,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 6
 \subsection{Register 6 (0x18): forced idle, NAV, DIFS, EIFS and CW controls}
-\label{reg:xpu-6}
+\regdef{6}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -207,7 +207,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 7
 \subsection{Register 7 (0x1C): gain delay and level offset}
-\label{reg:xpu-7}
+\regdef{7}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -227,7 +227,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 8
 \subsection{Register 8 (0x20): channel busy threshold}
-\label{reg:xpu-8}
+\regdef{8}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -245,7 +245,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 9
 \subsection{Register 9 (0x24): interframe and slot time override}
-\label{reg:xpu-9}
+\regdef{9}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -268,7 +268,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 10
 \subsection{Register 10 (0x28): transmit RF timing}
-\label{reg:xpu-10}
+\regdef{10}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -289,7 +289,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 11
 \subsection{Register 11 (0x2C): retry limit override and ACK disables}
-\label{reg:xpu-11}
+\regdef{11}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -309,7 +309,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 12
 \subsection{Register 12 (0x30): Block ACK history and TID}
-\label{reg:xpu-12}
+\regdef{12}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -329,7 +329,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 13
 \subsection{Register 13 (0x34): TX LO switching disable}
-\label{reg:xpu-13}
+\regdef{13}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -347,7 +347,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 16, 17
 \subsection{Registers 16 and 17 (0x40, 0x44): ACK reception timeouts}
-\label{reg:xpu-16}\label{reg:xpu-17}
+\regdef{16}\regdef{17}
 
 \reg{16} applies in band 1 (2.4\,GHz) and \reg{17} in every other band (\hwsrcr{ip/xpu/src/xpu.v}{341}{343}).
 
@@ -369,7 +369,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 18
 \subsection{Register 18 (0x48): response delay}
-\label{reg:xpu-18}
+\regdef{18}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -390,7 +390,7 @@ A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r 
 
 % ------------------------------------------------------------------ reg 19
 \subsection{Register 19 (0x4C): contention window per queue}
-\label{reg:xpu-19}
+\regdef{19}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -411,7 +411,7 @@ A response starts $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, where $r 
 
 % ------------------------------------------------------------------ reg 20-22
 \subsection{Registers 20 to 22 (0x50 to 0x58): time slices}
-\label{reg:xpu-20}\label{reg:xpu-21}\label{reg:xpu-22}
+\regdef{20}\regdef{21}\regdef{22}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -434,7 +434,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 
 % ------------------------------------------------------------------ reg 26
 \subsection{Register 26 (0x68): response rate, extra duration and CTS disable}
-\label{reg:xpu-26}
+\regdef{26}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -455,7 +455,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 
 % ------------------------------------------------------------------ reg 27
 \subsection{Register 27 (0x6C): receive filter}
-\label{reg:xpu-27}
+\regdef{27}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -474,7 +474,7 @@ The three values are copied into the queue named by their own bits [21:20] after
 
 % ------------------------------------------------------------------ reg 28, 29
 \subsection{Registers 28 and 29 (0x70, 0x74): BSSID}
-\label{reg:xpu-28}\label{reg:xpu-29}
+\regdef{28}\regdef{29}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -495,7 +495,7 @@ The filter compares this value with the BSSID it finds in the frame (\cref{sec:x
 
 % ------------------------------------------------------------------ reg 30, 31
 \subsection{Registers 30 and 31 (0x78, 0x7C): station MAC address}
-\label{reg:xpu-30}\label{reg:xpu-31}
+\regdef{30}\regdef{31}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -516,7 +516,7 @@ A frame is answered only when its address 1 equals this address, and its Duratio
 
 % ------------------------------------------------------------------ reg 57
 \subsection{Register 57 (0xE4): status word}
-\label{reg:xpu-57}
+\regdef{57}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -541,7 +541,7 @@ It has no driver macro.
 
 % ------------------------------------------------------------------ reg 58, 59
 \subsection{Registers 58 and 59 (0xE8, 0xEC): TSF}
-\label{reg:xpu-58}\label{reg:xpu-59}
+\regdef{58}\regdef{59}
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
@@ -560,7 +560,7 @@ The two halves are read in two AXI transactions and are not latched together. Th
 
 % ------------------------------------------------------------------ reg 62
 \subsection{Register 62 (0xF8): address 2 read back}
-\label{reg:xpu-62}
+\regdef{62}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -576,7 +576,7 @@ The two halves are read in two AXI transactions and are not latched together. Th
 
 % ------------------------------------------------------------------ reg 63
 \subsection{Register 63 (0xFC): git revision}
-\label{reg:xpu-63}
+\regdef{63}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.25}L{0.12}L{0.54}@{}}

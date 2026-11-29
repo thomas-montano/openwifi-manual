@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:orx-reset}
 
-All logic of the core runs on \port{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port{s00_axi_aclk} of \sigfmt{openofdm_rx_0}.
+All logic of the core runs on \port*{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port*{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port*{s00_axi_aclk} of \sigfmt{openofdm_rx_0}.
 
 Every reset in the core is synchronous and active high inside \module{dot11}, except the FCS register in \module{crc32}, which has an asynchronous reset (\src{crc32.v}{61}). \Cref{tab:orx-resets} lists what each reset source clears.
 
@@ -20,10 +20,10 @@ Every reset in the core is synchronous and active high inside \module{dot11}, ex
   Source & Clears & Does not clear \\
   \midrule
   \endhead
-  \port{s00_axi_aresetn} low & Everything: all AXI registers to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}), the receiver (\srcr{openofdm_rx.v}{214}{215}), the watchdog counters (\srcr{signal_watchdog.v}{127}{131}), the threshold latch (\src{dot11_setting_agent.v}{25}). & Nothing. After this reset the driver must program the registers again. \\
+  \port*{s00_axi_aresetn} low & Everything: all AXI registers to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}), the receiver (\srcr{openofdm_rx.v}{214}{215}), the watchdog counters (\srcr{signal_watchdog.v}{127}{131}), the threshold latch (\src{dot11_setting_agent.v}{25}). & Nothing. After this reset the driver must program the registers again. \\
   \regf{0}{0} set & The receiver: \module{dot11} with its state machine and datapath, \reg{20}, and \module{phy_len_calculation}. The reset holds while the bit is 1. & AXI registers, watchdog counters. \\
   Watchdog \sig{receiver_rst} & \module{dot11} through its \sig{reset} input (\src{openofdm_rx.v}{214}). & \reg{20} and \module{phy_len_calculation}, which use \sig{reset_without_watchdog} (\src{dot11.v}{162}, \src{dot11.v}{531}). AXI registers, watchdog counters. \\
-  \port{long_preamble_detected} & \module{phy_len_calculation} (\src{dot11.v}{531}). & Everything else. \\*
+  \port*{long_preamble_detected} & \module{phy_len_calculation} (\src{dot11.v}{531}). & Everything else. \\*
   State machine sub-resets & \sig{sync_short_reset}, \sig{sync_long_reset}, \sig{equalizer_reset}, \sig{ofdm_reset}, \sig{crc_reset} and \sig{fcs_reset} restart one stage at a packet boundary (\srcr{dot11.v}{358}{527}, \cref{tab:orx-fsm-ctrl}). & The rest of the receiver. \\
   \bottomrule
 \end{longtable}
@@ -214,12 +214,12 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
 
 \begin{itemize}
   \item Every strobe is active high and lasts one aclk cycle unless the port table says otherwise. Data qualified by a strobe is valid in the same cycle as the strobe.
-  \item \port{sample_in_strobe} needs at least 5 cycles between strobes, because the L-LTF correlator of stage 3 uses 5 cycles per sample. aclk must therefore be at least 100 MHz for 20 Msps. Nothing in the RTL checks the spacing. \todo{Whether the datapath needs evenly spaced strobes or only a gap of at least 5 cycles. \module{mv_avg} and \module{fifo_sample_delay} in stage 2 detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{fifo_sample_delay.v}{33}), so their behavior with uneven gaps is not established from the code. \srcf{dot11_tb.v} always uses one strobe every 5 cycles at 100 MHz (\srcr{dot11_tb.v}{277}{316}).}
-  \item Sample the header fields \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr} and \port{ht_sgi} on \port{pkt_header_valid_strobe}. \port{pkt_rate} changes to 0x0B at the start of each packet, before the header is known.
-  \item Each packet ends in exactly one of the outcomes of \cref{tab:orx-hdr-outcomes}. \port{demod_is_ongoing} falls one cycle after the state machine is back in \state{S_WAIT_POWER_TRIGGER}.
-  \item In an A-MPDU each MPDU gets its own header strobe, with \port{pkt_len} set to the MPDU length from its delimiter, followed by its bytes and its own \port{fcs_out_strobe}.
-  \item \port{byte_out_strobe} also pulses for header, delimiter and pad bytes. Count data bytes only between the header strobe and \port{fcs_out_strobe}, or use \port{byte_count}.
-  \item The AXI4-Lite slave raises \port{s00_axi_awready} and \port{s00_axi_wready} only when address and data are both valid, which the AXI protocol allows. A master that waits for \port{s00_axi_awready} before it drives \port{s00_axi_wvalid} breaks the protocol and hangs here. Responses are always OKAY. Writes to read-only or unimplemented slots change nothing but still get a write response. A write to slot 30 also clears the selected watchdog counter (\cref{reg:orx-30}).
+  \item \port*{sample_in_strobe} needs at least 5 cycles between strobes, because the L-LTF correlator of stage 3 uses 5 cycles per sample. aclk must therefore be at least 100 MHz for 20 Msps. Nothing in the RTL checks the spacing. \todo{Whether the datapath needs evenly spaced strobes or only a gap of at least 5 cycles. \module{mv_avg} and \module{fifo_sample_delay} in stage 2 detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{fifo_sample_delay.v}{33}), so their behavior with uneven gaps is not established from the code. \srcf{dot11_tb.v} always uses one strobe every 5 cycles at 100 MHz (\srcr{dot11_tb.v}{277}{316}).}
+  \item Sample the header fields \port*{pkt_rate}, \port*{pkt_len}, \port*{ht_aggr} and \port*{ht_sgi} on \port*{pkt_header_valid_strobe}. \port*{pkt_rate} changes to 0x0B at the start of each packet, before the header is known.
+  \item Each packet ends in exactly one of the outcomes of \cref{tab:orx-hdr-outcomes}. \port*{demod_is_ongoing} falls one cycle after the state machine is back in \state{S_WAIT_POWER_TRIGGER}.
+  \item In an A-MPDU each MPDU gets its own header strobe, with \port*{pkt_len} set to the MPDU length from its delimiter, followed by its bytes and its own \port*{fcs_out_strobe}.
+  \item \port*{byte_out_strobe} also pulses for header, delimiter and pad bytes. Count data bytes only between the header strobe and \port*{fcs_out_strobe}, or use \port*{byte_count}.
+  \item The AXI4-Lite slave raises \port*{s00_axi_awready} and \port*{s00_axi_wready} only when address and data are both valid, which the AXI protocol allows. A master that waits for \port*{s00_axi_awready} before it drives \port*{s00_axi_wvalid} breaks the protocol and hangs here. Responses are always OKAY. Writes to read-only or unimplemented slots change nothing but still get a write response. A write to slot 30 also clears the selected watchdog counter (\cref{reg:orx-30}).
 \end{itemize}
 
 {\small
@@ -233,11 +233,11 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   Outcome & Ports & Meaning \\
   \midrule
   \endhead
-  Header accepted & \port{pkt_header_valid_strobe} = 1 and \port{pkt_header_valid} = 1 & Header fields are valid. Data bytes follow, then \port{fcs_out_strobe}. \\
+  Header accepted & \port*{pkt_header_valid_strobe} = 1 and \port*{pkt_header_valid} = 1 & Header fields are valid. Data bytes follow, then \port*{fcs_out_strobe}. \\
   L-SIG check failed & strobe = 1, valid = 0 & Parity, reserved bit, tail or RATE failed. State \state{S_SIGNAL_ERROR}. No data bytes. \\
-  HT-SIG CRC failed & strobe = 1, valid = 0 & State \state{S_HT_SIG_ERROR}. \port{ht_unsupport} stays 0. No data bytes. \\
-  HT-SIG unsupported & \port{ht_unsupport} = 1, no header strobe & State \state{S_HT_SIG_ERROR}. \port{pkt_rate} and \port{pkt_len} hold the HT-SIG values. \\
-  A-MPDU delimiter lost & \port{fcs_out_strobe} = 1, \port{fcs_ok} = 0, \port{ht_aggr_last} = 1, no header strobe for it & Fewer than 8 bytes were left when a delimiter failed (\srcr{dot11.v}{1047}{1053}). \module{xpu} answers with a Block ACK if an earlier MPDU of the A-MPDU was correct (\hwsrcr{ip/xpu/src/tx_control.v}{325}{332}). \\*
+  HT-SIG CRC failed & strobe = 1, valid = 0 & State \state{S_HT_SIG_ERROR}. \port*{ht_unsupport} stays 0. No data bytes. \\
+  HT-SIG unsupported & \port*{ht_unsupport} = 1, no header strobe & State \state{S_HT_SIG_ERROR}. \port*{pkt_rate} and \port*{pkt_len} hold the HT-SIG values. \\
+  A-MPDU delimiter lost & \port*{fcs_out_strobe} = 1, \port*{fcs_ok} = 0, \port*{ht_aggr_last} = 1, no header strobe for it & Fewer than 8 bytes were left when a delimiter failed (\srcr{dot11.v}{1047}{1053}). \module{xpu} answers with a Block ACK if an earlier MPDU of the A-MPDU was correct (\hwsrcr{ip/xpu/src/tx_control.v}{325}{332}). \\*
   Aborted before the header & none & No long preamble within 320 samples, power lost during the short preamble, a watchdog reset, or \regf{0}{0}. \\
   \bottomrule
 \end{longtable}
@@ -259,23 +259,23 @@ The cores that read the outputs of \sigfmt{openofdm_rx} depend on more than the 
   Output & Consumer & Assumption \\
   \midrule
   \endhead
-  \port{pkt_header_valid_strobe}, \port{pkt_header_valid} & \module{rx_intf} & The strobe with valid high starts the DMA of a packet (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}) and resets the byte packer (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}), so it must come before the first data byte. \\*
+  \port*{pkt_header_valid_strobe}, \port*{pkt_header_valid} & \module{rx_intf} & The strobe with valid high starts the DMA of a packet (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}) and resets the byte packer (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}), so it must come before the first data byte. \\*
   & \module{xpu} & Every strobe clears the parsed MAC header, restarts the NAV state machine and latches the RSSI reported with the packet. A strobe with valid high also starts the receive filter (\cref{tab:xpu-resets}, \hwsrc{ip/xpu/src/pkt_filter_ctl.v}{157}, \hwsrcr{ip/xpu/src/rssi.v}{125}{129}). \\*
   & \module{side_ch} & A strobe with valid low, or with \port{ht_unsupport}, ends the capture. For HT, the strobe restarts the symbol count (\hwsrcr{ip/side_ch/src/side_ch_control.v}{447}{454}). \\
-  \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{ht_unsupport}, \port{phase_offset_taken} & \module{rx_intf} & Valid in the cycle of the header strobe, when they are copied into the DMA header word. Only \port{pkt_rate}[7] and [3:0] and \port{phase_offset_taken}[7:0] are kept. DMA happens only with \port{ht_unsupport} at 0 and $14 \le$ \port{pkt_len} $\le$ \module{rx_intf} \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). \\*
+  \port*{pkt_rate}, \port*{pkt_len}, \port*{ht_aggr}, \port*{ht_aggr_last}, \port*{ht_sgi}, \port*{ht_unsupport}, \port*{phase_offset_taken} & \module{rx_intf} & Valid in the cycle of the header strobe, when they are copied into the DMA header word. Only \port{pkt_rate}[7] and [3:0] and \port{phase_offset_taken}[7:0] are kept. DMA happens only with \port{ht_unsupport} at 0 and $14 \le$ \port{pkt_len} $\le$ \module{rx_intf} \sigfmt{slv_reg6[31:16]} (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{215}). \\*
   & \module{xpu} & \port{pkt_len} includes the FCS. ACK, RTS and Block ACK frames are recognized by lengths 14, 20 and 32 (\hwsrcr{ip/xpu/src/tx_control.v}{171}{174}). \port{ht_aggr} and \port{ht_aggr_last} at the FCS strobe select the response and end the busy time after decoding (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/cca.v}{50}). \\*
   & \module{side_ch} & The data field has $22 + 8 \cdot$\port{pkt_len} bits at the $N_\mathrm{DBPS}$ of \port{pkt_rate} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{294}{296}). \\
-  \port{byte_out}, \port{byte_out_strobe}, \port{byte_count} & \module{rx_intf} & \port{byte_count} is 0 on the first data byte of each MPDU and counts up by one, because the packer places bytes in 64-bit words by \port{byte_count}[2:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{72}{88}). \\*
+  \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} & \port{byte_count} is 0 on the first data byte of each MPDU and counts up by one, because the packer places bytes in 64-bit words by \port{byte_count}[2:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{72}{88}). \\*
   & \module{xpu} & Takes the MAC header fields by \port{byte_count} (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{128}). \\
-  \port{fcs_out_strobe}, \port{fcs_ok} & \module{rx_intf} & \port{fcs_out_strobe} comes exactly 2 cycles after the last byte strobe. The packer delays bytes by 2 cycles and replaces the byte that meets \port{fcs_out_strobe} with \texttt{\{fcs\_ok, sequence number\}}, so the last byte in the DMA buffer carries the FCS result (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}{36}). \\*
+  \port*{fcs_out_strobe}, \port*{fcs_ok} & \module{rx_intf} & \port{fcs_out_strobe} comes exactly 2 cycles after the last byte strobe. The packer delays bytes by 2 cycles and replaces the byte that meets \port{fcs_out_strobe} with \texttt{\{fcs\_ok, sequence number\}}, so the last byte in the DMA buffer carries the FCS result (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}{36}). \\*
   & \module{xpu} & Starts the response decision and its wait, and updates NAV and EIFS (\cref{sec:orx-timing-ack}, \hwsrcr{ip/xpu/src/tx_control.v}{309}{351}, \hwsrc{ip/xpu/src/csma_ca.v}{226}, \hwsrc{ip/xpu/src/csma_ca.v}{326}). \\*
   & \module{tx_intf} & No queued transmission starts in the cycle of \port{fcs_out_strobe} or the two after it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{239}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{360}). \\
-  \port{n_bit_in_last_sym} & \module{xpu} & Final in the cycle before \port{fcs_out_strobe}. It shortens the response wait by about one cycle per bit (\cref{sec:orx-timing-ack}). \port{n_ofdm_sym} and \port{phy_len_valid} have no load in \module{xpu} (\hwsrc{ip/xpu/src/xpu.v}{61}, \hwsrc{ip/xpu/src/xpu.v}{63}). \\
-  \port{demod_is_ongoing} & \module{xpu} & The channel counts as busy while it is high (\hwsrc{ip/xpu/src/cca.v}{60}). \\*
+  \port*{n_bit_in_last_sym} & \module{xpu} & Final in the cycle before \port{fcs_out_strobe}. It shortens the response wait by about one cycle per bit (\cref{sec:orx-timing-ack}). \port{n_ofdm_sym} and \port{phy_len_valid} have no load in \module{xpu} (\hwsrc{ip/xpu/src/xpu.v}{61}, \hwsrc{ip/xpu/src/xpu.v}{63}). \\
+  \port*{demod_is_ongoing} & \module{xpu} & The channel counts as busy while it is high (\hwsrc{ip/xpu/src/cca.v}{60}). \\*
   & \module{side_ch} & Its rising edge starts a packet (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}). \\
-  \port{csi}, \port{csi_valid} & \module{side_ch} & The 64 bins come in consecutive cycles. The capture switches from CSI to equalizer output at the first falling edge of \port{csi_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{480}{482}). \\
-  \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse} & \module{side_ch} & One \port{ofdm_symbol_eq_out_pulse} per data symbol. The count adds $N_\mathrm{DBPS}$ per pulse to find the last symbol (\hwsrcr{ip/side_ch/src/side_ch_control.v}{440}{458}). \\*
-  \port{short_preamble_detected}, \port{long_preamble_detected} & \module{side_ch} & Event counters and I/Q capture triggers only (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{94}, \hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{102}, \hwsrc{ip/side_ch/src/side_ch_control.v}{592}). \\
+  \port*{csi}, \port*{csi_valid} & \module{side_ch} & The 64 bins come in consecutive cycles. The capture switches from CSI to equalizer output at the first falling edge of \port{csi_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{480}{482}). \\
+  \port*{equalizer}, \port*{equalizer_valid}, \port*{ofdm_symbol_eq_out_pulse} & \module{side_ch} & One \port{ofdm_symbol_eq_out_pulse} per data symbol. The count adds $N_\mathrm{DBPS}$ per pulse to find the last symbol (\hwsrcr{ip/side_ch/src/side_ch_control.v}{440}{458}). \\*
+  \port*{short_preamble_detected}, \port*{long_preamble_detected} & \module{side_ch} & Event counters and I/Q capture triggers only (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{94}, \hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{102}, \hwsrc{ip/side_ch/src/side_ch_control.v}{592}). \\
   \bottomrule
 \end{longtable}
 }

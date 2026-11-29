@@ -56,7 +56,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 0
 \subsection{Register 0 (0x00): receiver reset}
-\label{reg:orx-0}
+\regdef{0}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -74,7 +74,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 1
 \subsection{Register 1 (0x04): smoothing, detection and watchdog control}
-\label{reg:orx-1}
+\regdef{1}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -97,7 +97,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 2
 \subsection{Register 2 (0x08): power threshold and DC watchdog threshold}
-\label{reg:orx-2}
+\regdef{2}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -123,7 +123,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 3
 \subsection{Register 3 (0x0C): short preamble plateau length}
-\label{reg:orx-3}
+\regdef{3}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -141,7 +141,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 4
 \subsection{Register 4 (0x10): decoding mode and length thresholds}
-\label{reg:orx-4}
+\regdef{4}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -162,7 +162,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): FFT window shift and equalizer monitor threshold}
-\label{reg:orx-5}
+\regdef{5}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -181,7 +181,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 17
 \subsection{Register 17 (0x44): watchdog event counter select}
-\label{reg:orx-17}
+\regdef{17}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -199,7 +199,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 18
 \subsection{Register 18 (0x48): CFO watchdog threshold}
-\label{reg:orx-18}
+\regdef{18}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -217,7 +217,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 19
 \subsection{Register 19 (0x4C): CFO override}
-\label{reg:orx-19}
+\regdef{19}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -236,7 +236,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 
 % ------------------------------------------------------------------ reg 20
 \subsection{Register 20 (0x50): state history}
-\label{reg:orx-20}
+\regdef{20}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -284,7 +284,7 @@ Each state change shifts the history, so the states of a failed packet are overw
 
 % ------------------------------------------------------------------ reg 21
 \subsection{Register 21 (0x54): carrier frequency and CFO in use}
-\label{reg:orx-21}
+\regdef{21}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -301,7 +301,7 @@ Each state change shifts the history, so the states of a failed packet are overw
 
 % ------------------------------------------------------------------ reg 30
 \subsection{Register 30 (0x78): watchdog event counter}
-\label{reg:orx-30}
+\regdef{30}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
@@ -320,7 +320,7 @@ A write of any value to this slot clears the counter selected by \regf{17}{2:0}.
 
 % ------------------------------------------------------------------ reg 31
 \subsection{Register 31 (0x7C): git revision}
-\label{reg:orx-31}
+\regdef{31}
 
 {\small
 \begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
