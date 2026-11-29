@@ -13,3 +13,6 @@
 *.lot
 *.synctex.gz
 main.pdf
+
+# Local fact sheets, notes and simulation scratch area. Not part of the manual.
+internal/
