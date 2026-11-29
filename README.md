@@ -6,7 +6,7 @@ Chapter sources are in `chapters/`, with figures in `figures/`.
 
 ## Get the PDF
 
-Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The [development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf) is also available. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
+Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The [development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf) is rebuilt from every push to `main`. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
 
 ## Build
 

@@ -1,14 +1,14 @@
 # Builds the manual on every push and pull request, runs the automated part
 # of the gate, and keeps the PDF as a workflow artifact. A pushed tag v*
-# creates an official release. The rolling tag draft creates a prerelease
-# whose PDF still says "Draft" on its title page. Only a v* tag prints the
-# tag on the title page.
+# creates an official release. Every push to main moves the rolling tag
+# draft to that commit and replaces the PDF of its prerelease, whose title
+# page says "Draft". Only a v* tag prints the tag on the title page.
 name: manual
 
 on:
   push:
     branches: [main]
-    tags: ['v*', 'draft']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -68,7 +68,8 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/tags/draft'
+    # A push to main, or a manual run on main, updates the draft prerelease.
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -78,24 +79,43 @@ jobs:
         with:
           name: manual
 
-      # A re-run replaces the PDF. Moving the draft tag also refreshes its
-      # prerelease notes so that they name the commit of the current PDF.
-      - name: Create the release
+      # A re-run replaces the PDF. The draft prerelease notes name the
+      # commit of its current PDF. A run whose commit is no longer the head
+      # of main leaves the draft alone, so that an older run that finishes
+      # late never replaces a newer PDF.
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_REF_NAME" = draft ]; then
+          repo="$GITHUB_REPOSITORY"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            head=$(gh api "repos/$repo/commits/main" --jq .sha)
+            if [ "$head" != "$GITHUB_SHA" ]; then
+              echo "main is now at $head. The run of that commit updates the draft."
+              exit 0
+            fi
+            tag=draft
             set -- --prerelease \
               --title "openwifi FPGA Reference Manual development draft" \
               --notes "Development draft built from commit $GITHUB_SHA. The PDF is marked Draft, not a release."
           else
+            tag="$GITHUB_REF_NAME"
             set -- \
-              --title "openwifi FPGA Reference Manual $GITHUB_REF_NAME" \
+              --title "openwifi FPGA Reference Manual $tag" \
               --notes "Built from commit $GITHUB_SHA. The revision history appendix of the PDF lists the changes in this release."
           fi
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$PDF" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "$@"
+          if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            gh release upload "$tag" "$PDF" --repo "$repo" --clobber
+            gh release edit "$tag" --repo "$repo" "$@"
           else
-            gh release create "$GITHUB_REF_NAME" "$PDF" --repo "$GITHUB_REPOSITORY" "$@"
+            gh release create "$tag" "$PDF" --repo "$repo" --target "$GITHUB_SHA" "$@"
+          fi
+          # Move the draft tag to the commit of the PDF. A tag pushed with
+          # this token starts no new run. The PDF above is already replaced
+          # when this step fails.
+          if [ "$tag" = draft ]; then
+            if ! gh api -X PATCH "repos/$repo/git/refs/tags/draft" -f sha="$GITHUB_SHA" -F force=true > /dev/null; then
+              echo "::error::The draft PDF is updated, but the draft tag could not be moved to $GITHUB_SHA. Move it by hand: git tag -f draft $GITHUB_SHA && git push -f origin draft"
+              exit 1
+            fi
           fi
