@@ -151,4 +151,28 @@ There is no testbench for \module{xpu} as a whole. The simulation top of the pro
 
 The Tcl script in each test folder creates the project of the test in that folder, with the testbench as simulation top (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{354}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{239}). It does not run the simulation.
 
-The timing of \cref{sec:xpu-timing} is derived from the RTL. \todo{Confirm in simulation that \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe} for $n$ = 1 to 260 (\cref{tab:xpu-resp-milestones}), and the ACK timeouts of \cref{tab:xpu-ackrx}. No testbench exists for this. A testbench must drive \module{xpu} with the receiver outputs of a frame addressed to \reg{30} and \reg{31}, with the driver register values.}
+\paragraph{Response and ACK timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms the milestones of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). It uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/xpu/]{xpu.c}{285}{400}, \drvsrc{sdr.c}{265}, \drvsrc{sdr.c}{1918}), in band 1 and band 3. It drives the receiver outputs of \module{openofdm_rx} for a data frame addressed to \reg{30} and \reg{31}, and the transmitter inputs of a frame that needs an ACK. The XPM macros of the level path and of \module{spi_module} are replaced by behavioral models. They reach \module{tx_control} only through \sig{backoff_done}, which the response and ACK states do not use, and FIFO models with different count latencies give the same results.
+
+\Needspace{22\baselineskip}% keep the result table together
+{\small
+\begin{longtable}{@{}L{0.32}L{0.68}@{}}
+  \caption[Simulated response and ACK timing]{Simulated response and ACK timing. $F$ is the cycle of \port{fcs_in_strobe}, $P$ the cycle of \sig{pulse_tx_bb_end} and $H$ the cycle of the header strobe of the ACK.}\label{tab:xpu-simcheck}\\
+  \toprule
+  Case & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Case & Result \\
+  \midrule
+  \endhead
+  Response, $n$ = 0 to 260, $W = 51$ & \port{start_tx_ack} high for one cycle, in $F + 10\,(W - r) + 2$: $F + 512$ for $n \le 2$, $F + 262$ for $n \ge 258$. \state{PREP_ACK} from $F + 1$, \port{ack_tx_flag} from $F + 2$, wait counter $k$ in $F + 1 + k$. \\
+  $n$ changes in $F - 1$ or in $F$ & The value in $F - 1$ sets the wait. \\
+  $W = 20$, $n = 260$ & $F + 32720$, the wrapped wait of \cref{tab:xpu-wlimits}. \\
+  \reg{18} = 40 for 2.4\,GHz and 60 for 5\,GHz & {}[14:0] sets the wait in band 1, [30:16] in band 3. \\
+  ACK header, driver value & A header in $P + 5650$ is accepted, one in $P + 5651$ is not. \\
+  ACK FCS, driver value & An FCS strobe in $H + 2530$ is accepted, also with \port{fcs_ok} 0. One in $H + 2531$ is not. \\
+  Block ACK FCS, driver value & An FCS strobe in $H + 4930$ is accepted, but not with \port{fcs_ok} 0. One in $H + 4931$ is not. \\*
+  \regf{17}{30:16} = 600, \regf{17}{14:0} = 20, band 3 & Header accepted until $P + 6000$, FCS until $H + 2600$. Band 1 still follows \reg{16}. \\
+  \bottomrule
+\end{longtable}
+}

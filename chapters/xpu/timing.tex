@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:xpu-timing}
 
-Cycle counts are in aclk cycles at 100\,MHz. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \hwfile{ip/xpu/src/tx_control.v} and have not been captured from a simulation. The air-time figures are not to scale.
+Cycle counts are in aclk cycles at 100\,MHz. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \hwfile{ip/xpu/src/tx_control.v} and have not been captured from a simulation. A simulation confirms the cycles of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). The air-time figures are not to scale.
 
 \subsection{Response to a received frame}
 \label{sec:xpu-timing-resp}
@@ -199,7 +199,7 @@ Sources: \hwsrcr{ip/xpu/src/xpu.v}{331}{335}, \hwsrcr{ip/xpu/src/csma_ca.v}{143}
   Block & Latency & Source \\
   \midrule
   \endhead
-  Signal level & 32 samples of averaging, plus the pipeline (open question in \cref{sec:xpu-stage-rssi}) & \hwfile{ip/xpu/src/rssi.v} \\
+  Signal level & First change $2L + 7$ cycles after the sample, settled 31 samples later. $L$ is open (\cref{sec:xpu-stage-rssi}). & \hwfile{ip/xpu/src/rssi.v} \\
   \module{iq_rssi_to_db} & 4 cycles & \hwsrcr{ip/xpu/src/iq_rssi_to_db.v}{65}{156} \\
   Header field & 1 cycle after its last byte & \hwfile{ip/xpu/src/phy_rx_parse.v} \\
   Filter decision & 3 cycles after the last needed address byte & \cref{sec:xpu-stage-filter} \\

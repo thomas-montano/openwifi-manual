@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:rxi-timing}
 
-Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \port{adc_clk}. Registered outputs change at the rising edge that updates them. The waveforms label each cycle with the rising edge that starts it. The cycle-accurate figures follow the assignments in the RTL and have not been captured from a simulation. Events from AXI DMA and the AD9361 interface have additional latency outside this core.
+Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \port{adc_clk}. Registered outputs change at the rising edge that updates them. The waveforms label each cycle with the rising edge that starts it. The cycle-accurate figures follow the assignments in the RTL and have not been captured from a simulation. A simulation confirms the packing, DMA, recovery and interrupt milestones of this section (\cref{tab:rxi-simcheck}). Events from AXI DMA and the AD9361 interface have additional latency outside this core.
 
 \subsection{Sample and AGC paths}
 \label{sec:rxi-sample-timing}
@@ -93,7 +93,7 @@ Normal operation uses start mode 5, automatic length and automatic AXI reset. Le
   Final ready-valid edge & Read pointer equals the final index. TLAST is high with TVALID and TREADY. At this edge the packet controller sees internal TLAST and returns to \state{WAIT_FOR_PKT}. & \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{63}{68}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{271} \\
   Two cycles after the final beat & The read pointer sets \sig{tx_done} one cycle after the final beat. The AXI master then returns to \state{IDLE}. & \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{120}{128}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166} \\
   AXI DMA completion & \port{s2mm_intr} rises outside the core's stream logic and restarts the interrupt delay. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{295}{303} \\*
-  Delayed interrupt & With driver settings, \port{rx_pkt_intr} pulses about 3000 cycles after the S2MM rising edge. & \cref{sec:rxi-irq} \\
+  Delayed interrupt & With driver settings, \port{rx_pkt_intr} is high for one cycle, 3002 cycles after the first cycle with \port{s2mm_intr} high. & \cref{sec:rxi-irq} \\
   \bottomrule
 \end{longtable}
 }
@@ -190,7 +190,7 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   Metadata generation & Two controller states after accepted header. & \cref{sec:rxi-packet} \\
   AXI start after filter pass & Edge detector and one \state{INIT_COUNTER} cycle, then \state{SEND_STREAM}. & \cref{tab:rxi-packet-timing} \\
   Drop or timeout recovery & Eight \state{WAIT_RST_DONE} cycles, plus the edge that enters recovery. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{275}{290} \\*
-  Delayed receive interrupt & \reg{13} times \vdef{COUNT_SCALE} aclk cycles after S2MM edge, with registered scaling. & \cref{sec:rxi-irq} \\
+  Delayed receive interrupt & \reg{13} times \vdef{COUNT_SCALE}, plus 2, aclk cycles after the first cycle with \port{s2mm_intr} high, with registered scaling. & \cref{sec:rxi-irq} \\
   \bottomrule
 \end{longtable}
 }
@@ -222,4 +222,4 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
 \end{longtable}
 }
 
-\todo{Confirm the normal, drop, timeout and backpressure timing in a top-level simulation. Drive valid headers and MPDU bytes with length residues 0 to 7, correct and wrong FCS, pass and drop decisions, TREADY stalls and S2MM completion. Check the metadata words, final-byte replacement, beat count, TLAST and interrupt pulse against \cref{tab:rxi-packet-timing,tab:rxi-packresidue,tab:rxi-irqmodes}. The repository has no such testbench (\cref{sec:rxi-tb}).}
+\Cref{tab:rxi-simcheck} gives the simulated normal, drop, timeout and backpressure cases.

@@ -254,7 +254,7 @@ The FIFO has 8192 64-bit entries. Its write enable is the source data-ready sign
 
 \stagefield{Fixed point} 15-bit delay counter and 15-bit scaled limit. The multiplication by \vdef{COUNT_SCALE} truncates to 15 bits.
 
-\stagefield{Latency} With the driver value, one pulse about 3000 aclk cycles or 30\,\textmu s after the S2MM rising edge. Alternative FCS and forced modes do not use the counter.
+\stagefield{Latency} With the driver value, one pulse 3002 aclk cycles, about 30\,\textmu s, after the first cycle with \port{s2mm_intr} high. Alternative FCS and forced modes do not use the counter.
 
 \stagefield{Throughput} One delayed pulse per S2MM rising edge, and one more after each reset and each change of \reg{13} (\cref{tab:rxi-irqmodes}). A new edge restarts the delay before the previous pulse if completions arrive faster than the configured delay.
 

@@ -160,4 +160,31 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
 \end{longtable}
 }
 
-The timing figures and milestone tables in this chapter are derived from the RTL. Resolving their open questions requires a new packet-path and DMA testbench, as specified in \cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure,sec:rxi-budgets}. No current testbench checks metadata, final-byte replacement, automatic length, TLAST, filter recovery or interrupt delay.
+\paragraph{Packet path and DMA timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms \cref{tab:rxi-dma-header,tab:rxi-dma-payload,tab:rxi-packresidue,tab:rxi-packet-timing,tab:rxi-irqmodes} and the drop and timeout sequences of \cref{sec:rxi-drop,sec:rxi-timeout} (\cref{tab:rxi-simcheck}). It uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{335}, \drvsrcr{sdr.c}{1720}{1722}). It drives the receiver outputs as \module{openofdm_rx} times them, the filter decision of \module{xpu}, and an S2MM model that raises \port{s2mm_intr} 40 cycles after the final beat. The DMA FIFO and the other XPM macros are behavioral models. Models with different FWFT and count latencies give the same results, except for the time from the last payload word to the final beat, which grows with the FWFT latency. The sample and AGC paths and the behavior at FIFO full are not covered (\cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure}).
+
+\Needspace{34\baselineskip}% keep the result table together
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \caption[Simulated packet path and DMA timing]{Simulated packet path and DMA timing. Edges and cycles as in \cref{sec:rxi-timing}. $Z$ is the edge of the final beat, $W$ the edge that writes \reg{13}.}\label{tab:rxi-simcheck}\\
+  \toprule
+  Case & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Case & Result \\
+  \midrule
+  \endhead
+  Lengths 24 to 31, 100, 1700 and 14, correct and wrong FCS & $\lceil\mathit{pkt\_len}/8\rceil+2$ beats, TLAST with the last one only. Words as in \cref{tab:rxi-dma-header,tab:rxi-dma-payload}. One word strobe after the FCS strobe, in $F+1$ for a length divisible by 8 and in $F+2$ otherwise. \\
+  Pass after byte 16, after byte 9 for 14 bytes, or 5 cycles after the FCS strobe & Edges $H$ to $P+2$ as in \cref{tab:rxi-packet-timing}. \state{WAIT_FOR_PKT} at $Z$, \sig{tx_done} at $Z+1$, AXI master in \state{IDLE} at $Z+2$. \\
+  TREADY low in about one cycle of three & The same beats and words. \\
+  Drop, \regf{5}{16} = 1 & No sequence step, no start, no beat, \sig{m_axis_rst} for 8 cycles. \\
+  Drop, \regf{5}{16} = 0 & The TSF word, the metadata word and the 2 payload words written before the decision stay in the FIFO. The next packet, 24 bytes, sends 5 beats that start with them. \\
+  Timeout in \state{WAIT_FILTER_FLAG}, \regf{12}{12:0} = 5 and 7000 & \sig{m_axis_rst} one edge after the counter reaches the top plus 1, 700056 cycles after entry for 7000. One cycle of TLAST without TVALID, no beat, 8 cycles of reset. \\
+  Timeout in \state{WAIT_DMA_TLAST}, TREADY low & One cycle of TLAST with TVALID high and TREADY low, so no beat ends the transfer. \\
+  Delayed interrupt, \reg{13} = 300 & \port{rx_pkt_intr} high for one cycle, 3002 cycles after the first cycle with \port{s2mm_intr} high. A second S2MM edge 1003 cycles after the first gives one pulse, 3002 cycles after the second. \\
+  FCS and forced modes & The pulse is in the cycle of \port{fcs_in_strobe}. With \regf{5}{3} = 0 it needs \port{fcs_ok} 1. \regf{2}{8} = 1 forces the level of \regf{2}{0}. \\
+  Reset of the controller by \regf{0}{8} & One pulse 3001 cycles after the first cycle without reset. \\*
+  \reg{13} from 300 to 400, then to 100 & One pulse in cycle $W+1002$, then one in $W+29770$, after the counter wraps. \\
+  \bottomrule
+\end{longtable}
+}
