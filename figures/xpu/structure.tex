@@ -25,7 +25,7 @@
 \node[aux] (slice) at (13.5,-1.9) {\textbf{11} Time slices\\\texttt{time\_slice\_gen.v}};
 
 % inputs from the left
-\draw[arr] (-0.2,3.3) -- node[lab,above=1pt]{I/Q, gain} (rssi.west);
+\draw[arr] (-0.2,3.3) -- node[lab,above=1pt]{IQ, gain} (rssi.west);
 \draw[arr] (-0.2,1.6) -- node[lab,above=1pt]{bytes,\\header,\\FCS} (parse.west);
 \draw[arr] (filt.west) -- node[lab,below=1pt]{drop\\decision to\\\texttt{rx\_intf}} (-0.2,-0.1);
 \draw[arr] (-0.2,-1.9) -- node[lab,above=1pt]{AXI4-Lite} (axi.west);

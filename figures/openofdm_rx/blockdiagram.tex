@@ -97,8 +97,8 @@
 % Outputs cross the core outline and terminate clear of it.
 \foreach \y in {6.10,5.05,4.00,2.95,1.90} {\draw[arr] (8.95,\y) -- (9.50,\y);}
 \node[outl] at (9.60,6.10) {\textbf{Status:} receive state and preamble flags};
-\node[outl] at (9.60,5.05) {\textbf{Header:} valid flags, rate, length and HT mode};
-\node[outl] at (9.60,4.00) {\textbf{Bytes:} decoded stream, byte count and FCS result};
+\node[outl] at (9.60,5.05) {\textbf{Header:} valid flags, rate, length, and HT mode};
+\node[outl] at (9.60,4.00) {\textbf{Bytes:} decoded stream, byte count, and FCS result};
 \node[outl] at (9.60,2.95) {\textbf{Side channel:}\\CSI, equalized constellation\\and CFO estimate};
 \node[outl] at (9.60,1.90) {\textbf{PHY length:} symbol count and final-symbol bits};
 \node[font=\scriptsize,anchor=north] at (4.47,-0.12) {solid: samples and bytes, dashed: control, rst*: not PHY length or state history};

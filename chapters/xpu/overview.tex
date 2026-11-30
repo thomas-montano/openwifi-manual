@@ -2,19 +2,19 @@
 \section{Overview}
 \label{sec:xpu-overview}
 
-\texttt{xpu} is the low MAC of openwifi. It does the work that must happen within microseconds of an event on the air, which the Linux driver and \texttt{mac80211} cannot do in time. It measures the received signal level, parses the MAC header of each received frame, decides which frames reach the processor, decides when the channel is idle, runs the 802.11 DCF backoff, answers received frames with ACK, CTS or Block ACK a fixed time after their FCS, waits for the ACK of its own frames and starts retransmissions, and keeps the 64-bit TSF timer.
+\texttt{xpu} is the low MAC of openwifi. It does the work that must happen within microseconds of an event on the air, which the Linux driver and \texttt{mac80211} cannot do in time. The core measures the received signal level, parses the MAC header of each received frame, and decides which frames reach the processor. To share the channel, it decides when the channel is idle and runs the 802.11 DCF backoff. \texttt{xpu} answers received frames with ACK, CTS, or Block ACK a fixed time after their FCS. For its own frames, it waits for the ACK and starts retransmissions. The core also keeps the 64-bit TSF timer.
 
-The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AGC gain from \module{rx_intf}, and on status signals of the transmit path (\module{tx_intf} and \module{openofdm_tx}). It does not touch the decoded bytes on their way to the processor. It only tells \module{rx_intf} whether to drop a frame. The driver configures it through 27 writable AXI4-Lite registers. Five more are read-only (\cref{sec:xpu-regs}).
+The core works on the outputs of \module{openofdm_rx}, on the IQ samples and AGC gain from \module{rx_intf}, and on status signals of the transmit path (\module{tx_intf} and \module{openofdm_tx}). It does not touch the decoded bytes on their way to the processor and only tells \module{rx_intf} whether to drop a frame. The driver configures the core through 27 writable AXI4-Lite registers, and five more are read-only (\cref{sec:xpu-regs}).
 
 \subsection{Functions}
 \label{sec:xpu-modes}
 
 \begin{itemize}
-  \item \textbf{Signal level:} \port{rssi_half_db} in 0.5\,dB steps from the I/Q amplitude and the AD9361 gain, once per sample (\hwsrc{ip/xpu/src/rssi.v}{103}). It gates the packet detector of \module{openofdm_rx} and drives the clear channel assessment (\cref{sec:xpu-stage-rssi}).
-  \item \textbf{MAC header parsing:} Frame control, duration, three addresses, sequence control, QoS control and the Block ACK fields, taken from the receiver byte stream by \port[orx]{byte_count} (\cref{sec:xpu-stage-parse}).
+  \item \textbf{Signal level:} \port{rssi_half_db} in 0.5\,dB steps from the IQ amplitude and the AD9361 gain, once per sample (\hwsrc{ip/xpu/src/rssi.v}{103}). It gates the packet detector of \module{openofdm_rx} and drives the clear channel assessment (\cref{sec:xpu-stage-rssi}).
+  \item \textbf{MAC header parsing:} Frame control, duration, three addresses, sequence control, QoS control, and the Block ACK fields, taken from the receiver byte stream by \port[orx]{byte_count} (\cref{sec:xpu-stage-parse}).
   \item \textbf{Frame filtering:} Drops frames before DMA according to the \texttt{mac80211} filter flags (\cref{sec:xpu-stage-filter}).
-  \item \textbf{Clear channel assessment and NAV:} Physical carrier sense from the signal level, the receiver state and the transmit activity, and virtual carrier sense from the Duration field (\cref{sec:xpu-stage-cca}, \cref{sec:xpu-stage-nav}).
-  \item \textbf{DCF backoff:} DIFS, EIFS, slot time and a random backoff with a contention window per transmit queue (\cref{sec:xpu-stage-backoff}).
+  \item \textbf{Clear channel assessment and NAV:} Physical carrier sense from the signal level, the receiver state, and the transmit activity, and virtual carrier sense from the Duration field (\cref{sec:xpu-stage-cca}, \cref{sec:xpu-stage-nav}).
+  \item \textbf{DCF backoff:} DIFS, EIFS, slot time, and a random backoff with a contention window per transmit queue (\cref{sec:xpu-stage-backoff}).
   \item \textbf{Responses:} ACK, CTS to an RTS, and Block ACK after an A-MPDU or a Block ACK Request, started a fixed time after \port[orx]{fcs_out_strobe} (\cref{sec:xpu-stage-txctl}, \cref{sec:xpu-timing-resp}).
   \item \textbf{ACK reception and retransmission:} After each transmitted frame that needs an ACK, a timeout on the header and on the FCS of the ACK, then a retransmission through the backoff (\cref{sec:xpu-timing-ackrx}).
   \item \textbf{Transmit tracking:} Baseband and RF activity of each transmission, the receive mute during transmission, and the TX LO switching of the AD9361 over SPI (\cref{sec:xpu-stage-txon}, \cref{sec:xpu-stage-spi}).
@@ -25,10 +25,10 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
 \label{sec:xpu-limits}
 
 \begin{itemize}
-  \item \textbf{Fixed response rate:} ACK, CTS and Block ACK go out at the rate in \regf{26}{19:16}, which the driver sets to 6\,Mb/s, whatever the rate of the frame they answer (\hwsrc{ip/xpu/src/tx_control.v}{259}, \drvsrc[driver/xpu/]{xpu.c}{330}). The Duration field of a CTS or a fragment ACK subtracts the air time of a 14-byte frame at 6\,Mb/s, 44\,\textmu s, in every case (\hwsrc{ip/xpu/src/tx_control.v}{262}).
+  \item \textbf{Fixed response rate:} ACK, CTS, and Block ACK go out at the rate in \regf{26}{19:16}, which the driver sets to 6\,Mb/s, whatever the rate of the frame they answer (\hwsrc{ip/xpu/src/tx_control.v}{259}, \drvsrc[driver/xpu/]{xpu.c}{330}). The Duration field of a CTS or a fragment ACK subtracts the air time of a 14-byte frame at 6\,Mb/s, 44\,\textmu s, in every case (\hwsrc{ip/xpu/src/tx_control.v}{262}).
   \item \textbf{No AIFS:} \sig{aifs} is tied to 0 and not connected (\hwsrc{ip/xpu/src/xpu.v}{384}). Every queue waits DIFS, which is SIFS plus two slots (\hwsrcr{ip/xpu/src/csma_ca.v}{143}{144}). Only the contention window differs per queue.
   \item \textbf{One response delay per band:} The SIFS wait is one register value per band, corrected by a fixed model of the receiver decoding time (\cref{sec:xpu-timing-resp}). A receiver change that alters the decoding time needs a recalibration.
-  \item \textbf{Two bands only:} Only band code 1 (2.4\,GHz) selects the 2.4\,GHz values of slot time, SIFS and the ACK timeouts. Every other code of \regf{4}{19:16} uses the 5\,GHz values (\hwsrcr{ip/xpu/src/xpu.v}{333}{343}).
+  \item \textbf{Two bands only:} Only band code 1 (2.4\,GHz) selects the 2.4\,GHz values of slot time, SIFS, and the ACK timeouts. Every other code of \regf{4}{19:16} uses the 5\,GHz values (\hwsrcr{ip/xpu/src/xpu.v}{333}{343}).
   \item \textbf{One address:} One MAC address (\reg{30}, \reg{31}) and one BSSID (\reg{28}, \reg{29}).
   \item \textbf{Filter flags:} \texttt{FIF\_FCSFAIL} and \texttt{FIF\_PLCPFAIL} are not supported (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{75}{76}). Frames with a wrong FCS reach the processor or not according to the other flags, and \module{rx_intf} marks them with the FCS result.
   \item \textbf{Block ACK:} One compressed 64-bit bitmap built from a 128-entry history indexed by bits [6:0] of the sequence number (\hwsrc{ip/xpu/src/tx_control.v}{132}, \hwsrc{ip/xpu/src/tx_control.v}{319}).
@@ -44,7 +44,7 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
   Area & Check & Details \\
   \midrule
   \endhead
-  Configuration & Write working values to \reg{5}, \reg{7}, \reg{16}, \reg{17}, \reg{18} and \reg{27} after reset. & \cref{sec:xpu-init} \\
+  Configuration & Write working values to \reg{5}, \reg{7}, \reg{16}, \reg{17}, \reg{18}, and \reg{27} after reset. & \cref{sec:xpu-init} \\
   Configuration & \regf{11}{4} stops ACK and CTS, but not Block ACK. & \hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{351} \\
   Configuration & Keep \regf{5}{15:8} below one slot. & \cref{reg:xpu-5} \\
   Response timing & Keep $W$ in \reg{18} at 32 or more. Recalibrate it after any latency change in the receive or transmit path. & \cref{tab:xpu-wlimits}, \cref{sec:xpu-ackmeasure} \\
@@ -95,9 +95,9 @@ The core works on the outputs of \module{openofdm_rx}, on the I/Q samples and AG
   \module{tx_intf} & In: \port*{phy_tx_start}, \port*{bram_addr} (\sigfmt{bram_addr_to_xpu}), \port*{cts_toself_bb_is_ongoing}, \port*{cts_toself_rf_is_ongoing}, \port*{douta}, \port*{high_trigger}, \port*{quit_retrans}, \port*{reset_backoff}, \port*{tx_iq_fifo_empty}, \port*{tx_pkt_need_ack}, \port*{tx_pkt_retrans_limit}, \port*{tx_queue_idx} (\sigfmt{tx_queue_idx_to_xpu}), \port*{tx_ht_aggr} (\sigfmt{use_ht_aggr}). Out: \port*{ack_tx_flag}, \port*{addra}, \port*{wea}, \port*{dina} (to the \sigfmt{*_from_xpu} ports), \port*{backoff_done}, \port*{band}, \port*{channel}, \port*{cw}, \port*{mac_addr}, \port*{num_slot_random}, \port*{retrans_in_progress}, \port*{slice_en}, \port*{start_retrans}, \port*{start_tx_ack}, \port*{tsf_pulse_1M}, \port*{tsf_runtime_val}, \port*{tx_bb_is_ongoing}, \port*{tx_control_state_idle}, \port*{tx_status}, \port*{tx_try_complete}. \\
   \module{openofdm_tx} & In: \port*{phy_tx_started}, \port*{phy_tx_done}. \\
   \module{side_ch} & Out: \port*{FC_DI}, \port*{FC_DI_valid}, \port*{addr1} to \port*{addr3} with their valid flags, \port*{pkt_for_me}, \port*{ch_idle_final}, \port*{block_rx_dma_to_ps}, \port*{block_rx_dma_to_ps_valid}, \port*{retrans_in_progress}, \port*{rssi_half_db}, \port*{tsf_runtime_val}, \port*{tx_bb_is_ongoing}, \port*{tx_rf_is_ongoing}, \port*{tx_control_state}. \\
-  Processing system & \port*{ps_clk} is \sigfmt{FCLK_CLK0} of \sigfmt{sys_ps7} (\texttt{zed\_fmcs2}) or \sigfmt{pl_clk0} of \sigfmt{sys_ps8} (\texttt{zcu102\_fmcs2}). \port*{spi0_sclk}, \port*{spi0_mosi} and \port*{spi0_csn} come from SPI 0 of the processing system. \sigfmt{s00_axi} is on \sigfmt{axi_interconnect_1/M06_AXI}. \\
-  AD9361 SPI pins & \port*{spi_sclk}, \port*{spi_mosi} and \port*{spi_csn}, through the \sigfmt{openwifi_ip} ports \sigfmt{spi0_clk_o}, \sigfmt{spi0_sdo_o} and \sigfmt{spi0_csn_0_o}. \\*
-  LEDs & \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}: \port*{demod_is_ongoing_led} to \sigfmt{led3}. \texttt{adrv9361z7035}: \port*{cycle_start0_led}, \port*{phy_tx_started_led} and \port*{sig_valid_led} to \sigfmt{led0} to \sigfmt{led2}. Other boards leave all four open. \\
+  Processing system & \port*{ps_clk} is \sigfmt{FCLK_CLK0} of \sigfmt{sys_ps7} (\texttt{zed\_fmcs2}) or \sigfmt{pl_clk0} of \sigfmt{sys_ps8} (\texttt{zcu102\_fmcs2}). \port*{spi0_sclk}, \port*{spi0_mosi}, and \port*{spi0_csn} come from SPI 0 of the processing system. \sigfmt{s00_axi} is on \sigfmt{axi_interconnect_1/M06_AXI}. \\
+  AD9361 SPI pins & \port*{spi_sclk}, \port*{spi_mosi}, and \port*{spi_csn}, through the \sigfmt{openwifi_ip} ports \sigfmt{spi0_clk_o}, \sigfmt{spi0_sdo_o}, and \sigfmt{spi0_csn_0_o}. \\*
+  LEDs & \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}: \port*{demod_is_ongoing_led} to \sigfmt{led3}. \texttt{adrv9361z7035}: \port*{cycle_start0_led}, \port*{phy_tx_started_led}, and \port*{sig_valid_led} to \sigfmt{led0} to \sigfmt{led2}. Other boards leave all four open. \\
   \bottomrule
 \end{longtable}
 }

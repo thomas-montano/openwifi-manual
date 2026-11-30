@@ -100,7 +100,7 @@ cd boards/zed_fmcs2
 
 \begin{enumerate}
   \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/xpu_pre_def.v} with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define XPU\_<DEF>} per argument after \texttt{xpu} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}).
-  \item \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with \sigfmt{NUM_CLK_PER_US} = 100 and \file{spi_command.v} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{67}), and copies them, the git revision and \file{ip_config/xpu_pre_def.v} into \file{ip/xpu/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}).
+  \item \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with \sigfmt{NUM_CLK_PER_US} = 100 and \file{spi_command.v} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{67}), and copies them, the git revision, and \file{ip_config/xpu_pre_def.v} into \file{ip/xpu/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}).
   \item \hwfile{boards/package_ip_complex.tcl} sources \file{xpu.tcl} with the board name as its only argument and packages the project as \texttt{user.org:user:xpu:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{xpu.tcl} rewrites \file{clock_speed.v} with its default of 100 and appends to the fresh copy of \file{xpu_pre_def.v}, so the board name is defined twice there.
 \end{enumerate}
 
@@ -125,7 +125,7 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:xpu-resources}
 
-No synthesis or implementation results are recorded. \todo{Measure resource use and worst negative slack of \texttt{xpu} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs and worst negative slack.}
+No synthesis or implementation results are recorded. \todo{Measure resource use and worst negative slack of \texttt{xpu} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack.}
 
 \subsection{Testbenches}
 \label{sec:xpu-tb}
@@ -151,12 +151,12 @@ There is no testbench for \module{xpu} as a whole. The simulation top of the pro
 
 The Tcl script in each test folder creates the project of the test in that folder, with the testbench as simulation top (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{354}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{239}). It does not run the simulation.
 
-\paragraph{Response and ACK timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms the milestones of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). It uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/xpu/]{xpu.c}{285}{400}, \drvsrc{sdr.c}{265}, \drvsrc{sdr.c}{1918}), in band 1 and band 3. It drives the receiver outputs of \module{openofdm_rx} for a data frame addressed to \reg{30} and \reg{31}, and the transmitter inputs of a frame that needs an ACK. The XPM macros of the level path and of \module{spi_module} are replaced by behavioral models. They reach \module{tx_control} only through \sig{backoff_done}, which the response and ACK states do not use, and FIFO models with different count latencies give the same results.
+\paragraph{Response and ACK timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms the milestones of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/xpu/]{xpu.c}{285}{400}, \drvsrc{sdr.c}{265}, \drvsrc{sdr.c}{1918}), in band 1 and band 3. The testbench drives the receiver outputs of \module{openofdm_rx} for a data frame addressed to \reg{30} and \reg{31}, and the transmitter inputs of a frame that needs an ACK. The XPM macros of the level path and of \module{spi_module} are replaced by behavioral models. They reach \module{tx_control} only through \sig{backoff_done}, which the response and ACK states do not use. FIFO models with different count latencies give the same results.
 
 \Needspace{22\baselineskip}% keep the result table together
 {\small
 \begin{longtable}{@{}L{0.32}L{0.68}@{}}
-  \caption[Simulated response and ACK timing]{Simulated response and ACK timing. $F$ is the cycle of \port{fcs_in_strobe}, $P$ the cycle of \sig{pulse_tx_bb_end} and $H$ the cycle of the header strobe of the ACK.}\label{tab:xpu-simcheck}\\
+  \caption[Simulated response and ACK timing]{Simulated response and ACK timing. $F$ is the cycle of \port{fcs_in_strobe}, $P$ the cycle of \sig{pulse_tx_bb_end}, and $H$ the cycle of the header strobe of the ACK.}\label{tab:xpu-simcheck}\\
   \toprule
   Case & Result \\
   \midrule

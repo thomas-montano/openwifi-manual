@@ -17,9 +17,9 @@
 \node[ext] (dma) at (7.5,-3.75) {AXI DMA\\S2MM};
 
 % sample sources
-\draw[arr] (adc.east) -- node[lab,above=1pt]{64-bit I/Q, valid,\\clock, reset, AGC} (rxi.west |- adc.east);
-\draw[arr] (txi.east) -- node[lab,above=1pt]{TX I/Q loopback} (rxi.west |- txi.east);
-% receiver, low MAC and side channel
+\draw[arr] (adc.east) -- node[lab,above=1pt]{64-bit IQ, valid,\\clock, reset, AGC} (rxi.west |- adc.east);
+\draw[arr] (txi.east) -- node[lab,above=1pt]{TX IQ loopback} (rxi.west |- txi.east);
+% receiver, low MAC, and side channel
 \draw[arr] (rxi.east |- 0,2.05) -- node[lab,above=1pt]{sample 0, strobe} (orx.west |- 0,2.05);
 \draw[arr] (orx.west |- 0,1.55) -- node[lab,below=1pt]{header, bytes, FCS, CFO} (rxi.east |- 0,1.55);
 \draw[arr] (rxi.east |- 0,0.25) -- node[lab,above=1pt]{samples, AGC} (xpu.west |- 0,0.25);

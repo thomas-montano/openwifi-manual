@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:rxi-timing}
 
-Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \port{adc_clk}. Registered outputs change at the rising edge that updates them. The waveforms label each cycle with the rising edge that starts it. The cycle-accurate figures follow the assignments in the RTL and have not been captured from a simulation. A simulation confirms the packing, DMA, recovery and interrupt milestones of this section (\cref{tab:rxi-simcheck}). Events from AXI DMA and the AD9361 interface have additional latency outside this core.
+Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \port{adc_clk}. Registered outputs change at the rising edge that updates them. The waveforms label each cycle with the rising edge that starts it. The cycle-accurate figures follow the assignments in the RTL and have not been captured from a simulation. A simulation confirms the packing, DMA, recovery, and interrupt milestones of this section (\cref{tab:rxi-simcheck}). Events from AXI DMA and the AD9361 interface have additional latency outside this core.
 
 \subsection{Sample and AGC paths}
 \label{sec:rxi-sample-timing}
@@ -69,7 +69,7 @@ Let $B$ be the cycle of the last MPDU byte strobe and $F=B+2$ the cycle of \port
 \subsection{Normal packet DMA}
 \label{sec:rxi-packet}
 
-Normal operation uses start mode 5, automatic length and automatic AXI reset. Let $H$ be the edge at which \state{WAIT_FOR_PKT} accepts \sig{sig_valid}, and $P$ a later edge at which \state{WAIT_FILTER_FLAG} accepts a pass decision. The metadata words enter the DMA FIFO before the AXI master starts, so the transfer can begin with data already available.
+Normal operation uses start mode 5, automatic length, and automatic AXI reset. Let $H$ be the edge at which \state{WAIT_FOR_PKT} accepts \sig{sig_valid}, and $P$ a later edge at which \state{WAIT_FILTER_FLAG} accepts a pass decision. The metadata words enter the DMA FIFO before the AXI master starts, so the transfer can begin with data already available.
 
 {\small
 \begin{longtable}{@{}L{0.15}L{0.57}L{0.28}@{}}
@@ -86,7 +86,7 @@ Normal operation uses start mode 5, automatic length and automatic AXI reset. Le
   $H+1$ & \sigfmt{HEADER0} loads the TSF word and sets data ready. State becomes \sigfmt{HEADER1}. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{198}{209} \\
   $H+2$ & TSF word is accepted by the FIFO. \sigfmt{HEADER1} loads the metadata word. State becomes \state{WAIT_FILTER_FLAG}. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{211}{222} \\
   $H+3$ & Metadata word is accepted by the FIFO. Packed data are forwarded while the controller waits. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{224}{254} \\
-  $P$ & Pass decision increments the packet sequence, asserts internal start and enters \state{WAIT_DMA_TLAST}. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{237}{241} \\
+  $P$ & Pass decision increments the packet sequence, asserts internal start, and enters \state{WAIT_DMA_TLAST}. & \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{237}{241} \\
   $P+1$ & AXI-master start edge is detected. Read pointer resets and state becomes \state{INIT_COUNTER}. & \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{70}{85}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{98}{106} \\
   $P+2$ & State becomes \state{SEND_STREAM}. TVALID can be high after this edge if the FIFO is nonempty. & \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{108}{119} \\
   Next ready-valid edge & First AXI beat is accepted and the read pointer advances. Later stalls hold both pointer and FIFO data. & \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166} \\
@@ -110,7 +110,7 @@ Direct start modes bypass the metadata output mux. Their start event replaces $P
 \subsection{Filter drop and recovery}
 \label{sec:rxi-drop}
 
-A filter drop in \state{WAIT_FILTER_FLAG} does not increment the sequence and does not assert internal start. It asserts \sig{m_axis_rst} and enters \state{WAIT_RST_DONE}. With \regf{5}{16}=1, this resets the AXI master and FIFO, discarding metadata and any buffered payload. The controller counts \sig{rst_count} from 0 through 7, clears the reset request at the final count and returns to \state{WAIT_FOR_PKT} (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{242}{246}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{275}{290}).
+A filter drop in \state{WAIT_FILTER_FLAG} does not increment the sequence and does not assert internal start. It asserts \sig{m_axis_rst} and enters \state{WAIT_RST_DONE}. With \regf{5}{16}=1, this resets the AXI master and FIFO, discarding metadata and any buffered payload. The controller counts \sig{rst_count} from 0 through 7, clears the reset request at the final count, and returns to \state{WAIT_FOR_PKT} (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{242}{246}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{275}{290}).
 
 If automatic reset is disabled, the eight-cycle controller sequence still runs but the AXI master and FIFO are not reset by this request. Buffered words and AXI state can then survive into the next packet. Normal driver configuration keeps automatic reset enabled.
 
@@ -135,7 +135,7 @@ The automatic TLAST is one cycle of \port*{m00_axis_tlast} with no TVALID of its
 
 TREADY low prevents a FIFO read and holds the read pointer. TVALID can remain high and TDATA remains the FWFT head. Once TREADY returns, transfer resumes from the same word. The byte packer and metadata controller do not see this stall. Their FIFO write enables continue independently of \sig{FULL}, and neither full nor overflow reaches logic that can stop or restart a packet (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{196}{222}).
 
-A short stall only delays output while FIFO occupancy grows. A stall long enough to fill the FIFO has no core-level recovery or error report. \todo{Behavior at and near DMA FIFO full under sustained TREADY backpressure. Drive a top-level simulation with continuous receiver bytes and TREADY low, record write count, full, overflow and output words, and determine whether a new full flag or producer stall is required for a changed core.}
+A short stall only delays output while FIFO occupancy grows. A stall long enough to fill the FIFO has no core-level recovery or error report. \todo{Behavior at and near DMA FIFO full under sustained TREADY backpressure. Drive a top-level simulation with continuous receiver bytes and TREADY low, and record write count, full, overflow, and output words. Then determine whether a new full flag or producer stall is required for a changed core.}
 
 \subsection{Receive interrupt timing}
 \label{sec:rxi-irq}
@@ -181,8 +181,8 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   \midrule
   \endhead
   Antenna or mute CDC & Registered source plus four \port{adc_clk} destination stages. & \hwsrcr{ip/rx_intf/src/rx_intf.v}{270}{298} \\
-  ADC receiving path & ADC shift register, two aclk data stages and valid edge detection. Absolute range open. & \cref{sec:rxi-stage-adc} \\
-  Active I/Q delivery & Combinational. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59} \\
+  ADC receiving path & ADC shift register, two aclk data stages, and valid edge detection. Absolute range open. & \cref{sec:rxi-stage-adc} \\
+  Active IQ delivery & Combinational. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59} \\
   Raw AGC & Async FIFO with two CDC stages and read latency 1. & \hwfile{ip/rx_intf/src/gpio_status_rf_to_bb.v} \\
   Filtered AGC & Raw path plus 32-sample average pipeline. Absolute value open. & \cref{sec:rxi-stage-agc} \\
   Complete final word & Word strobe one cycle after the FCS strobe, for a length divisible by 8. & \cref{sec:rxi-pack-timing} \\
@@ -209,7 +209,7 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   Budget & Available & Used & Margin or limit \\
   \midrule
   \endhead
-  Receiver sample & 5 aclk cycles at 100\,MHz and 20\,Msps. & Active I/Q source selection is combinational. The ADC transfer produces one valid per two ADC valid events. & Receiver requires at least this spacing. No core check enforces it. \\
+  Receiver sample & 5 aclk cycles at 100\,MHz and 20\,Msps. & Active IQ source selection is combinational. The ADC transfer produces one valid per two ADC valid events. & Receiver requires at least this spacing. No core check enforces it. \\
   Byte packing & Up to one byte per cycle from the receiver. & One byte per cycle and one 64-bit word per eight bytes. & One output-word opportunity per cycle, ample for sustained byte input. \\
   AXI output & One 64-bit beat per aclk cycle when TREADY is high. & $B$ accepted beats for a $B$-beat packet, plus start sequence. & TREADY stalls extend the transfer and consume FIFO space. \\
   DMA FIFO & 8192 words. & A 1700-byte frame needs 215 words including metadata and padding. & 7977 words before other queued data. No full handling at the producer. \\
@@ -222,4 +222,4 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
 \end{longtable}
 }
 
-\Cref{tab:rxi-simcheck} gives the simulated normal, drop, timeout and backpressure cases.
+\Cref{tab:rxi-simcheck} gives the simulated normal, drop, timeout, and backpressure cases.

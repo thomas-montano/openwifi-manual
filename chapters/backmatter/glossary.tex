@@ -4,7 +4,7 @@
 
 \begin{description}[style=nextline,leftmargin=2.2em,itemsep=2pt]
   \item[aclk] The main clock of a core. In \sigfmt{openofdm_rx} and \texttt{xpu} it is \sigfmt{s00_axi_aclk}, in \sigfmt{rx_intf} it is \sigfmt{m00_axis_aclk}.
-  \item[AGC] Automatic gain control, the receive gain that the AD9361 sets by itself. \texttt{xpu} subtracts it from the I/Q level to get the signal level.
+  \item[AGC] Automatic gain control, the receive gain that the AD9361 sets by itself. \texttt{xpu} subtracts it from the IQ level to get the signal level.
   \item[A-MPDU] Aggregate MPDU. Several MPDUs in one PSDU, each preceded by a 4-byte delimiter and padded to a 4-byte boundary.
   \item[AXI4-Lite] The register bus between the processor and the cores. Single-beat reads and writes.
   \item[AXI4-Stream] The streaming bus between the cores and AXI DMA. Data advance when valid and ready are high together, and TLAST marks the final beat.
@@ -22,7 +22,7 @@
   \item[CSI] Channel state information. Here the channel estimate $H[k]$ per subcarrier.
   \item[CW] Contention window. The random backoff is a number of slots from 0 to CW.
   \item[DCF] Distributed coordination function, the 802.11 channel access by CSMA/CA with random backoff.
-  \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8 and the signature 0x4E.
+  \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8, and the signature 0x4E.
   \item[DIFS] DCF interframe space, SIFS plus two slots. A station waits for DIFS before it accesses an idle channel.
   \item[EIFS] Extended interframe space, used instead of DIFS after a frame with a wrong FCS.
   \item[ERP] Extended rate PHY, the 802.11g OFDM PHY in the 2.4\,GHz band.
@@ -31,10 +31,10 @@
   \item[GI] Guard interval, the cyclic prefix of an OFDM symbol: 16 samples, or 8 with short GI.
   \item[HT] High throughput, the 802.11n PHY. \sigfmt{openofdm_rx} decodes the mixed format only.
   \item[HT-LTF, HT-STF] HT long and short training fields, after the HT-SIG.
-  \item[HT-SIG] HT signal field, two OFDM symbols with MCS, length and flags, protected by a CRC-8.
+  \item[HT-SIG] HT signal field, two OFDM symbols with MCS, length, and flags, protected by a CRC-8.
   \item[ILA] Integrated Logic Analyzer, the Xilinx on-chip logic analyzer.
   \item[L-LTF, L-STF] Legacy long and short training fields of the preamble. The L-STF is ten repetitions of 16 samples, the L-LTF two repetitions of 64 samples after a 32-sample prefix.
-  \item[L-SIG] Legacy signal field: RATE, LENGTH, parity and tail.
+  \item[L-SIG] Legacy signal field: RATE, LENGTH, parity, and tail.
   \item[LDPC] Low-density parity-check code, an optional 802.11n code. Not supported by \sigfmt{openofdm_rx}.
   \item[LFSR] Linear feedback shift register, here the random number source of the backoff.
   \item[LLR] Log-likelihood ratio of a coded bit.
@@ -54,8 +54,8 @@
   \item[\sigfmt{rx_intf}] The openwifi core that brings ADC samples to \sigfmt{openofdm_rx} and takes the decoded bytes to the processor by DMA (\cref{ch:rx_intf}).
   \item[S2MM] Stream to memory-mapped, the AXI DMA channel that writes an AXI4-Stream into processor memory. \sigfmt{rx_intf} feeds it with the received frames.
   \item[SERVICE] The first 16 bits of the data field, used to seed the descrambler. \sigfmt{openofdm_rx} removes them.
-  \item[\sigfmt{side_ch}] The openwifi side channel core. It collects CSI, equalizer output and other receiver data for user space.
-  \item[SIFS] Short interframe space, the gap between a frame and its ACK, CTS or Block ACK: 16\,\textmu s after the last OFDM symbol in both bands.
+  \item[\sigfmt{side_ch}] The openwifi side channel core. It collects CSI, equalizer output, and other receiver data for user space.
+  \item[SIFS] Short interframe space, the gap between a frame and its ACK, CTS, or Block ACK: 16\,\textmu s after the last OFDM symbol in both bands.
   \item[signal extension] A 6\,\textmu s period of no transmission after each ERP-OFDM frame at 2.4\,GHz, which makes its SIFS end 16\,\textmu s after the last symbol.
   \item[slot] The unit of the random backoff, 9\,\textmu s, or 20\,\textmu s at 2.4\,GHz without short slot.
   \item[STBC] Space-time block coding. Not supported by \sigfmt{openofdm_rx}.

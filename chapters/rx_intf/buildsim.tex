@@ -20,15 +20,15 @@ Paths are relative to \file{ip/rx_intf} of openwifi-hw.
   \endhead
   \file{src/rx_intf.v} & Top level and all instances. \\
   \file{src/rx_intf_s_axi.v} & AXI4-Lite register file. \\
-  \file{src/adc_intf.v}, \file{src/rx_iq_intf.v} & ADC clock transfer and active combinational I/Q delivery. \\
+  \file{src/adc_intf.v}, \file{src/rx_iq_intf.v} & ADC clock transfer and active combinational IQ delivery. \\
   \file{src/gpio_status_rf_to_bb.v}, \file{src/mv_avg_dual_ch.v} & AGC asynchronous FIFO and moving average. \\
   \file{src/byte_to_word_fcs_sn_insert.v} & Frame byte packing and final-byte replacement. \\
-  \file{src/rx_intf_pl_to_m_axis.v}, \file{src/rx_intf_m_axis.v} & Metadata and filter controller, AXI4-Stream master and DMA FIFO. \\
+  \file{src/rx_intf_pl_to_m_axis.v}, \file{src/rx_intf_m_axis.v} & Metadata and filter controller, AXI4-Stream master, and DMA FIFO. \\
   \file{src/edge_to_flip.v} & FCS LED toggle. \\
   \file{src/mv_avg.v} & Not instantiated and not in the project source list. Only the dual-channel helper is used (\hwsrcr{ip/rx_intf/rx_intf.tcl}{234}{245}). \\
   \hwfile{ip/rx_intf/rx_intf.tcl} & Standalone project creation and generated include files. \\
   \file{unit_test/adc_intf/} & ADC-interface unit test and project script (\cref{sec:rxi-tb}). \\*
-  \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board macros, board list and project wrapper. \\
+  \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board macros, board list, and project wrapper. \\
   \bottomrule
 \end{longtable}
 }
@@ -102,7 +102,7 @@ cd boards/zed_fmcs2
 ../create_ip_repo.sh $XILINX_DIR rx_intf ENABLE_DBG
 \end{lstlisting}
 
-\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/rx_intf_pre_def.v} with the board and one \texttt{\textasciigrave define RX\_INTF\_<DEF>} per argument after \texttt{rx\_intf} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with 100 and copies it, \file{board_def.v} and the pre-definition file into \file{ip/rx_intf/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{53}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{92}). \hwfile{boards/package_ip_complex.tcl} then sources \file{rx_intf.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:rx_intf:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). The standalone script appends the board name to the fresh copied pre-definition file, so that file defines the board twice.
+\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/rx_intf_pre_def.v} with the board and one \texttt{\textasciigrave define RX\_INTF\_<DEF>} per argument after \texttt{rx\_intf} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with 100 and copies it, \file{board_def.v}, and the pre-definition file into \file{ip/rx_intf/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{53}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{92}). \hwfile{boards/package_ip_complex.tcl} then sources \file{rx_intf.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:rx_intf:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). The standalone script appends the board name to the fresh copied pre-definition file, so that file defines the board twice.
 
 \subsection{Sub-IP}
 \label{sec:rxi-subip}
@@ -131,7 +131,7 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:rxi-resources}
 
-No synthesis or implementation results are recorded. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}), so board-level results are also needed to judge clock-domain constraints. \todo{Measure resource use and worst negative slack of \sigfmt{rx_intf} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, record the board, tool version, LUTs, flip-flops, BRAM, DSPs and worst negative slack, and include the board clock and CDC constraints.}
+No synthesis or implementation results are recorded. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}), so board-level results are also needed to judge clock-domain constraints. \todo{Measure resource use and worst negative slack of \sigfmt{rx_intf} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, with the board clock and CDC constraints. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack.}
 
 \subsection{Testbenches}
 \label{sec:rxi-tb}
@@ -160,7 +160,7 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
 \end{longtable}
 }
 
-\paragraph{Packet path and DMA timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms \cref{tab:rxi-dma-header,tab:rxi-dma-payload,tab:rxi-packresidue,tab:rxi-packet-timing,tab:rxi-irqmodes} and the drop and timeout sequences of \cref{sec:rxi-drop,sec:rxi-timeout} (\cref{tab:rxi-simcheck}). It uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{335}, \drvsrcr{sdr.c}{1720}{1722}). It drives the receiver outputs as \module{openofdm_rx} times them, the filter decision of \module{xpu}, and an S2MM model that raises \port{s2mm_intr} 40 cycles after the final beat. The DMA FIFO and the other XPM macros are behavioral models. Models with different FWFT and count latencies give the same results, except for the time from the last payload word to the final beat, which grows with the FWFT latency. The sample and AGC paths and the behavior at FIFO full are not covered (\cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure}).
+\paragraph{Packet path and DMA timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms \cref{tab:rxi-dma-header,tab:rxi-dma-payload,tab:rxi-packresidue,tab:rxi-packet-timing,tab:rxi-irqmodes} and the drop and timeout sequences of \cref{sec:rxi-drop,sec:rxi-timeout} (\cref{tab:rxi-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{335}, \drvsrcr{sdr.c}{1720}{1722}). The testbench drives the filter decision of \module{xpu} and the receiver outputs as \module{openofdm_rx} times them. An S2MM model raises \port{s2mm_intr} 40 cycles after the final beat. The DMA FIFO and the other XPM macros are behavioral models. Models with different FWFT and count latencies give the same results, except for the time from the last payload word to the final beat, which grows with the FWFT latency. The sample and AGC paths and the behavior at FIFO full are not covered (\cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure}).
 
 \Needspace{34\baselineskip}% keep the result table together
 {\small
@@ -174,11 +174,11 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
   Case & Result \\
   \midrule
   \endhead
-  Lengths 24 to 31, 100, 1700 and 14, correct and wrong FCS & $\lceil\mathit{pkt\_len}/8\rceil+2$ beats, TLAST with the last one only. Words as in \cref{tab:rxi-dma-header,tab:rxi-dma-payload}. One word strobe after the FCS strobe, in $F+1$ for a length divisible by 8 and in $F+2$ otherwise. \\
+  Lengths 24 to 31, 100, 1700, and 14, correct and wrong FCS & $\lceil\mathit{pkt\_len}/8\rceil+2$ beats, TLAST with the last one only. Words as in \cref{tab:rxi-dma-header,tab:rxi-dma-payload}. One word strobe after the FCS strobe, in $F+1$ for a length divisible by 8 and in $F+2$ otherwise. \\
   Pass after byte 16, after byte 9 for 14 bytes, or 5 cycles after the FCS strobe & Edges $H$ to $P+2$ as in \cref{tab:rxi-packet-timing}. \state{WAIT_FOR_PKT} at $Z$, \sig{tx_done} at $Z+1$, AXI master in \state{IDLE} at $Z+2$. \\
   TREADY low in about one cycle of three & The same beats and words. \\
   Drop, \regf{5}{16} = 1 & No sequence step, no start, no beat, \sig{m_axis_rst} for 8 cycles. \\
-  Drop, \regf{5}{16} = 0 & The TSF word, the metadata word and the 2 payload words written before the decision stay in the FIFO. The next packet, 24 bytes, sends 5 beats that start with them. \\
+  Drop, \regf{5}{16} = 0 & The TSF word, the metadata word, and the 2 payload words written before the decision stay in the FIFO. The next packet, 24 bytes, sends 5 beats that start with them. \\
   Timeout in \state{WAIT_FILTER_FLAG}, \regf{12}{12:0} = 5 and 7000 & \sig{m_axis_rst} one edge after the counter reaches the top plus 1, 700056 cycles after entry for 7000. One cycle of TLAST without TVALID, no beat, 8 cycles of reset. \\
   Timeout in \state{WAIT_DMA_TLAST}, TREADY low & One cycle of TLAST with TVALID high and TREADY low, so no beat ends the transfer. \\
   Delayed interrupt, \reg{13} = 300 & \port{rx_pkt_intr} high for one cycle, 3002 cycles after the first cycle with \port{s2mm_intr} high. A second S2MM edge 1003 cycles after the first gives one pulse, 3002 cycles after the second. \\

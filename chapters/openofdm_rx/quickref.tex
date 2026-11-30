@@ -15,7 +15,7 @@
   Item & Value \\
   \midrule
   \endhead
-  Function & 802.11a/g and 802.11n OFDM receiver. Turns 20 Msps baseband I/Q into decoded bytes, header fields and an FCS result. Also exports the channel estimate and equalizer output for \module{side_ch}, and a PHY length estimate for \module{xpu}. \\
+  Function & 802.11a/g and 802.11n OFDM receiver. Turns 20 Msps baseband IQ into decoded bytes, header fields, and an FCS result. Also exports the channel estimate and equalizer output for \module{side_ch}, and a PHY length estimate for \module{xpu}. \\
   Modes & 802.11a/g at all eight rates. 802.11n HT mixed format at 20 MHz, MCS 0 to 7, one spatial stream, BCC, long or short GI, A-MPDU. \Cref{sec:orx-modes} lists the limits. \\
   Clock, reset & One clock, \port{s00_axi_aclk}, 100 MHz in the openwifi boards. \port{s00_axi_aresetn} is active low and synchronous. \\
   Input rate & One \port{sample_in_strobe} per sample at 20 Msps, every 5 aclk cycles at 100 MHz. This is also the minimum spacing (\cref{sec:orx-budgets}). \\
@@ -33,7 +33,7 @@
   Group & Ports & Peer in openwifi \\
   \midrule
   \endhead
-  I/Q in & \port{sample_in}[31:0] (I in [31:16], Q in [15:0]), \port{sample_in_strobe} & \module{rx_intf} \\
+  IQ in & \port{sample_in}[31:0] (I in [31:16], Q in [15:0]), \port{sample_in_strobe} & \module{rx_intf} \\
   Level, carrier & \port{rssi_half_db}[10:0], \port{Fc_in_MHz}[15:0] & \module{xpu} \\
   Threshold lock & \port{trigger_mode_setting_en}, \port{para_valid}, \port{para_rx_sensitivity_th}[9:0] & tied to 0, unconnected \\
   Status & \port{demod_is_ongoing}, \port{short_preamble_detected}, \port{long_preamble_detected} & \module{xpu}, \module{side_ch} \\
@@ -83,7 +83,7 @@
   \srcf{sync_short.v} to \srcf{phy_len_calculation.v} & One file per stage, see \cref{sec:orx-arch}. \\
   \file{verilog/Xilinx/zynq/}, \file{verilog/Xilinx/zynquplus/} & Sub-IP \file{.xci} files and LUT \file{.coe} files. \\
   \srcf[]{openofdm_rx.tcl}, \srcf[]{create_vivado_proj.sh} & Vivado project creation and generated macros. \\
-  \srcf{dot11_tb.v}, \file{testing_inputs/} & Testbench and I/Q test vectors. \\*
+  \srcf{dot11_tb.v}, \file{testing_inputs/} & Testbench and IQ test vectors. \\*
   \file{driver/openofdm_rx/openofdm_rx.c}, \file{driver/hw_def.h} & Linux driver in \texttt{open-sdr/openwifi}. \\
   \bottomrule
 \end{longtable}

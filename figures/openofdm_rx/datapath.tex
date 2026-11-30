@@ -57,8 +57,8 @@
 % ports (n_ofdm_sym, n_bit_in_last_sym, phy_len_valid), which go to xpu.
 \draw[arr,dashed] (n13.south) -- node[lab,left=1pt]{rate, length} (n16.north);
 \draw[arr,dashed] (n16.west) -- node[lab,above=1pt]{PHY length} (xpu.east);
-% Stage 17 watches the input samples (DC event) and stages 1, 3, 7, 13 and 14. Its receiver_rst resets dot11
+% Stage 17 watches the input samples (DC event) and stages 1, 3, 7, 13, and 14. Its receiver_rst resets dot11
 % except phy_len_calculation (openofdm_rx.v:166-214, dot11.v:531).
 \draw[arr,dashed] (n17.north) -- node[lab,right=1pt]{reset 1 to 15} (n15.south);
-\node[lab,below=1pt,align=center] at (n17.south) {watches the input samples\\and stages 1, 3, 7, 13 and 14};
+\node[lab,below=1pt,align=center] at (n17.south) {watches the input samples\\and stages 1, 3, 7, 13, and 14};
 \end{tikzpicture}

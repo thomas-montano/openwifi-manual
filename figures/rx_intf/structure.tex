@@ -16,7 +16,7 @@
 % sample row
 \node[ext] (adc)  at (0.9,5.0)  {AD9361\\ADC};
 \node[stg] (s1)   at (4.3,5.0)  {\textbf{1} ADC transfer};
-\node[stg] (s2)   at (7.8,5.0)  {\textbf{2} I/Q delivery};
+\node[stg] (s2)   at (7.8,5.0)  {\textbf{2} IQ delivery};
 \node[dst] (smpo) at (15.0,5.0) {\texttt{openofdm\_rx},\\\texttt{xpu}, \texttt{side\_ch}};
 % sources from xpu and tx_intf
 \node[ext] (xpu)  at (4.3,3.4)  {\texttt{xpu}};
@@ -35,15 +35,15 @@
 \draw[arr] (agc) -- node[lab,above=1pt]{status} (s3);
 \draw[arr] (s3) -- node[lab,above=1pt]{gain, lock} (agco);
 % stages 1 and 2
-\draw[arr] (adc) -- node[lab,above=1pt]{I/Q, valid} (s1);
-\draw[arr] (s1) -- node[lab,above=1pt]{selected\\I/Q, valid} (s2);
+\draw[arr] (adc) -- node[lab,above=1pt]{IQ, valid} (s1);
+\draw[arr] (s1) -- node[lab,above=1pt]{selected\\IQ, valid} (s2);
 \draw[arr] (s2) -- node[lab,above=1pt]{samples 0 and 1, strobe} (smpo);
 \draw[arr] ([xshift=-5mm]s2.north) |- (4.8,5.85) node[lab,pos=0.75,above=1pt]{strobe} -- (4.8,0 |- s3.south);
-\draw[arr] (txi) -- node[lab,right=1pt]{TX I/Q\\loopback} (s2);
+\draw[arr] (txi) -- node[lab,right=1pt]{TX IQ\\loopback} (s2);
 \draw[arr] (xpu) -- node[lab,right=1pt]{mute} (s1);
-% xpu decision and raw I/Q into stage 5
+% xpu decision and raw IQ into stage 5
 \draw[arr] ([xshift=5mm]xpu.south) |- (7.4,2.4) node[lab,pos=0.75,above=1pt]{filter, metadata, TSF} -- (7.4,0 |- s5.north);
-\draw[arr] ([yshift=-3mm]s2.east) -| (9.6,2.2) node[lab,pos=0.75,right=1pt]{raw I/Q,\\zero} -| (8.2,0 |- s5.north);
+\draw[arr] ([yshift=-3mm]s2.east) -| (9.6,2.2) node[lab,pos=0.75,right=1pt]{raw IQ,\\zero} -| (8.2,0 |- s5.north);
 % frame path
 \draw[arr] (orx) -- node[lab,above=1pt]{bytes, FCS} (s4);
 \draw[arr] ([yshift=2mm]s4.east) -- node[lab,above=1pt]{64-bit\\words} ([yshift=2mm]s5.west);

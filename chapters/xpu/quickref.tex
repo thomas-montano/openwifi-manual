@@ -15,7 +15,7 @@
   Item & Value \\
   \midrule
   \endhead
-  Function & Real-time low MAC: signal level, MAC header parsing, receive filter, CCA and NAV, DCF backoff, ACK, CTS and Block ACK responses, ACK wait and retransmission, TSF timer, time slices, TX LO switching. \\
+  Function & Real-time low MAC: signal level, MAC header parsing, receive filter, CCA and NAV, DCF backoff, ACK, CTS, and Block ACK responses, ACK wait and retransmission, TSF timer, time slices, TX LO switching. \\
   Response delay & \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, with $W$ from \reg{18} (51, so 5.1\,\textmu s) and $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}. Calibrated to SIFS, 16\,\textmu s, on the air (\cref{sec:xpu-timing-resp}). \\
   Clock, reset & \port{s00_axi_aclk}, 100\,MHz. \port{s00_axi_aresetn} active low, synchronous. \reg{0} resets single submodules. \\
   Time bases & 10\,ns cycles, 0.1\,\textmu s register units (\vdef{COUNT_SCALE}), 1\,\textmu s pulse \port{tsf_pulse_1M}. \\
@@ -34,7 +34,7 @@
   \endhead
   Receiver & In: \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{pkt_rate}, \port{pkt_len}, \port{byte_in}, \port{byte_in_strobe}, \port{byte_count}, \port{fcs_in_strobe}, \port{fcs_ok}, \port{n_bit_in_last_sym}, \port{rx_ht_aggr}, \port{rx_ht_aggr_last}, \port{demod_is_ongoing}, \port{ht_unsupport}, \port{n_ofdm_sym}, \port{phy_len_valid}. Out: \port{rssi_half_db}, \port{channel}. & \module{openofdm_rx} \\
   Receive interface & In: \port{ddc_i}, \port{ddc_q}, \port{ddc_iq_valid}, \port{gpio_status}. Out: \port{mute_adc_out_to_bb}, \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \port{tsf_runtime_val}, \port{tsf_pulse_1M}. & \module{rx_intf} \\
-  Transmit & In: \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, \port{tx_iq_fifo_empty}, \port{tx_pkt_need_ack}, \port{high_trigger}, \port{quit_retrans} and 8 more. Out: \port{start_tx_ack}, \port{ack_tx_flag}, \port{dina}, \port{backoff_done}, \port{slice_en}, \port{tx_status}, \port{tx_try_complete} and 12 more. & \module{tx_intf}, \module{openofdm_tx} \\
+  Transmit & In: \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, \port{tx_iq_fifo_empty}, \port{tx_pkt_need_ack}, \port{high_trigger}, \port{quit_retrans}, and 8 more. Out: \port{start_tx_ack}, \port{ack_tx_flag}, \port{dina}, \port{backoff_done}, \port{slice_en}, \port{tx_status}, \port{tx_try_complete}, and 12 more. & \module{tx_intf}, \module{openofdm_tx} \\
   Side channel & \port{FC_DI}, \port{addr1} to \port{addr3} with valid flags, \port{pkt_for_me}, \port{ch_idle_final}. & \module{side_ch} \\
   SPI, LEDs & \port{ps_clk}, \port{spi0_sclk}, \port{spi0_mosi}, \port{spi0_csn}, \port{spi_sclk}, \port{spi_mosi}, \port{spi_csn}, four LED toggles. & PS SPI 0, AD9361 \\*
   Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*} & PS, through \sigfmt{axi_interconnect_1} \\

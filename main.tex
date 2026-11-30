@@ -22,7 +22,7 @@
 % The title page does not list the chapters. The table of contents does,
 % and a list on the title page would not fit once all cores are covered.
 % While the chapter or quick reference of a core is typeset, \owcore holds
-% its folder and \owcp its prefix. \reg, \regf, \port, \portdef and \state
+% its folder and \owcp its prefix. \reg, \regf, \port, \portdef, and \state
 % build their link targets from \owcp, so equal names in two cores never
 % collide.
 \makeatletter
@@ -162,7 +162,7 @@
 \AddToHook{para/begin}{\global\ow@afterheadfalse}
 \newcommand*{\ow@reserve}[1]{\ifow@afterhead\else\Needspace{#1}\fi}
 % \leadin[<lines>] goes in front of a lead-in, a line that ends with a colon
-% and introduces the table, listing or list below it. If less than <lines>
+% and introduces the table, listing, or list below it. If less than <lines>
 % lines (default 9) are left, the lead-in starts a new page. The default holds
 % a lead-in of one or two lines and the first six lines of the block. Right
 % after a heading the reserve of the heading applies, which holds about as
@@ -170,7 +170,7 @@
 % front of the heading when it follows one.
 % The listing or longtable right after a lead-in skips its own reserve. That
 % reserve would push the block to the next page and leave the lead-in behind.
-% \ow@leadin is 2 after \leadin, 1 in the lead-in and 0 after it.
+% \ow@leadin is 2 after \leadin, 1 in the lead-in, and 0 after it.
 \newcount\ow@leadin
 \AddToHook{para/begin}{\ifnum\ow@leadin>\z@\global\advance\ow@leadin\m@ne\fi}
 \newcommand*{\leadin}[1][9]{\par\ow@reserve{#1\baselineskip}\global\ow@leadin\tw@}
@@ -247,7 +247,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 % The left header names the chapter and the right header the current
-% section. The quick references, the front matter and the index set the
+% section. The quick references, the front matter, and the index set the
 % same text in both marks, and \owsectionhead then leaves the right header
 % empty.
 \fancyhead[L]{\small\nouppercase{\leftmark}}
@@ -337,7 +337,7 @@
 \NewDocumentCommand \sigfmt { m } { \owm_fmt:n {#1} }
 \ExplSyntaxOff
 
-% Signals, ports, registers, states, modules and files.
+% Signals, ports, registers, states, modules, and files.
 %   \sig[core]{name}         any RTL signal, indexed
 %   \portdef{name}           a port in its port table row (link target), indexed
 %                            in bold as the definition
@@ -366,7 +366,7 @@
 % The index has one line for each name and core, such as
 % "byte_count (openofdm_rx), 5, 30" or "IDLE (xpu, csma_ca state), 85". The
 % lines of one name sort together, by core. [core] picks the line, so a line
-% names the core that owns the port, state or register, not the chapter of
+% names the core that owns the port, state, or register, not the chapter of
 % the page. A bold page is the definition. Registers sit under "registers",
 % then the core, then the number. Each core chapter has the line
 % "<core> (core)" with its page range.
@@ -376,7 +376,7 @@
 % the strobe and valid conventions, the Output column of the change impact
 % table, the Inputs and Outputs fields of a stage, and the timing row or
 % sentence that says when the port changes. \sig, \state, \statein, \module,
-% \vdef, \reg and \regf index every use, except \module for the name of a
+% \vdef, \reg, and \regf index every use, except \module for the name of a
 % whole core (\owcorenames).
 % The quick references and the list of open questions add no entries, because
 % they repeat facts the chapters hold.
@@ -386,7 +386,7 @@
 \newif\ifowindex
 \owindextrue
 % \owix{name}{kind}{core}{module}{encap}: the index line "name (core, module
-% kind)". <core> is a folder name, <kind> is state, module, macro or empty,
+% kind)". <core> is a folder name, <kind> is state, module, macro, or empty,
 % <module> is empty unless a state name repeats in the core, and <encap> is
 % empty or an encapsulator such as |textbf.
 \newcommand*{\owix}[5]{\ifowindex\index{%
@@ -462,8 +462,8 @@
 \NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
 \NewDocumentCommand{\wiki}{mm}{\href{\WikiURL/#1/}{#2}}
 % \std{locator}: a citation of IEEE Std 802.11-2024 (\StdEdition). The locator
-% is a subclause, table or figure number as the standard prints it, for
-% example \std{17.3.5.5}, \std{Table 17-6} or \std{Clause 19}. It prints
+% is a subclause, table, or figure number as the standard prints it, for
+% example \std{17.3.5.5}, \std{Table 17-6}, or \std{Clause 19}. It prints
 % "802.11-2024, 17.3.5.5". The standard is not public, so there is no link.
 % A line can break after the comma, never inside the edition or the locator.
 \NewDocumentCommand{\std}{m}{\mbox{\StdEdition,} \mbox{#1}}
@@ -510,7 +510,7 @@
 % leaves it empty, such as an editor build, says that it is not recorded.
 \providecommand*{\owsource}{}
 
-% \owtoday: the date of the compile run as day, month name and year, for
+% \owtoday: the date of the compile run as day, month name, and year, for
 % example 5 March 2027. Used on the title page.
 \newcommand*{\owtoday}{\the\day\space
   \ifcase\month\or January\or February\or March\or April\or May\or June\or

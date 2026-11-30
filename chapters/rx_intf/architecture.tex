@@ -2,12 +2,12 @@
 \section{Architecture}
 \label{sec:rxi-arch}
 
-\file{rx_intf.v} connects two datapaths and their control logic. The sample path runs from the AD9361 interface through antenna selection, mute, gain and clock transfer to \module{openofdm_rx}, \module{xpu} and \module{side_ch}. The frame path runs from receiver bytes through packing, metadata insertion and the AXI4-Stream FIFO to AXI DMA. AGC transport and receive interrupts run beside them. \Cref{fig:rxi-structure} numbers the stages as the subsections below do (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{524}).
+\file{rx_intf.v} connects two datapaths and their control logic. The sample path runs from the AD9361 interface through antenna selection, mute, gain, and clock transfer to \module{openofdm_rx}, \module{xpu}, and \module{side_ch}. The frame path runs from receiver bytes through packing, metadata insertion, and the AXI4-Stream FIFO to AXI DMA. AGC transport and receive interrupts run beside them. \Cref{fig:rxi-structure} numbers the stages as the subsections below do (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{524}).
 
 \begin{figure}[H]
   \centering
   \input{figures/rx_intf/structure}
-  \caption[Internal structure of \sigfmt{rx_intf}]{Internal structure of \sigfmt{rx_intf}. Numbers match the processing stages. Dashed boxes are other cores, the AD9361 and the processor. \texttt{openofdm\_rx} and \texttt{xpu} appear once as sources and once as destinations. The register file configures every block, and its connections are omitted for readability. The raw-I/Q input of stage 5 is zero in the active bypass.}
+  \caption[Internal structure of \sigfmt{rx_intf}]{Internal structure of \sigfmt{rx_intf}. Numbers match the processing stages. Dashed boxes are other cores, the AD9361, and the processor. \texttt{openofdm\_rx} and \texttt{xpu} appear once as sources and once as destinations. The register file configures every block, and its connections are omitted for readability. The raw-IQ input of stage 5 is zero in the active bypass.}
   \label{fig:rxi-structure}
 \end{figure}
 
@@ -55,7 +55,7 @@
 \end{itemize}
 
 % ---------------------------------------------------------------- stage 1
-\subsection{Stage 1: ADC selection, mute, gain and clock transfer}
+\subsection{Stage 1: ADC selection, mute, gain, and clock transfer}
 \label{sec:rxi-stage-adc}
 
 \stagefield{Purpose} Select an antenna pair, suppress receive samples during transmission, apply the configured baseband shift, decimate the ADC valid stream by two, and transfer the result to aclk.
@@ -77,12 +77,12 @@
 \stagefield{Source} \hwsrcr{ip/rx_intf/src/rx_intf.v}{259}{336}, \hwfile{ip/rx_intf/src/adc_intf.v}.
 
 % ---------------------------------------------------------------- stage 2
-\subsection{Stage 2: I/Q source selection and receiver delivery}
+\subsection{Stage 2: IQ source selection and receiver delivery}
 \label{sec:rxi-stage-iq}
 
-\stagefield{Purpose} Select ADC or transmit-loopback I/Q and deliver both streams to the receiver, low MAC and side channel.
+\stagefield{Purpose} Select ADC or transmit-loopback IQ and deliver both streams to the receiver, low MAC, and side channel.
 
-\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). Both sources carry I in [15:0] and Q in [31:16]. For the loopback inputs, \module{tx_intf} packs its transmit samples with I in [15:0] (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}, \hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{63}{64}). \port{sample0} and \port{sample1} are packed the other way, with I in [31:16] and Q in [15:0] (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{238}). The I and Q lanes therefore swap in this stage, in the same way for both sources, so a loopback sample reaches \module{openofdm_rx} in the lane order of an ADC sample. A source added on either input must put I in [15:0]. \module{tx_intf} drives \sigfmt{iq1_for_check} with 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}), so \port{sample1} is 0 while \regf{3}{8} is 1 on every board. In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1} and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
+\stagefield{Algorithm} \regf{3}{8} selects between the output of stage 1 and \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf} with \port{iq_valid_from_tx_intf} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). Both sources carry I in [15:0] and Q in [31:16]. For the loopback inputs, \module{tx_intf} packs its transmit samples with I in [15:0] (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}, \hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{63}{64}). \port{sample0} and \port{sample1} are packed the other way, with I in [31:16] and Q in [15:0] (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{238}). The I and Q lanes therefore swap in this stage, in the same way for both sources, so a loopback sample reaches \module{openofdm_rx} in the lane order of an ADC sample. A source added on either input must put I in [15:0]. \module{tx_intf} drives \sigfmt{iq1_for_check} with 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}), so \port{sample1} is 0 while \regf{3}{8} is 1 on every board. In \module{rx_iq_intf}, \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is always defined. The selected data and valid pass combinationally to \port{sample0}, \port{sample1}, and \port{sample_strobe}. The same branch ties \sig{rf_iq} and \sig{wifi_rx_iq_fifo_emptyn} to 0 (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
 
 \stagefield{Inputs} Stage 1 data and valid, TX loopback data and valid, \regf{3}{8}. \reg{4} and \regf{3}{4} are connected but inactive.
 
@@ -104,7 +104,7 @@
 
 \stagefield{Purpose} Carry AD9361 gain and lock status from \port{adc_clk} to aclk and provide raw and sample-averaged forms.
 
-\stagefield{Algorithm} An asynchronous XPM FIFO of 16 eight-bit entries is written and read on every cycle of its two clocks. Its output is \port{gpio_status_bb_raw}. Full, empty, overflow and underflow are left unconnected, and the FIFO reset is \port{adc_rst} (\hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{42}{88}). \module{mv_avg_dual_ch} keeps running sums of the zero-extended gain [6:0] and of the inverted raw bit 7 over the last 32 \sig{bw20_iq_valid} strobes, and outputs each sum shifted right by 5 (\hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{90}{101}, \hwsrcr{ip/rx_intf/src/mv_avg_dual_ch.v}{47}{48}). \port{gpio_status_bb} holds the gain average in [6:0] and the inverse of bit 0 of the lock average in [7] (\hwsrc{ip/rx_intf/src/gpio_status_rf_to_bb.v}{40}). The lock average is 1 only when all 32 inverted values are 1, so filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1. Both sums start at 0 after a reset and subtract nothing until 32 values have been written (\hwsrcr{ip/rx_intf/src/mv_avg_dual_ch.v}{109}{114}). During the first 31 strobes the gain average therefore reads low and bit 7 reads 1. The reset value of \port{gpio_status_bb} is 0x80.
+\stagefield{Algorithm} An asynchronous XPM FIFO of 16 eight-bit entries is written and read on every cycle of its two clocks. Its output is \port{gpio_status_bb_raw}. Full, empty, overflow, and underflow are left unconnected, and the FIFO reset is \port{adc_rst} (\hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{42}{88}). \module{mv_avg_dual_ch} keeps running sums of the zero-extended gain [6:0] and of the inverted raw bit 7 over the last 32 \sig{bw20_iq_valid} strobes, and outputs each sum shifted right by 5 (\hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{90}{101}, \hwsrcr{ip/rx_intf/src/mv_avg_dual_ch.v}{47}{48}). \port{gpio_status_bb} holds the gain average in [6:0] and the inverse of bit 0 of the lock average in [7] (\hwsrc{ip/rx_intf/src/gpio_status_rf_to_bb.v}{40}). The lock average is 1 only when all 32 inverted values are 1, so filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1. Both sums start at 0 after a reset and subtract nothing until 32 values have been written (\hwsrcr{ip/rx_intf/src/mv_avg_dual_ch.v}{109}{114}). During the first 31 strobes the gain average therefore reads low and bit 7 reads 1. The reset value of \port{gpio_status_bb} is 0x80.
 
 \stagefield{Inputs} \port*{gpio_status_rf}, \port*{adc_clk}, \port*{adc_rst}, aclk, \port*{m00_axis_aresetn}, \sig{bw20_iq_valid}.
 
@@ -126,7 +126,7 @@
 
 \stagefield{Purpose} Pack the decoded MPDU into 64-bit little-endian words and place the FCS result and packet sequence in its final byte.
 
-\stagefield{Algorithm} Every header strobe clears the byte pipeline and packing output. Byte, strobe and count then pass through two registers. On each delayed byte strobe, the packer shifts the byte through \sig{byte_buf}. Delayed count residue 7 emits a complete word with the first byte in [7:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{47}{76}). When delayed \port{byte_count} reaches \port{pkt_len} without a byte strobe, a nonzero residue emits the partial final word and zero-pads its upper bytes (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{77}{88}). During \port{fcs_in_strobe}, \sig{byte_in_final} becomes \texttt{\{\port{fcs_ok}, \sig{rx_pkt_sn}\}}, replacing the delayed last byte rather than appending a byte (\hwsrc{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}).
+\stagefield{Algorithm} Every header strobe clears the byte pipeline and packing output. Byte, strobe, and count then pass through two registers. On each delayed byte strobe, the packer shifts the byte through \sig{byte_buf}. Delayed count residue 7 emits a complete word with the first byte in [7:0] (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{47}{76}). When delayed \port{byte_count} reaches \port{pkt_len} without a byte strobe, a nonzero residue emits the partial final word and zero-pads its upper bytes (\hwsrcr{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{77}{88}). During \port{fcs_in_strobe}, \sig{byte_in_final} becomes \texttt{\{\port{fcs_ok}, \sig{rx_pkt_sn}\}}, replacing the delayed last byte rather than appending a byte (\hwsrc{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}).
 
 The 7-bit sequence resets only with global or \regf{0}{7} reset. A filter pass increments it while the packet controller waits for the decision (\hwsrc{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{43}, \hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{113}). The first passed packet after reset therefore carries sequence value 1. A dropped packet does not increment it. Linux currently reads only the FCS bit and leaves sequence checking commented out (\drvsrcr{sdr.c}{529}{537}).
 
@@ -136,7 +136,7 @@ The 7-bit sequence resets only with global or \regf{0}{7} reset. A filter pass i
 
 \stagefield{Fixed point} Eight-bit bytes packed into 64-bit words. Seven-bit wrapping sequence and one-bit FCS result.
 
-\stagefield{Latency} Two byte-pipeline registers and a registered word output. With the receiver's FCS strobe two cycles after the last byte strobe, the final word strobe is high in the cycle after the FCS strobe for a length divisible by 8, and two cycles after it for any other length (\cref{sec:rxi-pack-timing}).
+\stagefield{Latency} Two byte-pipeline registers and a registered word output. When the receiver's FCS strobe comes two cycles after the last byte strobe, the final word strobe is high in the cycle after the FCS strobe for a length divisible by 8. For any other length it is high two cycles after the FCS strobe (\cref{sec:rxi-pack-timing}).
 
 \stagefield{Throughput} One byte per aclk cycle and at most one word strobe per cycle. Sustained MPDU data require one 64-bit word per eight bytes.
 
@@ -145,7 +145,7 @@ The 7-bit sequence resets only with global or \regf{0}{7} reset. A filter pass i
 \stagefield{Source} \hwfile{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{423}{438}.
 
 % ---------------------------------------------------------------- stage 5
-\subsection{Stage 5: metadata, filter wait and DMA recovery}
+\subsection{Stage 5: metadata, filter wait, and DMA recovery}
 \label{sec:rxi-stage-dma}
 
 \stagefield{Purpose} Prefix each accepted MPDU with receive metadata, buffer its payload while \module{xpu} decides whether to pass it, start the AXI master on a pass, and recover from a drop or missing completion.
@@ -181,7 +181,7 @@ The normal DMA buffer has two metadata words followed by the packed MPDU. \Cref{
 
 {\small
 \begin{longtable}{@{}L{0.22}L{0.26}L{0.52}@{}}
-  \caption{DMA payload, final byte and padding.}\label{tab:rxi-dma-payload}\\
+  \caption{DMA payload, final byte, and padding.}\label{tab:rxi-dma-payload}\\
   \toprule
   Item & Location & Rule \\
   \midrule
@@ -200,13 +200,13 @@ The normal DMA buffer has two metadata words followed by the packed MPDU. \Cref{
 \end{longtable}
 }
 
-The output mux selects this controller's data only in start mode 5. In other modes it selects the byte packer or raw-I/Q bus directly, so the internal states may still run but their metadata are not selected at the top-level output (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}).
+The output mux selects this controller's data only in start mode 5. In other modes it selects the byte packer or raw-IQ bus directly, so the internal states may still run but their metadata are not selected at the top-level output (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}).
 
 \stagefield{Inputs} Receiver header fields, packed words and strobes, \module{xpu} drop decision and locked metadata, \port*{tsf_runtime_val}, \port*{tsf_pulse_1M}, \port*{s2mm_intr}, \reg{5}, \reg{6}, \reg{7}, \reg{12}.
 
-\stagefield{Outputs} Data and ready to the AXI-master FIFO, automatic beat count, internal start, AXI reset request, automatic TLAST and sequence increment.
+\stagefield{Outputs} Data and ready to the AXI-master FIFO, automatic beat count, internal start, AXI reset request, automatic TLAST, and sequence increment.
 
-\stagefield{Fixed point} 64-bit metadata and data words, 14-bit beat count, 13-bit microsecond timeout and 3-bit reset counter.
+\stagefield{Fixed point} 64-bit metadata and data words, 14-bit beat count, 13-bit microsecond timeout, and 3-bit reset counter.
 
 \stagefield{Latency} Two controller cycles generate metadata after header acceptance. In \state{WAIT_FILTER_FLAG} and \state{WAIT_DMA_TLAST} the controller registers each packed word once more before the FIFO (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{226}{227}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{258}{259}). A pass then starts the AXI master through its edge detector and initial state. Exact output timing is in \cref{sec:rxi-packet}.
 
@@ -222,7 +222,7 @@ The output mux selects this controller's data only in start mode 5. In other mod
 
 \stagefield{Purpose} Buffer metadata and payload words and emit a counted or endless AXI4-Stream transfer with standard ready-valid flow control.
 
-\stagefield{Algorithm} A rising \sig{start_1trans} moves \state{IDLE} to \state{INIT_COUNTER} and resets the read pointer. Because \sig{START_COUNT_CFG} is tied to 0, the next cycle enters \state{SEND_STREAM} (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{70}{130}). The FWFT FIFO supplies TDATA. TVALID requires \state{SEND_STREAM}, a nonempty FIFO and either an in-range pointer or endless mode. TREADY and TVALID together read the FIFO and increment the pointer. Counted mode drives TLAST only in the cycle that transfers the final beat, because TLAST includes TREADY. TSTRB is always 0xFF (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{61}{68}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166}). \Cref{sec:rxi-fsm-axis} describes each state.
+\stagefield{Algorithm} A rising \sig{start_1trans} moves \state{IDLE} to \state{INIT_COUNTER} and resets the read pointer. Because \sig{START_COUNT_CFG} is tied to 0, the next cycle enters \state{SEND_STREAM} (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{70}{130}). The FWFT FIFO supplies TDATA. TVALID requires \state{SEND_STREAM}, a nonempty FIFO, and either an in-range pointer or endless mode. TREADY and TVALID together read the FIFO and increment the pointer. Counted mode drives TLAST only in the cycle that transfers the final beat, because TLAST includes TREADY. TSTRB is always 0xFF (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{61}{68}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166}). \Cref{sec:rxi-fsm-axis} describes each state.
 
 The FIFO has 8192 64-bit entries. Its write enable is the source data-ready signal without a full qualifier. \sig{FULLN_TO_ACC} and \sig{data_count} leave the submodule at the top-level instance but have no consumer, and the XPM overflow output is open (\hwsrcr{ip/rx_intf/src/rx_intf.v}{194}{195}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{502}{524}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{196}{222}).
 
@@ -285,12 +285,12 @@ The FIFO has 8192 64-bit entries. Its write enable is the source data-ready sign
   Code & State & Action and exit \\
   \midrule
   \endhead
-  0 & \statedef{WAIT_FOR_PKT} & Clears start, recovery and data-ready outputs. An accepted valid header computes the beat count and goes to 1. Other headers stay here. \\
+  0 & \statedef{WAIT_FOR_PKT} & Clears start, recovery, and data-ready outputs. An accepted valid header computes the beat count and goes to 1. Other headers stay here. \\
   1 & \statedef{DMA_HEADER0_INSERT} & Loads captured TSF and asserts data ready. Always to 2. \\
   2 & \statedef{DMA_HEADER1_INSERT_AND_START} & Loads the second metadata word. Despite the state name, it does not assert internal start. Always to 3. \\
   3 & \statedef{WAIT_FILTER_FLAG} & Forwards packed data. Pass asserts start and goes to 4. Drop requests reset and goes to 5. Enabled timeout requests reset and automatic TLAST, then goes to 5. \\
   4 & \statedef{WAIT_DMA_TLAST} & Clears internal start and forwards packed data. Internal TLAST returns to 0. Enabled timeout requests reset and automatic TLAST, then goes to 5. \\*
-  5 & \statedef{WAIT_RST_DONE} & Clears data ready and automatic TLAST, counts eight cycles, releases the reset request and returns to 0. \\
+  5 & \statedef{WAIT_RST_DONE} & Clears data ready and automatic TLAST, counts eight cycles, releases the reset request, and returns to 0. \\
   \bottomrule
 \end{longtable}
 }
@@ -336,7 +336,7 @@ The FIFO has 8192 64-bit entries. Its write enable is the source data-ready sign
   \item Keep \port{fcs_in_strobe} exactly two cycles after the last byte strobe. Moving it breaks final-byte replacement and partial-word flushing (\cref{tab:orx-impact}).
   \item Header fields used in metadata must remain valid when the second header word is loaded. The TSF and the RSSI and GPIO values that \module{xpu} locks belong to the same valid header.
   \item A filter decision must arrive exactly once for each accepted header unless timeout recovery is intended. Pass and drop must be stable with \port{block_rx_dma_to_ps_valid}.
-  \item Preserve the relation between total beats and the AXI master's zero-based final pointer. A change to metadata words requires matching changes to automatic length, the Linux offsets and cyclic-buffer capacity.
+  \item Preserve the relation between total beats and the AXI master's zero-based final pointer. A change to metadata words requires matching changes to automatic length, the Linux offsets, and cyclic-buffer capacity.
   \item Do not rely on TSTRB to remove padding. Its current value is always all ones. Keep TLAST aligned with an accepted final beat.
   \item A new producer must observe FIFO full or add an explicit overflow policy. Connecting only TREADY on the read side does not protect the write side.
   \item Keep register reset value 0 backward compatible, and account for every new clock crossing and reset source in \cref{sec:rxi-reset}.

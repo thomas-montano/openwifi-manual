@@ -24,7 +24,7 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
   \file{verilog/coregen/div_gen_new_ip_core_zynq/}, \file{verilog/coregen/div_gen_new_ip_core_zynquplus/} & The \sigfmt{div_gen} divider, packaged as a small IP with a block design. \\
   \srcf[]{openofdm_rx.tcl}, \srcf[]{parse_board_name.tcl}, \srcf[]{create_vivado_proj.sh}, \srcf[]{get_git_rev.sh} & Project creation and generated macros. \\
   \srcf[]{openofdm_rx_sim_iq_file.tcl}, \srcf[]{openofdm_rx_sim_iq_file_batch.tcl} & Scripted simulation. \\
-  \file{testing_inputs/simulated/} & I/Q test vectors (\cref{sec:orx-vectors}). \\
+  \file{testing_inputs/simulated/} & IQ test vectors (\cref{sec:orx-vectors}). \\
   \srcf[scripts/]{gen_deinter_lut.py} & Generates the deinterleaver ROM. \\*
   \bottomrule
 \end{longtable}
@@ -62,7 +62,7 @@ cd ip/openofdm_rx
 ./create_vivado_proj.sh $XILINX_DIR openofdm_rx.tcl
 \end{lstlisting}
 
-The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{create_vivado_proj.sh}{46}), so Vivado 2022.2 must be installed at that path even though \srcf[]{openofdm_rx.tcl} itself works with other releases (\srcr[]{openofdm_rx.tcl}{49}{53}). The script creates \file{openofdm_rx/openofdm_rx.xpr}, sets \module{dot11_tb} as simulation top (\src[]{openofdm_rx.tcl}{385}) and upgrades the sub-IP (\srcr[]{openofdm_rx.tcl}{889}{896}). It does not run synthesis. The Viterbi Decoder needs a license. The openwifi wiki reports that elaboration fails with \texttt{Module <viterbi\_v7\_0> not found} without one (\wiki{FPGA-Simulation}{FPGA Simulation}).
+The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{create_vivado_proj.sh}{46}), so Vivado 2022.2 must be installed at that path even though \srcf[]{openofdm_rx.tcl} itself works with other releases (\srcr[]{openofdm_rx.tcl}{49}{53}). The script creates \file{openofdm_rx/openofdm_rx.xpr}, sets \module{dot11_tb} as simulation top (\src[]{openofdm_rx.tcl}{385}), and upgrades the sub-IP (\srcr[]{openofdm_rx.tcl}{889}{896}). It does not run synthesis. The Viterbi Decoder needs a license. The openwifi wiki reports that elaboration fails with \texttt{Module <viterbi\_v7\_0> not found} without one (\wiki{FPGA-Simulation}{FPGA Simulation}).
 
 {\small
 \begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
@@ -78,7 +78,7 @@ The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{cr
   1 & \texttt{XILINX\_DIR} & Required. \\
   2 & Tcl file & Required: \file{openofdm_rx.tcl}. \\
   3 & Board name & \texttt{zed\_fmcs2} (\srcr[]{openofdm_rx.tcl}{35}{39}). Valid names in \srcf[]{parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100. Only 100, 200, 240 and 400 are accepted (\srcr[]{openofdm_rx.tcl}{57}{67}). Sets the testbench clock only. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100. Only 100, 200, 240, and 400 are accepted (\srcr[]{openofdm_rx.tcl}{57}{67}). Sets the testbench clock only. \\
   5 & \vdef{SAMPLE_FILE} & The default vector (\src[]{openofdm_rx.tcl}{79}). \\*
   6 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define OPENOFDM\_RX\_NAME} (\srcr[]{openofdm_rx.tcl}{86}{105}). \\
   \bottomrule
@@ -122,7 +122,7 @@ cd boards/zed_fmcs2
 \subsection{zynq and zynquplus sub-IP}
 \label{sec:orx-subip}
 
-\srcf[]{parse_board_name.tcl} sets \texttt{ultra\_scale\_flag} for the board. \srcf[]{openofdm_rx.tcl} turns it into \texttt{zynq} or \texttt{zynquplus} and copies \file{verilog/Xilinx/<family>/} and \file{verilog/coregen/div_gen_new_ip_core_<family>} into \file{ip_repo/} (\srcr[]{openofdm_rx.tcl}{122}{147}). The two sets have the same configuration. Their \file{.xci} files differ only in device family, part and power estimate, and their LUT \file{.coe} files are identical.
+\srcf[]{parse_board_name.tcl} sets \texttt{ultra\_scale\_flag} for the board. \srcf[]{openofdm_rx.tcl} turns it into \texttt{zynq} or \texttt{zynquplus} and copies \file{verilog/Xilinx/<family>/} and \file{verilog/coregen/div_gen_new_ip_core_<family>} into \file{ip_repo/} (\srcr[]{openofdm_rx.tcl}{122}{147}). The two sets have the same configuration. Their \file{.xci} files differ only in device family, part, and power estimate, and their LUT \file{.coe} files are identical.
 
 {\small
 \begin{longtable}{@{}L{0.22}L{0.18}L{0.42}L{0.18}@{}}
@@ -171,14 +171,14 @@ cd boards/zed_fmcs2
 
 \texttt{fpga\_size\_flag} = 1 adds \vdef{HAS_OLD_SOFT_BITS_METHOD} (\srcr[]{openofdm_rx.tcl}{71}{76}).
 
-The AMD product guides describe the handshakes, latency and configuration of the sub-IP: \href{https://docs.amd.com/r/en-US/pg109-xfft}{FFT (PG109)}, \href{https://docs.amd.com/r/en-US/pg027-viterbi}{Viterbi Decoder (PG027)}, \href{https://docs.amd.com/r/en-US/pg104-complex-multiplier}{Complex Multiplier (PG104)}, \href{https://docs.amd.com/r/en-US/pg151-div-gen}{Divider Generator (PG151)} and \href{https://docs.amd.com/r/en-US/pg058-blk-mem-gen}{Block Memory Generator (PG058)}. The version of each guide that applies is the one for the core version in \cref{tab:orx-subip}.
+The AMD product guides describe the handshakes, latency, and configuration of the sub-IP: \href{https://docs.amd.com/r/en-US/pg109-xfft}{FFT (PG109)}, \href{https://docs.amd.com/r/en-US/pg027-viterbi}{Viterbi Decoder (PG027)}, \href{https://docs.amd.com/r/en-US/pg104-complex-multiplier}{Complex Multiplier (PG104)}, \href{https://docs.amd.com/r/en-US/pg151-div-gen}{Divider Generator (PG151)}, and \href{https://docs.amd.com/r/en-US/pg058-blk-mem-gen}{Block Memory Generator (PG058)}. The version of each guide that applies is the one for the core version in \cref{tab:orx-subip}.
 
 \subsection{Resource use and timing slack}
 \label{sec:orx-resources}
 
-No synthesis or implementation results are recorded for the two device families. \todo{Measure resource use and worst negative slack for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, achieved frequency and worst negative slack. These facts are not established by the source files.}
+No synthesis or implementation results are recorded for the two device families. \todo{Measure resource use and worst negative slack for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, achieved frequency, and worst negative slack. These facts are not established by the source files.}
 
-\Needspace{14\baselineskip}% keep heading, three-line lead-in and first rows together
+\Needspace{14\baselineskip}% keep heading, three-line lead-in, and first rows together
 \subsection{Testbenches}
 \label{sec:orx-tb}
 
@@ -212,12 +212,12 @@ No synthesis or implementation results are recorded for the two device families.
 \end{longtable}
 }
 
-The testbench reads one line of the I/Q file per sample: every 5 clocks at 100 MHz, 10 at 200 MHz, 12 at 240 MHz and 20 at 400 MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}).
+The testbench reads one line of the IQ file per sample: every 5 clocks at 100 MHz, 10 at 200 MHz, 12 at 240 MHz, and 20 at 400 MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}).
 
 \subsection{Test vectors}
 \label{sec:orx-vectors}
 
-\file{testing_inputs/simulated/} holds generated packets, named by mode, rate, length and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54 Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files cover a good packet and three failure cases: wrong L-SIG, wrong HT-SIG and unsupported HT.
+\file{testing_inputs/simulated/} holds generated packets, named by mode, rate, length, and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54 Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files cover a good packet and three failure cases: wrong L-SIG, wrong HT-SIG, and unsupported HT.
 
 \srcf{dot11_tb.v} reads the \file{*_openwifi.txt} files with one sample per line, I and Q as decimal integers. A line that does not hold exactly two numbers is a metadata line, whose eighth number sets \sigfmt{Fc_in_MHz} (\srcr{dot11_tb.v}{288}{301}).
 
@@ -231,7 +231,7 @@ Only the default vector, \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.t
 The simulation top of the project is \module{dot11_tb} (\src[]{openofdm_rx.tcl}{385}). The default run time of the project is 1000 ns (\src[]{openofdm_rx.tcl}{408}), much less than one packet, so a complete run needs \texttt{run all}, which ends at the \texttt{\$finish} of the testbench. The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
 
 \leadin
-\srcf[]{openofdm_rx_sim_iq_file.tcl} reruns an open simulation on another vector, which it takes in \texttt{argv}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds, and copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}):
+\srcf[]{openofdm_rx_sim_iq_file.tcl} reruns an open simulation on another vector, which it takes in \texttt{argv}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, and runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds. Then it copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}):
 
 \begin{lstlisting}[style=tcl]
 # Vivado Tcl console, working directory ip/openofdm_rx
@@ -265,7 +265,7 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
 \subsection{Dump files}
 \label{sec:orx-dumps}
 
-\srcf{dot11_tb.v} opens its dump files at \srcr{dot11_tb.v}{177}{255}. Every line starts with the sample index, the number of I/Q lines read so far, except in \file{sample_file_name.txt}.
+\srcf{dot11_tb.v} opens its dump files at \srcr{dot11_tb.v}{177}{255}. Every line starts with the sample index, the number of IQ lines read so far, except in \file{sample_file_name.txt}.
 
 {\small
 \begin{longtable}{@{}L{0.33}L{0.09}L{0.58}@{}}
@@ -290,7 +290,7 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
   \file{deinterleave_erase_out.txt} & 10 & Decoder input with erase flags (\src{dot11_tb.v}{493}). \\
   \file{conv_out.txt} & 11 & Viterbi output (\src{dot11_tb.v}{501}). \\
   \file{descramble_out.txt} & 12 & Descrambler output (\src{dot11_tb.v}{508}). \\
-  \file{byte_out.txt} & 12 & One byte in hex, for L-SIG, HT-SIG, delimiter, pad and data bytes (\srcr{dot11_tb.v}{512}{514}). \\
+  \file{byte_out.txt} & 12 & One byte in hex, for L-SIG, HT-SIG, delimiter, pad, and data bytes (\srcr{dot11_tb.v}{512}{514}). \\
   \file{signal_out.txt}, \file{ht_sig_out.txt} & 13 & L-SIG bits as a decimal number. HT-SIG1 and HT-SIG2 (\srcr{dot11_tb.v}{430}{435}). \\
   \file{fcs_out.txt} & 15 & \port{fcs_ok} for each FCS result (\src{dot11_tb.v}{418}). \\
   \file{status_code.txt} & 13 to 15 & Status code and state, in error states only (\src{dot11_tb.v}{427}). \\*

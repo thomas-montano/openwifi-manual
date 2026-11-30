@@ -21,7 +21,7 @@
 \draw[arr] (orx.east |- 0,1.75) -- node[lab,above=1pt]{header, bytes, FCS,\\\texttt{n\_bit\_in\_last\_sym}} (xpu.west |- 0,1.75);
 \draw[arr] (xpu.west |- 0,1.15) -- node[lab,below=1pt]{\texttt{rssi\_half\_db},\\\texttt{channel}} (orx.east |- 0,1.15);
 % receive interface
-\draw[arr] (rxi.east |- 0,-1.15) -- node[lab,above=1pt]{I/Q, AGC gain} (xpu.west |- 0,-1.15);
+\draw[arr] (rxi.east |- 0,-1.15) -- node[lab,above=1pt]{IQ, AGC gain} (xpu.west |- 0,-1.15);
 \draw[arr] (xpu.west |- 0,-1.75) -- node[lab,below=1pt]{mute, drop decision,\\RSSI, TSF} (rxi.east |- 0,-1.75);
 % transmit
 \draw[arr] (xpu.east |- 0,1.75) -- node[lab,above=1pt]{response, retry, backoff,\\slices, status} (txi.west |- 0,1.75);

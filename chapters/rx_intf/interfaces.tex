@@ -5,10 +5,10 @@
 \subsection{Clocking and reset}
 \label{sec:rxi-reset}
 
-The core has three clock ports. \port*{s00_axi_aclk} clocks the AXI4-Lite slave and the source registers of the mute and antenna synchronizers. \port*{m00_axis_aclk}, called aclk in this chapter, clocks the ADC receiving registers, the source register of the gain synchronizer, AGC averaging, byte packing, DMA control, the AXI4-Stream master and the interrupt logic. \port*{adc_clk} clocks the ADC input shift register, the decimation counter and the write side of the AGC asynchronous FIFO. The board designs connect \port*{s00_axi_aclk} and \port*{m00_axis_aclk} to the same 100\,MHz net (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3648}). Their reset ports stay separate.
+The core has three clock ports. \port*{s00_axi_aclk} clocks the AXI4-Lite slave and the source registers of the mute and antenna synchronizers. \port*{m00_axis_aclk}, called aclk in this chapter, clocks the ADC receiving registers, the source register of the gain synchronizer, AGC averaging, byte packing, DMA control, the AXI4-Stream master, and the interrupt logic. \port*{adc_clk} clocks the ADC input shift register, the decimation counter, and the write side of the AGC asynchronous FIFO. The board designs connect \port*{s00_axi_aclk} and \port*{m00_axis_aclk} to the same 100\,MHz net (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3648}). Their reset ports stay separate.
 
 \begin{warnbox}
-Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The fields of registers 0, 2, 3, 5, 6, 7, 9, 11, 12 and 13 drive aclk logic directly, with no synchronizer (\hwsrcr{ip/rx_intf/src/rx_intf.v}{249}{266}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{331}{333}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{403}{519}).
+Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The fields of registers 0, 2, 3, 5, 6, 7, 9, 11, 12, and 13 drive aclk logic directly, with no synchronizer (\hwsrcr{ip/rx_intf/src/rx_intf.v}{249}{266}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{331}{333}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{403}{519}).
 \end{warnbox}
 
 {\small
@@ -23,7 +23,7 @@ Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The fi
   \midrule
   \endhead
   \port*{adc_clk} & AD9361 interface clock & ADC data capture, decimation, gain shift, AGC FIFO write. \\
-  \port*{m00_axis_aclk} & 100\,MHz, 10\,ns cycles & Sample output, AGC average, frame packing, DMA and interrupts. \\
+  \port*{m00_axis_aclk} & 100\,MHz, 10\,ns cycles & Sample output, AGC average, frame packing, DMA, and interrupts. \\
   \port*{s00_axi_aclk} & Same net as aclk & AXI4-Lite, source registers of the mute and antenna synchronizers. \\
   \port*{adc_valid} & ADC-interface valid & Toggles the one-bit decimation counter. Two valid events produce one decimation period (\hwsrcr{ip/rx_intf/src/adc_intf.v}{109}{118}). \\
   \port*{sample_strobe} & 20\,Msps in normal operation & Qualifies both sample outputs and updates the AGC average and \module{xpu} RSSI. \\*
@@ -71,13 +71,13 @@ Every internal reset is synchronous to the clock of its always block. \port*{adc
   \midrule
   \endhead
   \port*{s00_axi_aresetn} low & AXI handshake state and every writable register to 0 (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{293}{317}). & Logic on aclk or \port*{adc_clk}. \\
-  \port*{m00_axis_aresetn} low & ADC receiving registers, AGC moving average, byte packer and sequence, both DMA state machines, interrupt delay and FCS LED. & AXI registers, ADC-domain registers, AGC asynchronous FIFO. \\
+  \port*{m00_axis_aresetn} low & ADC receiving registers, AGC moving average, byte packer and sequence, both DMA state machines, interrupt delay, and FCS LED. & AXI registers, ADC-domain registers, AGC asynchronous FIFO. \\
   \port*{adc_rst} high & ADC shift register and decimation counter, AGC asynchronous FIFO (\hwsrcr{ip/rx_intf/src/adc_intf.v}{52}{56}, \hwsrc{ip/rx_intf/src/gpio_status_rf_to_bb.v}{84}). & AGC moving average and all packet logic. \\
   \regf{0}{3} & Reset input of \module{rx_iq_intf} (\hwsrc{ip/rx_intf/src/rx_intf.v}{403}). The active bypass has no sequential state. & ADC and DMA logic. \\
   \regf{0}{4} & AXI4-Stream master and its FIFO (\hwsrc{ip/rx_intf/src/rx_intf.v}{509}). & Metadata controller and byte packer. \\
   \regf{0}{5} & ADC data and valid receiving registers on aclk (\hwsrc{ip/rx_intf/src/rx_intf.v}{331}). & ADC-domain shift and decimation registers. \\
-  \regf{0}{7} & Byte pipeline, packing state and 7-bit packet sequence (\hwsrcr{ip/rx_intf/src/rx_intf.v}{425}{426}). & DMA controller. \\
-  \regf{0}{8} & Metadata and filter state machine, timeout and delayed-interrupt logic (\hwsrc{ip/rx_intf/src/rx_intf.v}{449}). & AXI4-Stream FIFO unless its own reset also applies. \\
+  \regf{0}{7} & Byte pipeline, packing state, and 7-bit packet sequence (\hwsrcr{ip/rx_intf/src/rx_intf.v}{425}{426}). & DMA controller. \\
+  \regf{0}{8} & Metadata and filter state machine, timeout, and delayed-interrupt logic (\hwsrc{ip/rx_intf/src/rx_intf.v}{449}). & AXI4-Stream FIFO unless its own reset also applies. \\
   \port*{pkt_header_valid_strobe}, valid or invalid & Byte delay and packing registers (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}). & The packet sequence, whose reset omits this strobe. \\
   \sig{m_axis_rst} from the DMA controller & AXI4-Stream master and FIFO when \regf{5}{16} is 1 (\hwsrcr{ip/rx_intf/src/rx_intf.v}{256}{257}, \hwsrc{ip/rx_intf/src/rx_intf.v}{509}). & Byte packer and AXI registers. \\*
   Rising \port*{s2mm_intr} & Delay counter and delayed-interrupt output (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{295}{303}). & DMA and packet state. \\
@@ -92,7 +92,7 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
-  \caption{Debug, AGC, ADC and transmit-loopback ports.}\label{tab:rxi-ports-adc}\\
+  \caption{Debug, AGC, ADC, and transmit-loopback ports.}\label{tab:rxi-ports-adc}\\
   \toprule
   Port & Dir & Width & Clock & Reset & Description \\
   \midrule
@@ -139,7 +139,7 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \portdef{pkt_header_valid_strobe} & in & 1 & m00 & n/a & Every strobe resets the byte packer. A valid strobe starts metadata generation for an accepted header. \\
   \portdef{ht_unsupport} & in & 1 & m00 & n/a & A high value prevents the packet controller from accepting the header (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}). \\
   \portdef{pkt_rate} & in & [7:0] & m00 & n/a & Bits [7] and [3:0] enter DMA metadata as HT and rate or MCS (\cref{tab:rxi-dma-header}). \\
-  \portdef{pkt_len} & in & [15:0] & m00 & n/a & MPDU length including FCS. Sets acceptance, automatic DMA length and partial-word flushing. \\
+  \portdef{pkt_len} & in & [15:0] & m00 & n/a & MPDU length including FCS. Sets acceptance, automatic DMA length, and partial-word flushing. \\
   \portdef{ht_aggr} & in & 1 & m00 & n/a & A-MPDU MPDU flag, copied to metadata bit 54. \\
   \portdef{ht_aggr_last} & in & 1 & m00 & n/a & Last-MPDU flag, copied to metadata bit 55. \\
   \portdef{ht_sgi} & in & 1 & m00 & n/a & HT short-GI flag, copied to metadata bit 53. \\
@@ -246,12 +246,12 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \endhead
   \sig{GPIO_STATUS_WIDTH} & 8 & AGC status width. The gain and lock logic assumes 8. Do not change. \\
   \sig{RSSI_HALF_DB_WIDTH} & 11 & Metadata RSSI width. \module{xpu} supplies 11 bits. \\
-  \sig{ADC_PACK_DATA_WIDTH} & 64 & Four I/Q lanes at the ADC input. \module{adc_intf} hard-codes four lanes. \\
+  \sig{ADC_PACK_DATA_WIDTH} & 64 & Four IQ lanes at the ADC input. \module{adc_intf} hard-codes four lanes. \\
   \sig{IQ_DATA_WIDTH} & 16 & Width of each I or Q lane. The receiver and loopback wiring assume 16. \\
   \sig{RSSI_DATA_WIDTH} & 10 & No load in the current RTL. \\
   \sig{C_S00_AXI_DATA_WIDTH} & 32 & AXI4-Lite data width. \\
   \sig{C_S00_AXI_ADDR_WIDTH} & 7 & AXI4-Lite byte-address width, 32 register slots. \\
-  \sig{C_S00_AXIS_TDATA_WIDTH} & 64 & Passed to \module{rx_iq_intf}, whose active logic uses the I/Q parameter widths. \\
+  \sig{C_S00_AXIS_TDATA_WIDTH} & 64 & Passed to \module{rx_iq_intf}, whose active logic uses the IQ parameter widths. \\
   \sig{C_M00_AXIS_TDATA_WIDTH} & 64 & DMA data and metadata width. \\
   \sig{WAIT_COUNT_BITS} & 5 & Width of the initial AXI-master wait counter. Its configuration is tied to 0 at the top level. \\
   \sig{MAX_NUM_DMA_SYMBOL} & 8192 & Depth of the DMA FIFO. Its derived count width is 14. \\*
@@ -279,7 +279,7 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \sigfmt{<board name>} & \file{rx_intf_pre_def.v} & Defined by the scripts. Not tested in the \sigfmt{rx_intf} RTL. \\
   \vdef{NUM_CLK_PER_US} & \file{clock_speed.v} & aclk cycles per microsecond, 100 from every board flow. \\
   \vdef{COUNT_SCALE}, \vdef{NUM_CLK_PER_SAMPLE} & \hwfile{ip/board_def.v} & Cycles per 0.1\,\textmu s and per 20\,Msps sample (\hwsrcr{ip/board_def.v}{9}{13}). \\*
-  \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} & \file{rx_iq_intf.v}, always 1 & Selects direct I/Q connections, zero raw-I/Q DMA data, and removes the rate-adapter FIFO (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}). \\
+  \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} & \file{rx_iq_intf.v}, always 1 & Selects direct IQ connections, zero raw-IQ DMA data, and removes the rate-adapter FIFO (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}). \\
   \bottomrule
 \end{longtable}
 }
@@ -288,8 +288,8 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
 \label{sec:rxi-conventions}
 
 \begin{itemize}
-  \item Receiver and \module{xpu} strobes are active high for one aclk cycle. The byte packer delays byte, strobe and count by two cycles. \port[orx]{fcs_out_strobe} must remain exactly two cycles after the last byte so that it replaces the delayed final byte (\cref{tab:orx-impact}).
-  \item Every header strobe clears the byte packer, even an invalid one. A valid header must precede byte 0. L-SIG, HT-SIG and delimiter bytes that precede that strobe are discarded by this reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}).
+  \item Receiver and \module{xpu} strobes are active high for one aclk cycle. The byte packer delays byte, strobe, and count by two cycles. \port[orx]{fcs_out_strobe} must remain exactly two cycles after the last byte so that it replaces the delayed final byte (\cref{tab:orx-impact}).
+  \item Every header strobe clears the byte packer, even an invalid one. A valid header must precede byte 0. L-SIG, HT-SIG, and delimiter bytes that precede that strobe are discarded by this reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}).
   \item In normal internal mode the controller accepts only \sig{sig_valid} with \port*{ht_unsupport} low and $14 \le \port*{pkt_len} \le$ \regf{6}{31:16}. \module{xpu} applies its own length test and then decides whether the accepted packet reaches DMA (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}).
   \item AXI4-Stream data advance only on TVALID and TREADY. TLAST depends combinationally on TREADY, so it is not stable while TVALID waits on the final beat. The write side of the DMA FIFO has no enable from FIFO full. TSTRB does not mark valid bytes in a partial final word.
   \item The AXI4-Lite slave is the older Xilinx template also used by \module{openofdm_rx}. AWREADY and WREADY require address and data valid together, and read data are registered (\cref{sec:orx-conventions}).
@@ -334,7 +334,7 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \endhead
   \port*{sample0}, \port*{sample_strobe} & \module{openofdm_rx} & I in [31:16], Q in [15:0], one strobe per sample, at least five aclk cycles between strobes. Samples continue until \port[orx]{fcs_out_strobe}. Any added latency before the receiver shifts ACK timing (\cref{sec:orx-timing-ack}). \\
   \port*{sample0}, \port*{sample_strobe} & \module{xpu} & The same sample and strobe used by the receiver. RSSI gain delay is calibrated against this stream (\cref{sec:xpu-stage-rssi}). \\
-  \port*{sample0}, \port*{sample1}, \port*{sample_strobe} & \module{side_ch} & Captured as receive I/Q. Stream 1 is available only here. \\
+  \port*{sample0}, \port*{sample1}, \port*{sample_strobe} & \module{side_ch} & Captured as receive IQ. Stream 1 is available only here. \\
   \port*{gpio_status_bb} & \module{xpu} & Mean gain in dB in [6:0] and the lock flag of \cref{sec:rxi-stage-agc} in [7], updated once per sample strobe. The RSSI pipeline delays this status again by \regf[xpu]{7}{6:0}. \\
   \port*{gpio_status_bb}, \port*{gpio_status_bb_raw} & \module{side_ch} & Which one reaches the core depends on the board. A trigger or capture that relies on raw status is not portable across those variants. \\
   \port*{m00_axis_tdata}, \port*{m00_axis_tvalid}, \port*{m00_axis_tlast}, \port*{m00_axis_tstrb} & \sigfmt{axi_dma_1} & Valid-ready stream. TLAST is high only in the transfer cycle of the final beat and terminates each counted S2MM transfer. TSTRB is always all ones, so the byte count comes from the metadata. \\
