@@ -127,15 +127,17 @@ Do not report a change as done until all five checks pass after a clean build.
     echo "errors $(grep -c '^! ' main.log), undefined $(grep -c 'undefined' main.log), overfull $(grep -c 'Overfull' main.log)"
     ```
 
-2. **Prose:** The three commands must print nothing. Then search the changed files for the phrases banned in "Writing rules", check every colon in them against "Colons in sentences" and every list against "Oxford comma", and reread every changed paragraph as a whole.
+2. **Prose:** The four commands must print nothing. Then search the changed files for the phrases banned in "Writing rules", check every colon in them against "Colons in sentences" and every list against "Oxford comma", and reread every changed paragraph as a whole.
 
     ```bash
     # em dashes outside comments
     grep -rnP '^(?!\s*%).*(—|(?<![-<])---(?!-))' main.tex chapters figures --include=*.tex
-    # semicolons in prose (listings, comments and inline math are skipped)
+    # semicolons in prose (listings, comments, and inline math are skipped)
     awk 'FNR==1{inl=0} /\\begin\{lstlisting\}/{inl=1} /\\end\{lstlisting\}/{inl=0; next} inl{next} { l=$0; sub(/(^|[^\\])%.*/, "", l); gsub(/\$[^$]*\$/, "", l); if (l ~ /;/) print FILENAME":"FNR": "l }' chapters/*/*.tex
     # run-in labels that end with a period
     grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapters --include=*.tex
+    # banned terms, Latin abbreviations, contractions, and British spellings
+    grep -rnP "I/Q|MSPS|WiFi|\b(Rx|Tx)\b|\b[Ee]\.g\.|\b[Ii]\.e\.|(?i:\b\w+n't\b|\b(it|that|there|here|what|you|we|they|let)'(s|re|ll|ve|d)\b|\bI'm\b|behaviour|colour|favour|neighbour|(initiali|normali|customi|organi|optimi|recogni|synchroni|seriali|minimi|maximi|utili|summari|prioriti)s)" main.tex chapters figures --include=*.tex
     ```
 
 3. **Coverage:** Every port of the top-level module of the core has a row in a port table, every implemented register of its AXI slave has an entry in the register map, and every documented state machine has a corresponding state-machine diagram next to its state table. List the ports and registers from the RTL for this check, not from memory or from the fact sheet. Each port table row names its port with `\portdef`, each register map entry has its `\regdef`, and each state table row names its state with `\statedef` or `\statedefin`, so that the index has a bold page for every port, register, and state.

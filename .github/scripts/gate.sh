@@ -1,7 +1,7 @@
 #!/bin/sh
-# Automated part of the gate in AGENTS.md: check 1 (log) and the three
+# Automated part of the gate in AGENTS.md: check 1 (log) and the four
 # commands of check 2 (prose). Run it from the repository root after a
-# clean build. Coverage, citation and visual checks stay manual.
+# clean build. Coverage, citation, and visual checks stay manual.
 # Keep the commands in step with "The gate" in AGENTS.md.
 fail=0
 
@@ -22,7 +22,7 @@ if [ -n "$dashes" ]; then
   fail=1
 fi
 
-# semicolons in prose (listings, comments and inline math are skipped)
+# semicolons in prose (listings, comments, and inline math are skipped)
 semis=$(awk 'FNR==1{inl=0} /\\begin\{lstlisting\}/{inl=1} /\\end\{lstlisting\}/{inl=0; next} inl{next} { l=$0; sub(/(^|[^\\])%.*/, "", l); gsub(/\$[^$]*\$/, "", l); if (l ~ /;/) print FILENAME":"FNR": "l }' chapters/*/*.tex)
 if [ -n "$semis" ]; then
   echo "semicolons in prose:"
@@ -35,6 +35,14 @@ labels=$(grep -rnP '\\item\s+\\textbf\{[^}]*\.\}|\\paragraph\{[^}]*\.\}' chapter
 if [ -n "$labels" ]; then
   echo "run-in labels that end with a period:"
   echo "$labels"
+  fail=1
+fi
+
+# banned terms, Latin abbreviations, contractions, and British spellings
+terms=$(grep -rnP "I/Q|MSPS|WiFi|\b(Rx|Tx)\b|\b[Ee]\.g\.|\b[Ii]\.e\.|(?i:\b\w+n't\b|\b(it|that|there|here|what|you|we|they|let)'(s|re|ll|ve|d)\b|\bI'm\b|behaviour|colour|favour|neighbour|(initiali|normali|customi|organi|optimi|recogni|synchroni|seriali|minimi|maximi|utili|summari|prioriti)s)" main.tex chapters figures --include=*.tex)
+if [ -n "$terms" ]; then
+  echo "banned terms:"
+  echo "$terms"
   fail=1
 fi
 
