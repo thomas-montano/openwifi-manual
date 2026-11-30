@@ -116,6 +116,13 @@
 \usepackage[colorlinks=true,linkcolor=owlink,urlcolor=owurl,citecolor=owlink,
             linktoc=all,bookmarksnumbered=true,pdfusetitle]{hyperref}
 \usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+% The Oxford comma in \cref lists of three or more labels, as the writing
+% rules require. By default cleveref prints it only between labels of
+% different kinds. \creflastgroupconjunction must be defined as well,
+% because cleveref otherwise derives it as ", " plus \creflastconjunction,
+% which prints two commas.
+\newcommand{\creflastconjunction}{, and\nobreakspace}
+\newcommand{\creflastgroupconjunction}{, and\nobreakspace}
 \usepackage{bookmark}
 
 \hypersetup{pdftitle={openwifi FPGA Reference Manual},
