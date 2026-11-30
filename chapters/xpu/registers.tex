@@ -298,7 +298,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   \midrule
   \endhead
   {}[3:0] & \sig{max_num_retrans} (\hwsrc{ip/xpu/src/xpu.v}{387}) & 0 & With [3] set, [2:0] replaces the retry limit of every frame (\hwsrc{ip/xpu/src/tx_control.v}{165}). \\
-  {}[4] & \sig{ack_tx_disable} (\hwsrc{ip/xpu/src/xpu.v}{388}) & 0 & 1: no ACK and no CTS. Block ACKs are still sent (\hwsrc{ip/xpu/src/tx_control.v}{351}, \cref{sec:xpu-gotchas}). \\*
+  {}[4] & \sig{ack_tx_disable} (\hwsrc{ip/xpu/src/xpu.v}{388}) & 0 & 1: no ACK, no CTS, and no Block ACK to a BAR. A Block ACK after an A-MPDU is still sent (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{325}, \hwsrc{ip/xpu/src/tx_control.v}{351}, \cref{tab:xpu-resp-types}). \\*
   {}[5] & \sig{ack_rx_disable} (\hwsrc{ip/xpu/src/xpu.v}{389}) & 0 & 1: transmitted frames never wait for an ACK (\hwsrc{ip/xpu/src/xpu.v}{550}). \\
   \bottomrule
 \end{longtable}
@@ -319,7 +319,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   \endhead
   {}[0] & \sig{ampdu_rx_start} (\hwsrc{ip/xpu/src/xpu.v}{582}) & 0 & A rising edge clears the 128-entry Block ACK history (\hwsrcr{ip/xpu/src/tx_control.v}{275}{276}). \\
   {}[4:1] & \sig{ampdu_rx_tid} (\hwsrc{ip/xpu/src/xpu.v}{581}) & 0 & TID that a Block ACK answers when bit 31 is 1. \\*
-  {}[31] & \sig{ampdu_rx_tid_disable}, inverted (\hwsrc{ip/xpu/src/xpu.v}{580}) & 0 & 0: every TID is answered. 1: only the TID of bits [4:1] (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{420}). \\
+  {}[31] & \sig{ampdu_rx_tid_disable}, inverted (\hwsrc{ip/xpu/src/xpu.v}{580}) & 0 & 0: every TID passes the TID test. 1: only the TID of bits [4:1] passes. An MPDU of an A-MPDU with another TID then gets an ACK, and a BAR with another TID gets a 32-byte frame with the ACK subtype (\hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{339}, \hwsrc{ip/xpu/src/tx_control.v}{420}, \hwsrc{ip/xpu/src/tx_control.v}{456}, \cref{tab:xpu-resp-types}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

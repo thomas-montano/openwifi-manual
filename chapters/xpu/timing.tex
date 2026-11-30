@@ -7,13 +7,19 @@ Cycle counts are in aclk cycles at 100\,MHz. Registered outputs are drawn changi
 \subsection{Response to a received frame}
 \label{sec:xpu-timing-resp}
 
-An ACK, CTS, or Block ACK must start on the air SIFS after the end of the last OFDM symbol of the frame it answers. \texttt{xpu} does not see the end of the frame. It sees \port{fcs_in_strobe}, cycle $F$, which comes later by the receive latency, and \port{n_bit_in_last_sym}, $n$. Because \module{openofdm_rx} decodes one bit per cycle, $F$ comes $n$ cycles later for a last symbol with $n$ bits than for one with no bits (\cref{sec:orx-timing-ack}). \texttt{xpu} subtracts that part again with the correction $r$:
+An ACK, CTS, or Block ACK must start on the air SIFS after the end of the last OFDM symbol of the frame it answers. \texttt{xpu} does not see the end of the frame. It starts a wait at an anchor, the FCS strobe of the frame in cycle $F$, which comes later than the end of the frame by the receive latency. That latency grows by one cycle for each bit of $n$, the value of \port{n_bit_in_last_sym}, because \module{openofdm_rx} decodes one bit per cycle (\cref{sec:orx-timing-ack}). \texttt{xpu} cancels the growth with the correction $r$:
 
 \begin{equation*}
   r = \left\lfloor \frac{25\,n}{256} \right\rfloor \ \text{(0.1\,\textmu s)}, \qquad N = 10\,(W - r) \ \text{cycles}, \qquad t(\text{\sigfmt{start_tx_ack}}) = F + N + 2,
 \end{equation*}
 
-where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{339}, \hwsrc{ip/xpu/src/tx_control.v}{271}, \hwsrcr{ip/xpu/src/tx_control.v}{455}{457}). $25/256$ approximates $1/10$: one 0.1\,\textmu s unit per 10 bits, so one cycle per bit. With the driver value $W = 51$, \sigfmt{start_tx_ack} comes 5.12\,\textmu s after the FCS strobe for $n = 1$ and 2.62\,\textmu s for $n = 260$.
+where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{339}, \hwsrc{ip/xpu/src/tx_control.v}{271}, \hwsrcr{ip/xpu/src/tx_control.v}{455}{457}). $25/256$ approximates $1/10$: one 0.1\,\textmu s unit per 10 bits, so about one cycle per bit. The factor 10 is \vdef{COUNT_SCALE}, the number of cycles in 0.1\,\textmu s (\cref{tab:xpu-timebases}). With the driver value $W = 51$, \sigfmt{start_tx_ack} comes 5.12\,\textmu s after $F$ for $n = 1$ and 2.62\,\textmu s for $n = 260$. ACK, CTS, and Block ACK use the same anchor rule, wait, and counter. They differ in the frame that gives the anchor, in the frame that goes out, and in the switches that stop them (\cref{tab:xpu-resp-types}).
+
+\paragraph{Anchor:} $F$ is the cycle in which \port*{fcs_in_strobe} of the triggering frame comes while the state machine is in \statein{tx_control}{IDLE}. In that cycle the state machine locks $N$ and moves to \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{321}{322}, \hwsrcr{ip/xpu/src/tx_control.v}{330}{331}, \hwsrcr{ip/xpu/src/tx_control.v}{350}{351}). The end of the frame on the air, the header strobe, and the last byte do not start the wait. A strobe that comes in any other state starts nothing, and its frame gets no response. For an ACK, a CTS, or a Block ACK to a BAR, the anchor is the strobe of a frame with a correct FCS. For a Block ACK after an A-MPDU, it is the strobe of the last MPDU, even when that MPDU has a wrong FCS.
+
+\paragraph{Lock:} \sig{send_ack_wait_top_scale} holds $10\,(W - r)$, which is computed in every cycle from \port{n_bit_in_last_sym} and \reg{18} (\hwsrc{ip/xpu/src/tx_control.v}{271}). The move to \state{PREP_ACK} in cycle $F$ copies it into \sig{send_ack_wait_top_scale_lock}, and that copy is $N$. $N$ therefore uses the values of $n$ and $W$ in cycle $F-1$. A later change of $n$ or a write to \reg{18} does not change a wait that is running.
+
+\paragraph{Counter:} \sig{ack_timeout_count} is a 15-bit counter that counts up (\hwsrc{ip/xpu/src/tx_control.v}{102}). Each \statein{tx_control}{IDLE} cycle clears it to 0 (\hwsrc{ip/xpu/src/tx_control.v}{284}). In each \state{PREP_ACK} cycle it adds 1 while it differs from $N$, and it holds once it equals $N$ (\hwsrc{ip/xpu/src/tx_control.v}{455}). In the cycle in which it equals $N$, the state machine sets \port{start_tx_ack} and moves to the state that serves the response (\hwsrcr{ip/xpu/src/tx_control.v}{456}{457}). \state{SEND_BLK_ACK} serves a Block ACK after an A-MPDU or to a BAR. \state{SEND_DFL_ACK} serves an ACK to a data, management, or PS-Poll frame, or a CTS to an RTS. The next state clears the pulse (\hwsrc{ip/xpu/src/tx_control.v}{464}, \hwsrc{ip/xpu/src/tx_control.v}{479}). The 2 extra cycles in $N + 2$ are cycle $F$, in which the state changes, and the cycle that registers \port{start_tx_ack}. The counter advances in every aclk cycle, with no enable and no 1\,\textmu s tick. If \sig{tx_core_is_ongoing} is high in any \state{PREP_ACK} cycle, the state machine returns to \statein{tx_control}{IDLE} without a response and clears the A-MPDU flags \sig{rx_ht_aggr_flag} and \sig{rx_ht_aggr_last_flag} (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}). The same counter times the ACK reception (\cref{sec:xpu-timing-ackrx}).
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.56}L{0.30}@{}}
@@ -27,11 +33,11 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
   \midrule
   \endhead
   $F-1$ & $10\,(W - r)$ is computed from \port*{n_bit_in_last_sym} and registered. $n$ must hold its final value in this cycle. & \hwsrc{ip/xpu/src/tx_control.v}{271} \\
-  $F$ & \port*{fcs_in_strobe}. In \statein{tx_control}{IDLE}, a correct frame addressed to this station that needs an answer locks $N$ and moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{350}, \hwsrc{ip/xpu/src/tx_control.v}{321} \\
+  $F$ & Anchor: \port*{fcs_in_strobe} of the triggering frame in \statein{tx_control}{IDLE} (\cref{tab:xpu-resp-types}). $N$ is locked, and the state moves to \state{PREP_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{321}, \hwsrc{ip/xpu/src/tx_control.v}{330}, \hwsrc{ip/xpu/src/tx_control.v}{350} \\
   $F+1$ & First \state{PREP_ACK} cycle, counter 0. \sig{ack_cts_is_ongoing} is high from here on, so the receiver is muted and the channel is busy. & \hwsrc{ip/xpu/src/tx_control.v}{176}, \hwsrc{ip/xpu/src/xpu.v}{348} \\
   $F+2$ & \port*{ack_tx_flag} high. & \hwsrc{ip/xpu/src/tx_control.v}{409} \\
   $F+1+N$ & Counter reaches $N$. & \hwsrcr{ip/xpu/src/tx_control.v}{455}{457} \\
-  $F+2+N$ & \port*{start_tx_ack} high for one cycle. State \state{SEND_DFL_ACK} or \state{SEND_BLK_ACK}. & \hwsrc{ip/xpu/src/tx_control.v}{456} \\*
+  $F+2+N$ & \port*{start_tx_ack} high for one cycle. State \state{SEND_BLK_ACK} for a Block ACK after an A-MPDU or to a BAR, \state{SEND_DFL_ACK} for an ACK or a CTS. & \hwsrc{ip/xpu/src/tx_control.v}{456} \\*
   later & \module{tx_intf} starts the response (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \port{phy_tx_done} of the response returns the state to \statein{tx_control}{IDLE}. & \hwsrc{ip/xpu/src/tx_control.v}{466} \\
   \bottomrule
 \end{longtable}
@@ -40,15 +46,43 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
 \begin{figure}[H]
   \centering
   \input{figures/xpu/wave_ack}
-  \caption[Response timing in \sigfmt{tx_control}]{Response timing in \sigfmt{tx_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. \sigfmt{tx_control_state} 0 is \statein{tx_control}{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \sigfmt{ack_timeout_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
+  \caption[Response timing in \sigfmt{tx_control}]{Response timing in \sigfmt{tx_control}, derived from the RTL. (a) The FCS strobe locks the wait $N$. (b) The end of the wait. Drawn for an ACK or CTS. A Block ACK goes to state 3 in place of 2, and after an A-MPDU its anchor can have \sigfmt{fcs_ok} at 0. \sigfmt{tx_control_state} 0 is \statein{tx_control}{IDLE}, 1 \state{PREP_ACK}, 2 \state{SEND_DFL_ACK}. \sigfmt{ack_timeout_count} is the counter of \hwsrc{ip/xpu/src/tx_control.v}{455}.}
   \label{fig:xpu-wave-ack}
 \end{figure}
+
+\paragraph{Response types:} \Cref{tab:xpu-resp-types} gives, for each response, the frame whose strobe is the anchor, the frame that goes out, and the switches that stop it. A TID passes the TID test when it equals \regf{12}{4:1} or when \regf{12}{31} is 0. The driver does not write \reg{12}, so every TID passes.
+
+{\small
+\begin{longtable}{@{}L{0.15}L{0.43}L{0.25}L{0.17}@{}}
+  \caption{Anchor and frame of each response.}\label{tab:xpu-resp-types}\\
+  \toprule
+  Response & Anchor: \sigfmt{fcs_in_strobe} of & Frame sent & Stopped by \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Response & Anchor: \sigfmt{fcs_in_strobe} of & Frame sent & Stopped by \\
+  \midrule
+  \endhead
+  ACK & A data frame without QoS, a QoS data frame with ACK policy 00 or 11, a management frame other than Action No Ack, or a PS-Poll, addressed to this station with a correct FCS (\hwsrc{ip/xpu/src/tx_control.v}{336}). An MPDU of an A-MPDU gets an ACK only when its TID fails the TID test. The ACK then follows the strobe of that MPDU, which can come before the A-MPDU ends (\hwsrcr{ip/xpu/src/tx_control.v}{339}{351}). & 14 bytes, subtype 1101, from \state{SEND_DFL_ACK}. & \regf{11}{4} \\
+  CTS & An RTS addressed to this station with a correct FCS (\hwsrc{ip/xpu/src/tx_control.v}{336}). & 14 bytes, subtype 1100, from \state{SEND_DFL_ACK}. & \regf{11}{4}, \regf{26}{31} \\
+  Block ACK after an A-MPDU & The last MPDU, flagged by \port{rx_ht_aggr_last}. Its strobe is the anchor with \port{fcs_ok} at 1 if the MPDU is QoS data addressed to this station that passes the TID test, and with \port{fcs_ok} at 0 if an earlier MPDU of the A-MPDU was recorded (\hwsrcr{ip/xpu/src/tx_control.v}{309}{333}). The earlier MPDUs only record their bit (\hwsrcr{ip/xpu/src/tx_control.v}{339}{348}). & 32 bytes, subtype 1001, from \state{SEND_BLK_ACK}. The starting sequence number is the smallest one recorded. & Nothing. \regf{11}{4} has no effect. \\
+  Block ACK to a BAR & A BAR addressed to this station with a correct FCS whose TID passes the test. The anchor is the same as for an ACK (\hwsrcr{ip/xpu/src/tx_control.v}{336}{351}). & 32 bytes, subtype 1001, from \state{SEND_BLK_ACK}. The starting sequence number is the one of the BAR. & \regf{11}{4} \\*
+  32 bytes with the ACK subtype & Only when \regf{12}{31} is 1. A BAR whose TID fails the test, with the anchor of an ACK. A last MPDU with a wrong FCS whose parsed TID fails the test, with the anchor of a Block ACK after an A-MPDU. & 32 bytes, subtype 1101, from \state{SEND_BLK_ACK}. The bitmap is not built and keeps its previous value. & \regf{11}{4}, for a BAR \\
+  \bottomrule
+\end{longtable}
+}
+
+\paragraph{Type of the response:} The anchor does not fix the type. In every \state{PREP_ACK} cycle the state machine writes Block ACK fields and copies one bit of the bitmap when \sig{rx_ht_aggr_last_flag}, which both A-MPDU anchors set, is 1 and the TID of the last MPDU passes the test, or when the frame is a BAR whose TID passes. Otherwise it writes CTS fields after an RTS. It writes ACK fields after a data, management, or PS-Poll frame, and after a BAR or the last MPDU of an A-MPDU whose TID fails the test (\hwsrcr{ip/xpu/src/tx_control.v}{420}{453}). At the end of the wait, the choice between \state{SEND_BLK_ACK} and \state{SEND_DFL_ACK} makes no TID test (\hwsrc{ip/xpu/src/tx_control.v}{456}). When a TID fails the test, the two choices disagree, which gives the last row of \cref{tab:xpu-resp-types}.
 
 \paragraph{From air to air:} \Cref{fig:xpu-sifs} splits the SIFS into its parts. Only the \texttt{xpu} wait is set by a register. The other parts are fixed latencies of the receive and transmit paths, and the receive part grows with $n$. Their sum with the wait is
 \begin{equation*}
   T_\mathrm{rx} + T_0 + n + 10\,(W - r) + 2 + T_\mathrm{tx} = T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n), \qquad e(n) = n - 10\,r,
 \end{equation*}
-in cycles, where $T_0$ is the receiver latency for a last symbol without bits. For $n$ = 1 to 260, $e(n)$ lies between 1 and 15 cycles, so the response start on the air still varies by up to 0.14\,\textmu s with the number of bits in the last symbol. $T_\mathrm{rx}$, $T_0$, and $T_\mathrm{tx}$ are not established from the code (\cref{sec:orx-timing-ack}). \todo{Latency $T_\mathrm{rx}$ from the antenna to \port[orx]{sample_in} (AD9361 receive path and \module{rx_intf}), and $T_\mathrm{tx}$ from \port{start_tx_ack} to the antenna (\module{tx_intf}, \module{openofdm_tx}, and the AD9361 transmit path). Measure them in simulation for the two cores and with a board for the AD9361, or measure the total on the air (\cref{sec:xpu-ackmeasure}).}
+in cycles. $T_0 + n$ is the latency of \module{openofdm_rx} from the end of the frame at \port[orx]{sample_in} to \port[orx]{fcs_out_strobe}, and $T_0$ is the constant of that line (\cref{sec:orx-timing-ack}). $e(n)$ is the part of the growth that $r$ does not cancel:
+\begin{equation*}
+  e(n) = 10 \cdot \mathrm{frac}\!\left(\frac{25\,n}{256}\right) + \frac{6\,n}{256},
+\end{equation*}
+where frac is the fractional part. The first term is a sawtooth from 0 to less than 10, because $r$ rises in steps of 10 cycles while the latency rises by one cycle per bit. The second term grows to 6 cycles at $n = 256$, because $25/256$ is 2.3\,\% less than $1/10$ and $r$ falls behind $n/10$. For $n$ = 1 to 260, $e(n)$ therefore runs from 1 to 10 cycles for small $n$ and from 6 to 15 cycles near $n = 260$. The response start on the air varies by up to 0.14\,\textmu s with the number of bits in the last symbol. A Block ACK after an A-MPDU can start up to 0.24\,\textmu s earlier still, because the strobe of the last MPDU comes up to 24 cycles earlier than $T_0 + n$ (\cref{sec:orx-timing-ack}). $T_\mathrm{rx}$, $T_0$, and $T_\mathrm{tx}$ are not established from the code. \todo{Latency $T_\mathrm{rx}$ from the antenna to \port[orx]{sample_in} (AD9361 receive path and \module{rx_intf}), and $T_\mathrm{tx}$ from \port{start_tx_ack} to the antenna (\module{tx_intf}, \module{openofdm_tx}, and the AD9361 transmit path). Measure them in simulation for the two cores and with a board for the AD9361, or measure the total on the air (\cref{sec:xpu-ackmeasure}).}
 
 \begin{figure}[H]
   \centering
@@ -71,13 +105,13 @@ in cycles, where $T_0$ is the receiver latency for a last symbol without bits. F
   \midrule
   \endhead
   $W \ge 25$ & $W - r$ must not be negative for any frame. $r$ reaches 25 for $n = 260$, a full last symbol at HT MCS 7. Below that, $10\,(W - r)$ wraps in the 15-bit counter and the response comes $2^{15} - 10\,(r - W)$ cycles late, more than 300\,\textmu s (\hwsrc{ip/xpu/src/tx_control.v}{271}). \\
-  $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. The copy runs only in \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{436}{437}). With a shorter wait the upper bitmap bits are never copied and go out with stale values from the previous response or transmit result. \\*
+  $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. The copy runs only in \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{436}{437}). With a shorter wait the upper bitmap bits are never copied and go out with stale values from the previous response or transmit result. An ACK or CTS alone needs only $W \ge 25$, but one $W$ per band serves ACK, CTS, and Block ACK. \\*
   $W$ fits SIFS & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n) = 16$\,\textmu s. This equality is the calibration target. \\
   \bottomrule
 \end{longtable}
 }
 
-A frame that the state machine sees while it is not in \statein{tx_control}{IDLE} gets no response, and a response is dropped if \sig{tx_core_is_ongoing} rises during the wait (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}). \port{n_ofdm_sym} and \port{phy_len_valid} are not used. What \texttt{xpu} requires from the receiver for this timing is collected in \cref{sec:orx-timing-ack}.
+\port{n_ofdm_sym} and \port{phy_len_valid} are not used. What \texttt{xpu} requires from the receiver for this timing is collected in \cref{sec:orx-timing-ack}.
 
 \subsection{Calibration of the response delay}
 \label{sec:xpu-ackmeasure}

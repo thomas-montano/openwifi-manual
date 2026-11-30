@@ -45,7 +45,7 @@ The core works on the outputs of \module{openofdm_rx}, on the IQ samples and AGC
   \midrule
   \endhead
   Configuration & Write working values to \reg{5}, \reg{7}, \reg{16}, \reg{17}, \reg{18}, and \reg{27} after reset. & \cref{sec:xpu-init} \\
-  Configuration & \regf{11}{4} stops ACK and CTS, but not Block ACK. & \hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{351} \\
+  Configuration & \regf{11}{4} stops ACK, CTS, and the Block ACK to a BAR, but not the Block ACK after an A-MPDU. & \hwsrc{ip/xpu/src/tx_control.v}{309}, \hwsrc{ip/xpu/src/tx_control.v}{351} \\
   Configuration & Keep \regf{5}{15:8} below one slot. & \cref{reg:xpu-5} \\
   Response timing & Keep $W$ in \reg{18} at 32 or more. Recalibrate it after any latency change in the receive or transmit path. & \cref{tab:xpu-wlimits}, \cref{sec:xpu-ackmeasure} \\
   Response timing & The correction $r$ assumes one decoded bit per cycle at 100\,MHz. A receiver with another decoding rate, or a clock other than 100\,MHz, needs a new factor in place of $25/256$ at \hwsrc{ip/xpu/src/xpu.v}{337}. \sigfmt{NUM_CLK_PER_US} scales the cycle counts but not this factor. & \cref{sec:xpu-timing-resp} \\
@@ -56,6 +56,7 @@ The core works on the outputs of \module{openofdm_rx}, on the IQ samples and AGC
   Backoff & A suspended backoff resumes without a new DIFS when the channel becomes idle. & \cref{tab:xpu-backoffstates} \\
   Block ACK & The TID is in the fragment number bits of word 4. & \cref{tab:xpu-respwords} \\
   Block ACK & \reg{12} is not written by the driver, so the 128-entry history is never cleared. & \cref{reg:xpu-12} \\
+  Block ACK & With \regf{12}{31} at 1, frames with another TID get no Block ACK. An MPDU of an A-MPDU gets an ACK at its own FCS strobe, which can come before the A-MPDU ends. A BAR gets a 32-byte frame with the ACK subtype. & \cref{tab:xpu-resp-types} \\
   Build & Delete \file{src/xpu_pre_def.v} before a standalone run. & \cref{sec:xpu-standalone} \\*
   Integration & \file{ip/openwifi_ip.tcl} does not match \file{xpu.v}. Use the board \file{system.bd}. & \cref{sec:xpu-chain} \\
   \bottomrule
