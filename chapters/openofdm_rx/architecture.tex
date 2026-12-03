@@ -30,7 +30,7 @@
   CFO value (\sig{phase_offset}, \port{phase_offset_taken}) & 16-bit signed phase step per sample in radians times $2^9$, with the sign that corrects the offset. One LSB is $20\,\mathrm{MHz}/(2\pi \cdot 2^9) \approx 6217$\,Hz of CFO. & \srcr{sync_long.v}{423}{426}, \src{rot_after_fft.v}{40} \\
   Rotation LUT & 512 entries of $\{\cos, \sin\}$ times $2^{11}$, 16 bits each, addressed by an angle in $[0, \pi/4]$ (0 to 402). & \file{rot_lut.coe}, \src{common_defs.v}{6} \\
   atan LUT & 512 entries, $\arctan(i/512)$ times $2^9$, 9 bits. & \file{atan_lut.coe}, \srcr{phase.v}{28}{42} \\
-  Complex product & 16-bit by 16-bit inputs, 32-bit outputs, latency 3 cycles. Provisional: the assumed truncation drops the LSB of the 33-bit full product, giving $\lfloor x/2 \rfloor$. See the open question below. & \file{complex_multiplier.xci}, \src{ofdm_decoder.v}{99} \\
+  Complex product & 16-bit by 16-bit inputs, 32-bit outputs, latency 3 cycles. In 1024 simulated input cases, each component matches $\lfloor x/2 \rfloor$ for the 33-bit full product. See the open question below. & \file{complex_multiplier.xci}, \src{ofdm_decoder.v}{99} \\
   Rotator output & Provisional: $x \cdot e^{j\varphi}/2$ if the complex product drops its LSB. \module{sync_long} and \module{rot_after_fft} double the result again. & \srcr{rotate.v}{45}{46}, \srcr{sync_long.v}{282}{283}, \srcr{rot_after_fft.v}{256}{257} \\
   FFT bins & 16-bit signed I and Q. The FFT input is 16 bits, the unscaled 23-bit output is cut to bits [22:7]. & \src{sync_long.v}{234} \\
   Channel estimate $H$, \port{csi} & 16-bit signed I and Q, same scale as the FFT bins. & \srcr{equalizer.v}{497}{536} \\
@@ -42,7 +42,7 @@
 \end{longtable}
 }
 
-The Complex Multiplier configuration and the scale factors in \module{sync_long}, \module{rot_after_fft}, and \module{equalizer} do not establish whether the output drops the LSB of the full product. \todo{Confirm that the Complex Multiplier 6.0 configuration (OutputWidth 32, Truncate) returns the 33-bit full product with its LSB removed. Check \file{equalizer_out.txt} of \module{dot11_tb}. The BPSK L-SIG points should sit near $\pm 1024$ on I.}
+In Vivado 2022.2 simulations of the \texttt{zynq} and \texttt{zynquplus} Complex Multiplier 6.0 configurations, 1024 signed input cases per family, including odd negative products and extreme input values, match removal of the least significant bit of each full product. This test does not cover every input. \todo{Confirm the equalizer scale in a complete receiver simulation. The multiplier test supports the assumed halved product, but the BPSK L-SIG points logged to \file{equalizer_out.txt} by \src{dot11_tb.v}{667} have not been checked. They should sit near $\pm 1024$ on I.}
 
 \subsection{RTL conventions}
 \label{sec:orx-rtlconv}

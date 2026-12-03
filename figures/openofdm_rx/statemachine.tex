@@ -2,7 +2,7 @@
 % transitions in dot11.v:620-1186). A circled number is a connector to
 % that state. A reset (s00_axi_aresetn low, slv_reg0[0], or the watchdog)
 % forces state 0 from any state. The gray areas group the states into the
-% phases of tab:orx-fsm-walk. s11, s13, and the connectors c11 and c12 sit so
+% phases of tab:orx-fsm-walk. s11, s13, and the connector c12 sit so
 % that no label crosses a band edge.
 \begin{tikzpicture}[x=1.065cm,y=1cm,font=\scriptsize,
   st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=22mm,
@@ -65,8 +65,7 @@
 % A-MPDU and data
 \draw[tr] (s11.north east) -- node[lbl,pos=0.55,anchor=east,xshift=-4.5mm]{valid\\delimiter} (s12.south west);
 \draw[tr] ([xshift=-3mm]s11.south) .. controls +(-0.1,-0.6) and +(0.1,-0.6) .. node[lbl,below=1pt]{empty or bad delimiter} ([xshift=3mm]s11.south);
-\node[con] (c11) at (0.2,-4) {16};
-\draw[tr] (s11) -- node[lbl,above=2pt]{bad, under\\8 bytes left} (c11);
+\draw[tr] (s11.west) -- node[lbl,below=2pt]{bad, under\\8 bytes left} (s16.south east);
 \draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes\\remain} (s13);
 \draw[tr] (s13) -- node[lbl,left=2pt]{padding\\skipped} (s11);
 \node[con] (c12) at (6.6,-1.05) {16};
