@@ -65,7 +65,7 @@
 % A-MPDU and data
 \draw[tr] (s11.north east) -- node[lbl,pos=0.55,anchor=east,xshift=-4.5mm]{valid\\delimiter} (s12.south west);
 \draw[tr] ([xshift=-3mm]s11.south) .. controls +(-0.1,-0.6) and +(0.1,-0.6) .. node[lbl,below=1pt]{empty or bad delimiter} ([xshift=3mm]s11.south);
-\draw[tr] (s11.west) -- node[lbl,below=2pt]{bad, under\\8 bytes left} (s16.south east);
+\draw[tr] (s11.west) -- node[lbl,above=2pt,pos=0.5]{bad, under\\8 bytes left} (s11.west -| s16.south) -- (s16.south);
 \draw[tr] (s12) -- node[lbl,above=1pt]{A-MPDU\\bytes\\remain} (s13);
 \draw[tr] (s13) -- node[lbl,left=2pt]{padding\\skipped} (s11);
 \node[con] (c12) at (6.6,-1.05) {16};
