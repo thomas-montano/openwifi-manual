@@ -1,0 +1,33 @@
+% FSM1 of dot11_tx.v (states 34-46, transitions 208-376).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=21mm,minimum height=8mm,inner sep=1.5pt,font=\tiny\ttfamily},
+  idle/.style={st,fill=white},
+  sub/.style={st,minimum width=17mm,fill=owfillb},
+  tr/.style={-{Stealth[length=1.5mm]},semithick},
+  lbl/.style={font=\tiny,fill=white,inner sep=0.7pt,align=center},
+]
+\node[idle] (w)  at (0,0)    {\textbf{0}\\S1\_WAIT\_PKT};
+\node[st]   (l)  at (4.2,0)  {\textbf{1}\\S1\_L\_SIG};
+\node[st]   (h)  at (8.4,0)  {\textbf{2}\\S1\_HT\_SIG};
+\node[sub]  (sv) at (0,-2.4)    {\textbf{3.0}\\S11\_SERVICE};
+\node[sub]  (pd) at (2.75,-2.4)  {\textbf{3.1}\\S11\_PSDU\_DATA};
+\node[sub]  (pc) at (5.5,-2.4)  {\textbf{3.2}\\S11\_PSDU\_CRC};
+\node[sub]  (tl) at (8.25,-2.4)  {\textbf{3.3}\\S11\_TAIL};
+\node[sub]  (pa) at (11.0,-2.4) {\textbf{3.4}\\S11\_PAD};
+\node[sub]  (rs) at (13.75,-2.4) {\textbf{3.5}\\S11\_RESET};
+\coordinate (aggr) at (2.75,-3.45);
+\begin{scope}[on background layer]
+  \node[draw,dashed,rounded corners=3pt,fit=(sv)(rs)(aggr),inner sep=5pt,label={[font=\tiny\ttfamily,anchor=south east]north east:\textbf{3} S1\_DATA}] (data) {};
+\end{scope}
+
+\draw[tr] (w) -- node[lbl,above=1pt]{\texttt{phy\_tx\_start}} (l);
+\draw[tr] (l) -- node[lbl,above=1pt]{bit 23, HT} (h);
+\draw[tr] (l.south) -- node[lbl,pos=0.45,right=1pt]{bit 23, legacy} (l.south |- data.north);
+\draw[tr] (h.south) -- node[lbl,pos=0.45,right=1pt]{bit 47} (h.south |- data.north);
+\draw[tr] (sv) -- node[lbl,below=6pt]{16 bits} (pd);
+\draw[tr] (pd) -- node[lbl,below=6pt]{FCS} (pc);
+\draw[tr] (pc) -- node[lbl,below=6pt]{32 bits} (tl);
+\draw[tr] (tl) -- node[lbl,below=6pt]{6 bits} (pa);
+\draw[tr] (pa) -- node[lbl,below=6pt]{symbol\\full} (rs);
+\draw[tr] (pd.south) -- ++(0,-0.55) -| node[lbl,pos=0.25,below=1pt]{aggregation, all PSDU bits} (tl.south);
+\end{tikzpicture}

@@ -1,0 +1,251 @@
+% openofdm_tx: interfaces
+\section{Interfaces}
+\label{sec:otx-interfaces}
+
+\subsection{Clocking and reset}
+\label{sec:otx-reset}
+
+The core has two clock ports. \port*{clk} clocks \module{dot11_tx}: the three state machines, every FIFO, the IFFT, and the output multiplexer. \port*{s00_axi_aclk} clocks the AXI4-Lite register file. The register fields enter \module{dot11_tx} directly (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{93}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{99}{100}). The board designs connect both ports to the same 100\,MHz net, so the core has no clock-domain crossing (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3649}{3650}).
+
+\begin{warnbox}
+Drive \port*{clk} and \port*{s00_axi_aclk} from the same clock. Registers 0, 1, and 2 drive the datapath reset and the scrambler seeds with no synchronizer.
+\end{warnbox}
+
+Every reset is synchronous and acts at a rising edge of its clock. Inside \module{dot11_tx}, \sig{reset_int} is the OR of three sources (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{32}, \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{93}). \Cref{tab:otx-resets} lists what each source clears.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.46}L{0.32}@{}}
+  \caption{Reset sources.}\label{tab:otx-resets}\\
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endhead
+  \port*{s00_axi_aresetn} low & AXI handshake state, registers 0 to 2 to 0, and the copy of register 20 (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{296}{298}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{746}). & The datapath. \\
+  \port*{phy_tx_arestn} low & Through \sig{reset_int}: the three state machines and their counters, \port*{bram_addr}, the CRC, the encoder, all FIFOs, the IFFT pipeline control, and the output counters. Loads the pilot scrambler from \regf{1}{6:0} and the HT pilot pattern 1000 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{208}{225}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{493}{503}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{736}{742}). & \port*{phy_tx_started}, \sig{PKT_TYPE}, the pilot values, the interleaver memory, and the IFFT data registers. The registers. \\
+  \regf{0}{0} = 1 & The same as \port*{phy_tx_arestn} low, for as long as the bit is 1. & The same. \\*
+  \sig{FSM3_reset} & The same as \port*{phy_tx_arestn} low, for one cycle after the cycle of \port*{phy_tx_done} (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{817}{822}). It ends every packet. & The same. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Port tables}
+\label{sec:otx-ports}
+
+The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{16}{51}). Reset is the value while \sig{reset_int} or the AXI reset is active. ``Comb.'' marks a combinational output. A transfer is a cycle with \port{result_iq_valid} high and \port{result_iq_hold} low.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.06}L{0.09}L{0.08}L{0.08}L{0.49}@{}}
+  \caption{Datapath ports.}\label{tab:otx-ports-core}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{clk} & in & 1 & n/a & n/a & Datapath clock, 100\,MHz in the board designs. \\
+  \portdef{phy_tx_arestn} & in & 1 & clk & n/a & Synchronous active-low datapath reset, ORed with \regf{0}{0} (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{93}). \\
+  \portdef{phy_tx_start} & in & 1 & clk & n/a & Starts a packet. \state{S1_WAIT_PKT} samples it while the encoded-bit FIFO has space, \state{S3_WAIT_PKT} while \port{result_iq_hold} is low (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{230}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{744}{747}). \module{tx_intf} holds it high for 6 cycles. \\
+  \portdef{phy_tx_done} & out & 1 & clk & 0 & One-cycle pulse in the cycle of the last transfer of the packet. The datapath resets at the end of that cycle (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{817}{822}). \\
+  \portdef{phy_tx_started} & out & 1 & clk & none & Pulse after the first L-STF sample. It rises at the first edge with \port{result_iq_hold} low after that sample appears and falls at the next such edge, so it lasts one cycle without hold and longer under hold (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{744}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{763}{766}). No reset assigns it, so it is unknown in simulation until the first packet. \\
+  \portdef{bram_din} & in & [63:0] & clk & n/a & Frame buffer word at \port{bram_addr}. Layout in \cref{sec:otx-words}. \\*
+  \portdef{bram_addr} & out & [9:0] & clk & 0 & Word address: 0 at the start, 1 from L-SIG bit 22, 2 from SERVICE bit 14, then one more every 64 PSDU bits (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{255}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{317}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{358}{359}). \\
+  \portdef{result_iq_hold} & in & 1 & clk & n/a & Backpressure. While high, the state machine of the output and both sample FIFOs stop (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{105}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{688}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{705}). \\
+  \portdef{result_iq_valid} & out & 1 & clk & 0, comb. & 1 during the preambles. During the SIGNAL and data symbols, the output valid of the FIFO whose turn it is (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{828}). \\
+  \portdef{result_i} & out & [15:0] & clk & 0, comb. & Signed I of the sample, from the preamble ROMs or the FIFOs (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{826}). \\
+  \portdef{result_q} & out & [15:0] & clk & 0, comb. & Signed Q of the sample (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{827}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
+  \caption{AXI4-Lite slave ports.}\label{tab:otx-ports-axi}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register clock. Same net as \port{clk}. \\
+  \portdef{s00_axi_aresetn} & in & 1 & s00 & n/a & Synchronous active-low register reset. \\
+  \portdef{s00_axi_awaddr} & in & [6:0] & s00 & n/a & Write byte address. Bits [6:2] select the register. \\
+  \portdef{s00_axi_awprot} & in & [2:0] & s00 & n/a & Ignored. \\
+  \portdef{s00_axi_awvalid} & in & 1 & s00 & n/a & Write address valid. \\
+  \portdef{s00_axi_awready} & out & 1 & s00 & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{213}{234}). \\
+  \portdef{s00_axi_wdata} & in & [31:0] & s00 & n/a & Write data. \\
+  \portdef{s00_axi_wstrb} & in & [3:0] & s00 & n/a & Byte enables, honored for registers 0 to 2. \\
+  \portdef{s00_axi_wvalid} & in & 1 & s00 & n/a & Write data valid. \\
+  \portdef{s00_axi_wready} & out & 1 & s00 & 0 & Same qualification and timing as AWREADY. \\
+  \portdef{s00_axi_bresp} & out & [1:0] & s00 & 0 & Always OKAY. \\
+  \portdef{s00_axi_bvalid} & out & 1 & s00 & 0 & Held until BREADY. \\
+  \portdef{s00_axi_bready} & in & 1 & s00 & n/a & Write response ready. \\
+  \portdef{s00_axi_araddr} & in & [6:0] & s00 & n/a & Read byte address. Bits [6:2] select the register. \\
+  \portdef{s00_axi_arprot} & in & [2:0] & s00 & n/a & Ignored. \\
+  \portdef{s00_axi_arvalid} & in & 1 & s00 & n/a & Read address valid. \\
+  \portdef{s00_axi_arready} & out & 1 & s00 & 0 & One-cycle pulse after ARVALID. \\
+  \portdef{s00_axi_rdata} & out & [31:0] & s00 & 0 & Registered read data. Unimplemented slots read 0 (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{718}). \\
+  \portdef{s00_axi_rresp} & out & [1:0] & s00 & 0 & Always OKAY. \\*
+  \portdef{s00_axi_rvalid} & out & 1 & s00 & 0 & Held until RREADY. \\
+  \portdef{s00_axi_rready} & in & 1 & s00 & n/a & Read data ready. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Parameters}
+\label{sec:otx-params}
+
+{\small
+\begin{longtable}{@{}L{0.32}L{0.10}L{0.58}@{}}
+  \caption[Parameters of \sigfmt{openofdm_tx}]{Parameters of \sigfmt{openofdm_tx} (\hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{12}{13}).}\label{tab:otx-params}\\
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endhead
+  \sig{C_S00_AXI_DATA_WIDTH} & 32 & AXI4-Lite data width. \\*
+  \sig{C_S00_AXI_ADDR_WIDTH} & 7 & AXI4-Lite byte-address width, 32 register slots. \\
+  \bottomrule
+\end{longtable}
+}
+
+\module{dot11_tx} has no parameters. The FIFO depths, the interleaver memory of 52 groups, and the 64-point IFFT are fixed in the source (\cref{sec:otx-arch}).
+
+\subsection{Macros}
+\label{sec:otx-macros}
+
+{\small
+\begin{longtable}{@{}L{0.32}L{0.24}L{0.44}@{}}
+  \caption{Verilog macros used by \sigfmt{openofdm_tx}.}\label{tab:otx-macros}\\
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endhead
+  \sigfmt{OPENOFDM_TX_<ARG>} & \file{openofdm_tx_pre_def.v}, from script arguments 3 to 7 & Defined by the scripts. Not tested in the \sigfmt{openofdm_tx} RTL (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). \\
+  \sigfmt{<board name>} & \file{openofdm_tx_pre_def.v} & Defined by the scripts. Not tested in the RTL. \\*
+  \vdef{FORMAL} and the stage names \sigfmt{BITREVERSE}, \sigfmt{LASTSTAGE}, \sigfmt{QTRSTAGE}, \sigfmt{LONGBIMPY} & Not defined by any script & Guard the formal-verification code of the generated FFT files. \\
+  \bottomrule
+\end{longtable}
+}
+
+Every RTL file includes \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation. The core includes none of the files that the board flow copies into \file{src/} (\cref{sec:otx-generated}).
+
+\subsection{Frame buffer words}
+\label{sec:otx-words}
+
+The core reads 64-bit words from the frame buffer of \module{tx_intf}, or from \module{xpu} for a response. It sends the bits of each word with bit 0 first. \module{tx_intf} writes word 0 and, for HT, word 1 from the header configuration of the driver, then the PSDU from word 2 (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{612}{640}).
+
+{\small
+\begin{longtable}{@{}L{0.11}L{0.20}L{0.69}@{}}
+  \caption[Word 0, L-SIG]{Word 0, L-SIG. Bits [23:0] are sent unscrambled as the SIGNAL field of \std{Table 17-6}.}\label{tab:otx-word0}\\
+  \toprule
+  Bits & Field & Use in the core \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Bits & Field & Use in the core \\
+  \midrule
+  \endhead
+  {}[3:0] & RATE, R1 in bit 0 & Sets the rate of a legacy packet: 1011 6, 1111 9, 1010 12, 1110 18, 1001 24, 1101 36, 1000 48, 1100 54\,Mb/s. Any other code is treated as 1011 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{240}{250}). \\
+  {}[4] & Reserved & Sent. \\
+  {}[16:5] & LENGTH, LSB in bit 5 & PSDU length in bytes of a legacy packet, FCS included (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{251}). Sent in all packets. \\
+  {}[17] & Parity & Sent, not checked. \\
+  {}[23:18] & Tail & Sent. Must be 0. \\
+  {}[24] & HT flag & Not sent. 1 with RATE 1011 selects the HT format (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{252}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{262}). \\*
+  {}[63:25] & & Ignored. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.11}L{0.20}L{0.69}@{}}
+  \caption[Word 1, HT-SIG]{Word 1, HT-SIG, read only for HT. Bits [23:0] are sent as HT-SIG1 and bits [47:24] as HT-SIG2, unscrambled, with the fields of \std{Table 19-11}.}\label{tab:otx-word1}\\
+  \toprule
+  Bits & Field & Use in the core \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Bits & Field & Use in the core \\
+  \midrule
+  \endhead
+  {}[2:0] & MCS, low bits & Sets the modulation and coding of MCS 0 to 7 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{282}{292}). \\
+  {}[6:3] & MCS, high bits & Sent, ignored. \\
+  {}[23:8] & HT Length & PSDU length in bytes, FCS included (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{293}). \\
+  {}[27] & Aggregation & 1: the PSDU is sent as stored, without an FCS from the core (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{294}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{326}{329}). \\
+  {}[31] & Short GI & 1: 8-sample guard interval for the data symbols (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{295}). \\
+  {}[7], [26:24], [30:28], [33:32] & CBW, Smoothing, Not Sounding, Reserved, STBC, FEC, ESS & Sent, ignored. \module{tx_intf} writes 0 for CBW, STBC, FEC, and ESS, and 1 for the other three (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{612}). \\
+  {}[41:34] & CRC, C7 in bit 34 & Sent, not checked. \module{tx_intf} computes it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{640}). \\*
+  {}[47:42] & Tail & Sent. Must be 0. \\
+  \bottomrule
+\end{longtable}
+}
+
+From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{:}8m]$ with $m = k \bmod 8$. Bit 0 of each byte is sent first (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{164}, \std{17.3.5.5}). Without aggregation the core reads the PSDU except its last 4 bytes and sends its own FCS instead. The address counter has 10 bits and no limit check, so a PSDU of more than $8 \cdot 1022 = 8176$ bytes wraps to word 0 and sends the header words as data (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{358}{359}).
+
+\subsection{Strobe and valid conventions}
+\label{sec:otx-conventions}
+
+\begin{itemize}
+  \item \textbf{Start:} \port*{phy_tx_start} is a level. \state{S1_WAIT_PKT} and \state{S3_WAIT_PKT} sample it independently. The second one samples only while \port*{result_iq_hold} is low, so the start pulse must contain a cycle with \port*{result_iq_hold} low (\cref{sec:otx-fail}). The pulse must be low again by the end of the packet, or a new packet starts at once.
+  \item \textbf{Transfer:} A sample moves in each cycle with \port*{result_iq_valid} high and \port*{result_iq_hold} low. The output counters count only transfers (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{720}{731}). During the SIGNAL and data symbols \port*{result_iq_valid} can be low between samples while the IFFT catches up. The consumer must qualify every sample.
+  \item \textbf{Frame buffer:} \port*{bram_addr} holds its value until the next change. The data of an address must be on \port*{bram_din} in the cycle after the address, as with the read latency of 1 of the \module{tx_intf} memory, and must stay there while the address holds (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{1126}). A read latency of 0 also works because the core keeps the top nibble of each word, while a latency of 2 corrupts the data symbols in simulation (\cref{tab:otx-simcheck}).
+  \item \textbf{Strobes:} \port*{phy_tx_done} is a one-cycle pulse, also under hold. \port*{phy_tx_started} lasts one cycle while \port*{result_iq_hold} is low and stays high through cycles with the hold high (\cref{sec:otx-start,sec:otx-end}).
+  \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{openofdm_rx}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:orx-conventions}).
+\end{itemize}
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.30}L{0.46}@{}}
+  \caption{How a packet ends on the ports.}\label{tab:otx-outcomes}\\
+  \toprule
+  Condition & Recognition & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Condition & Recognition & Result \\
+  \midrule
+  \endhead
+  Normal end & Transfer count reaches the sample count of the packet & \port*{phy_tx_done} for one cycle with the last sample, then the datapath resets and waits for the next start. \\
+  Hold in the last cycle & \port*{result_iq_hold} high while \port*{phy_tx_done} is high & The last sample is not transferred and is lost in the reset (\cref{sec:otx-end}). \\
+  Start missed under hold & \port*{result_iq_hold} high in every cycle of the start pulse & No preamble and no \port*{phy_tx_done}. \port*{result_iq_valid} follows a FIFO that is never read, so the consumer takes the same samples again and again (\cref{sec:otx-fail}). \\
+  Soft reset & \regf{0}{0} written 1 & Output stops at the next edge. Samples already in the \module{tx_intf} FIFO are still sent. No \port*{phy_tx_done}. \\
+  Slow production & FSM2 needs more cycles per symbol than the consumer & The core continues, and the samples arrive late. The \module{tx_intf} FIFO can empty (\cref{sec:otx-budgets}). \\*
+  Too short a PSDU & LENGTH below 5 bytes, or 0 with aggregation & \state{S11_PSDU_DATA} never ends, and the packet does not end (\cref{sec:otx-fsm1}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Change impact on neighboring cores}
+\label{sec:otx-impact}
+
+{\small
+\begin{longtable}{@{}L{0.23}L{0.16}L{0.61}@{}}
+  \caption{What consumers assume about the outputs.}\label{tab:otx-impact}\\
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endhead
+  \port*{result_i}, \port*{result_q}, \port*{result_iq_valid} & \module{tx_intf} & One sample per transfer, written one cycle later into a 512-word FIFO. \module{tx_intf} multiplies by \sigfmt{bb_gain}, 250 from the driver, and keeps bits [22:7], so a sample grows by 250/128 with no saturation (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{95}{96}, \hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{121}, \drvsrc[driver/tx_intf/]{tx_intf.c}{348}). The DAC reads one sample every 5 cycles and sends 0 when the FIFO is empty. A change of the output scale changes the transmit level and the headroom. \\
+  \port*{result_i}, \port*{result_q}, \port*{result_iq_valid} & \module{side_ch} & Captured as transmit IQ, with I in [15:0] and Q in [31:16] of \sigfmt{openofdm_tx_iq0}. \\
+  \port*{phy_tx_started} & \module{xpu} & Starts the search for the first IQ sample at the DAC (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{124}). Also an interrupt source of \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_interrupt_selection.v}{31}). \\
+  \port*{phy_tx_done} & \module{xpu} & End of the packet in the baseband. Clears \sig[xpu]{tx_core_is_ongoing}, starts the ACK wait, and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). At that time the \module{tx_intf} FIFO still holds up to 421 samples, about 21\,\textmu s of air time (\cref{sec:otx-end}). \\
+  \port*{phy_tx_done} & \module{tx_intf} & Returns the frame controller to its wait state for the next trigger, and is an interrupt source (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{660}, \hwsrc{ip/tx_intf/src/tx_interrupt_selection.v}{34}). \\*
+  \port*{bram_addr} & \module{tx_intf}, \module{xpu} & Port B of the frame buffer, read latency 1. \module{xpu} selects the word of a response on the same address, also with one registered cycle (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}). A different order or timing of the reads breaks both. \\
+  \bottomrule
+\end{longtable}
+}
+
+The response words of \module{xpu} reach this core through \port{bram_din}. \Cref{tab:xpu-impact} gives the handover between \module{xpu} and \module{tx_intf}.

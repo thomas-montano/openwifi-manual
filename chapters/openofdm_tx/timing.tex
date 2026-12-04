@@ -1,0 +1,191 @@
+% openofdm_tx: timing
+\section{Timing}
+\label{sec:otx-timing}
+
+Cycle counts are in \port{clk} cycles at 100\,MHz. $E_0$ is the first rising edge at which the core samples \port{phy_tx_start} high, and cycle $n$ is the cycle that starts $n$ edges after $E_0$. Registered outputs change at the edge that starts their cycle. The cycle-accurate waveforms were captured from the simulation of \cref{sec:otx-tb}, in which \module{tx_iq_intf} of \module{tx_intf} consumes the samples and reads its FIFO for the DAC once every 5 cycles. Times that depend on that consumer are marked as such.
+
+\subsection{Packet structure}
+\label{sec:otx-packet}
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.12}L{0.17}L{0.20}L{0.34}@{}}
+  \caption[Fields of a packet on the output]{Fields of a packet on the output, in transfers (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{753}{822}).}\label{tab:otx-fields}\\
+  \toprule
+  Field & Samples & Source & FSM3 state & Content \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Field & Samples & Source & FSM3 state & Content \\
+  \midrule
+  \endhead
+  L-STF & 160 & ROM & \state{S3_L_STF} & Ten periods of 16 samples. \\
+  L-LTF & 160 & ROM & \state{S3_L_LTF} & GI2 of 32, two symbols of 64. \\
+  L-SIG & 80 & FIFOs & \state{S3_L_SIG} & CP of 16, symbol of 64. \\
+  HT-SIG & 160 & FIFOs & \state{S3_HT_SIG} & Two QBPSK symbols with CP 16. HT only. \\
+  HT-STF & 80 & ROM & \state{S3_HT_STF} & Five periods of 16. HT only. \\
+  HT-LTF & 80 & ROM & \state{S3_HT_LTF} & GI of 16, one symbol of 64. HT only. \\*
+  Data & $N_\mathrm{SYM} \cdot 80$ or $\cdot 72$ & FIFOs & \state{S3_DATA} & CP of 16, or 8 with short GI, and 64 per symbol. \\
+  \bottomrule
+\end{longtable}
+}
+
+A legacy packet has $400 + 80\,N_\mathrm{SYM}$ samples and an HT packet $720 + 80\,N_\mathrm{SYM}$, or $720 + 72\,N_\mathrm{SYM}$ with short GI, where $N_\mathrm{SYM} = \lceil (16 + 8 \cdot \mathit{LENGTH} + 6) / N_\mathrm{DBPS} \rceil$ (\std{17.3.5.4}). The simulation gives these counts for every case of \cref{tab:otx-simcheck}. At 20\,Msps a sample lasts 5 cycles, so the packet lasts 5 cycles per sample at the DAC. \Cref{fig:otx-wave-packet} shows the order of events.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/wave_packet}
+  \caption[Events of an HT-mixed packet]{Events of an HT-mixed packet, not to scale. FSM1 finishes its bits long before FSM3 has sent them. Gaps of \sigfmt{result_iq_valid} are not shown.}
+  \label{fig:otx-wave-packet}
+\end{figure}
+
+\subsection{Start of a packet}
+\label{sec:otx-start}
+
+\Cref{fig:otx-wave-start} shows the start. The first L-STF sample is on \port*{result_i} and \port*{result_q} in cycle 0, the cycle that \state{S3_L_STF} begins. With \port*{result_iq_hold} low in cycles 0 and 1, as in the figure, \port*{phy_tx_started} is high in cycle 1 only (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{746}{766}). FSM3 updates it only in cycles with the hold low, so a hold in cycle 0 delays it and a hold in cycle 1 keeps it high until the hold falls. FSM1 starts the L-SIG bits in the same cycle 0.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/wave_start}
+  \caption[Start of a packet]{Start of a packet, captured from simulation. $s_n$ is sample $n$ of the L-STF. \sigfmt{phy_tx_started} is unknown before the first packet, because no reset assigns it. \sigfmt{tx_iq_fifo_wren} is the registered FIFO write of \sigfmt{tx_intf}.}
+  \label{fig:otx-wave-start}
+\end{figure}
+
+The SIGNAL symbol takes longer. The IFFT emits a symbol during the inputs of the two symbols after the next one (\cref{sec:otx-stage-ifft}), so the CP of the L-SIG, its last 16 outputs, is in the CP FIFO only after FSM2 has fed 39 bins of the third data or SIGNAL symbol after it. \Cref{tab:otx-firstsig} gives the cycle in which the first L-SIG sample is transferred. The 320 preamble samples cover the wait, because the DAC needs the first L-SIG sample only 1600 cycles after the first L-STF sample.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.22}L{0.22}L{0.26}@{}}
+  \caption[First L-SIG sample]{First L-SIG sample, sample 320, with the \module{tx_intf} consumer. DAC cycle is the cycle in which the DAC reads that sample.}\label{tab:otx-firstsig}\\
+  \toprule
+  Rate & Transfer cycle & DAC cycle & Margin \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Rate & Transfer cycle & DAC cycle & Margin \\
+  \midrule
+  \endhead
+  6 and 9\,Mb/s & 421 & 1603 & 1182 \\
+  12 and 18\,Mb/s & 565 & 1603 & 1038 \\
+  24\,Mb/s & 857 & 1603 & 746 \\
+  36\,Mb/s & 905 & 1603 & 698 \\
+  48\,Mb/s & 1241 & 1603 & 362 \\
+  54\,Mb/s & 1265 & 1603 & 338 \\
+  HT, MCS 0 & 425 & 1603 & 1178 \\
+  HT, MCS 3 & 581 & 1603 & 1022 \\*
+  HT, MCS 7 & 685 & 1603 & 918 \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Symbol throughput}
+\label{sec:otx-throughput}
+
+FSM2 needs $N_\mathrm{CBPS} + 66$ cycles per symbol: one per kept coded bit in \state{S2_PUNC_INTERLV}, one in \state{S2_PILOT_DC_SB}, 64 in \state{S2_MOD_IFFT_INPUT}, and one in \state{S2_RESET}. The simulation measures exactly these values whenever FSM2 does not wait for FIFO space. The SIGNAL symbols take 114 cycles. FSM1 needs only $N_\mathrm{DBPS}$ cycles per symbol, and FSM3 one cycle per sample, so FSM2 sets the rate of the core. The DAC consumes a symbol in 400 cycles, or 360 with short GI.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.16}L{0.18}L{0.18}L{0.18}@{}}
+  \caption{Cycles per symbol of FSM2 against the DAC.}\label{tab:otx-symcycles}\\
+  \toprule
+  Rate or MCS & FSM2 & Long GI margin & Short GI margin & Simulated \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Rate or MCS & FSM2 & Long GI margin & Short GI margin & Simulated \\
+  \midrule
+  \endhead
+  6, 9\,Mb/s & 114 & 286 & n/a & 114 \\
+  12, 18\,Mb/s & 162 & 238 & n/a & 162 \\
+  24, 36\,Mb/s & 258 & 142 & n/a & 258 \\
+  48, 54\,Mb/s & 354 & 46 & n/a & 354 \\
+  MCS 0 & 118 & 282 & 242 & 118 \\
+  MCS 1, 2 & 170 & 230 & 190 & 170 \\
+  MCS 3, 4 & 274 & 126 & 86 & 274 \\*
+  MCS 5 to 7 & 378 & 22 & $-18$ & 378 \\
+  \bottomrule
+\end{longtable}
+}
+
+With a positive margin, the samples arrive faster than the DAC takes them. \module{tx_intf} then holds the core whenever its FIFO has more than 420 samples. With the negative margin of MCS 5 to 7 with short GI, the FIFO loses 18 cycles, 3.6 samples, per symbol (\cref{sec:otx-budgets}).
+
+\subsection{End of a packet}
+\label{sec:otx-end}
+
+After FSM1 has written its last bit, FSM2 finishes the last symbol and then keeps the IFFT enabled in cycles in which both sample FIFOs have more than 2 free words, which pushes the last symbols out of the IFFT (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{612}{617}). FSM3 raises \port*{phy_tx_done} and \sig{FSM3_reset} in the cycle in which it transfers the last sample, when its count reaches the sample count minus 2 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{817}{822}). The datapath resets at the end of that cycle, so \port*{result_iq_valid} is 0 from the next cycle (\cref{fig:otx-wave-end}).
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/wave_end}
+  \caption[End of a packet]{End of a packet of 720 samples with \sigfmt{result_iq_hold} low, captured from simulation. $D$ is the cycle of \sigfmt{phy_tx_done}. The values are sample numbers.}
+  \label{fig:otx-wave-end}
+\end{figure}
+
+The core does not check \port*{result_iq_hold} in the cycle of \port*{phy_tx_done}. If the hold is high in that cycle, the last sample is not transferred, and the reset discards it (\cref{fig:otx-wave-hold}). With the \module{tx_intf} consumer the hold rises and falls with the FIFO count, and the simulation loses the last sample in 12 of 45 packets (\cref{tab:otx-simcheck}). Which packets lose it changes with the count latency of the FIFO model.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/wave_hold}
+  \caption[Last sample lost under backpressure]{End of a packet of 2000 samples under backpressure, captured from simulation with the FIFO of \sigfmt{tx_intf}. Sample 1999 is presented in cycle $D$ while the hold is high and is lost. The FIFO count comes from a behavioral model of the XPM FIFO.}
+  \label{fig:otx-wave-hold}
+\end{figure}
+
+At \port*{phy_tx_done}, the \module{tx_intf} FIFO holds the samples that the core sent ahead of the DAC, up to the hold threshold of 420. In the simulation the last DAC read comes 2108 cycles after \port*{phy_tx_done}, about 21\,\textmu s, in every single packet without underrun, or 2107 when the last sample is lost. A consumer that needs the end of the packet on the air must add this time.
+
+\subsection{Failure paths}
+\label{sec:otx-fail}
+
+\begin{itemize}
+  \item \textbf{Start missed under hold:} \state{S3_WAIT_PKT} samples \port*{phy_tx_start} only while \port*{result_iq_hold} is low, but \state{S1_WAIT_PKT} does not wait for it (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{227}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{744}). If the hold is high in all 6 cycles of the start pulse, FSM1 and FSM2 run the packet while FSM3 stays in \state{S3_WAIT_PKT}. \port*{result_iq_valid} then follows the head of a sample FIFO that is never read, and the turn counter still counts, so the consumer takes the same two samples again and again. \port*{phy_tx_done} never comes. Only a reset ends it. In the simulation, a start pulse that begins 3 cycles after \port*{phy_tx_done} meets a hold from the last samples and hangs the core, and one that begins 5 cycles after is taken late but works.
+  \item \textbf{Soft reset in a packet:} \regf{0}{0} stops the core at the next edge, with no \port*{phy_tx_done}. The samples already in the \module{tx_intf} FIFO are still sent. The next packet is correct (simulated).
+  \item \textbf{FIFO underrun:} The core keeps producing at its own rate. The DAC reads 0 from the empty FIFO, which puts zeros into the packet on the air. \port*{phy_tx_done} comes later than with a fast core (\cref{sec:otx-budgets}).
+  \item \textbf{Endless packet:} A LENGTH below 5 bytes, or 0 with aggregation, keeps \state{S11_PSDU_DATA} running. The core sends symbols until a reset (simulated, \cref{sec:otx-fsm1}).
+  \item \textbf{Slow frame buffer:} A read latency of 2 cycles gives wrong data symbols for legacy packets and a wrong HT Length for HT packets, which can make the packet very long (simulated).
+\end{itemize}
+
+\subsection{Latency summary}
+\label{sec:otx-latency}
+
+{\small
+\begin{longtable}{@{}L{0.36}L{0.40}L{0.24}@{}}
+  \caption{Latency of the blocks.}\label{tab:otx-latency}\\
+  \toprule
+  From, to & Latency & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  From, to & Latency & Source \\
+  \midrule
+  \endhead
+  \port{phy_tx_start} sampled, first sample on the outputs & 0 cycles. The sample is valid in cycle 0, after $E_0$. & \cref{fig:otx-wave-start} \\
+  First sample, \port{phy_tx_started} & 1 cycle, plus each cycle of hold in between. & \cref{fig:otx-wave-start} \\
+  \port{phy_tx_start} sampled, first IFFT input & Cycle 52, bin 0 of the L-SIG. & Simulation \\
+  IFFT input, output & 167 enabled cycles. A symbol leaves during the inputs of symbols $n+2$ and $n+3$. & \cref{sec:otx-stage-ifft} \\
+  \port{phy_tx_start} sampled, first L-SIG sample & 421 to 1265 cycles, by rate. & \cref{tab:otx-firstsig} \\
+  Last transfer, \port{phy_tx_done} & Same cycle. & \cref{fig:otx-wave-end} \\
+  \port{phy_tx_done}, datapath back in its wait states & 1 cycle. & \cref{fig:otx-wave-end} \\*
+  \port{phy_tx_done}, last DAC read & 2108 cycles with the driver threshold of \module{tx_intf}. & Simulation, \cref{sec:otx-end} \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Budgets}
+\label{sec:otx-budgets}
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.29}L{0.29}L{0.25}@{}}
+  \caption{Budgets with the \module{tx_intf} consumer and the driver values.}\label{tab:otx-budgets}\\
+  \toprule
+  Budget & Available & Used & Margin or limit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Budget & Available & Used & Margin or limit \\
+  \midrule
+  \endhead
+  Symbol rate & 400 cycles per symbol with long GI, 360 with short GI. & $N_\mathrm{CBPS} + 66$ cycles. & 22 cycles at worst with long GI. $-18$ at MCS 5 to 7 with short GI (\cref{tab:otx-symcycles}). \\
+  Short GI at MCS 5 to 7 & \module{tx_intf} FIFO of 512 with hold at 420. & 3.6 samples per symbol more than the core delivers. & No underrun up to 102 data symbols: 3312, 2980, and 2649 bytes at MCS 7, 6, and 5. From 103 symbols on, the FIFO empties. A FIFO model with 3 more cycles of first-word latency gives 101. \\
+  Start-up & 1600 cycles until the DAC needs the first L-SIG sample. & 421 to 1265 cycles. & 338 cycles at 54\,Mb/s (\cref{tab:otx-firstsig}). \\
+  Frame buffer read & 1 cycle from address to data. & 1 cycle in \module{tx_intf} and \module{xpu}. & 0 or 1 work. 2 fails (\cref{sec:otx-conventions}). \\
+  Start pulse & 6 cycles of \port{phy_tx_start} from \module{tx_intf}. & One cycle with \port{result_iq_hold} low. & A pulse inside the hold after the previous packet is missed (\cref{sec:otx-fail}). \\*
+  Response on the air & SIFS budget in \cref{sec:xpu-budgets}. & The first L-STF sample is on the outputs 2 cycles after the cycle of \port[xpu]{start_tx_ack}: one in \module{tx_intf} and one here (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). & The rest of $T_\mathrm{tx}$ is in \module{tx_intf} and the AD9361 (\cref{sec:xpu-timing-resp}). \\
+  \bottomrule
+\end{longtable}
+}

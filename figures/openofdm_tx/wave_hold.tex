@@ -1,0 +1,16 @@
+% End of a packet under backpressure, captured from the simulation of
+% tb_otx.v with tx_iq_intf of tx_intf and an XPM FIFO model (MCS 1, 2000
+% samples, internal/otx). D is the cycle of phy_tx_done. The FIFO count is
+% the model's read count. Each cycle is labeled with the edge that starts it.
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  clk                   & HLHLHLHLHLHLHLHLHL \\
+  cycle                 & 2D{D$-7$} 2D{D$-6$} 2D{D$-5$} 2D{D$-4$} 2D{D$-3$} 2D{D$-2$} 2D{D$-1$} 2D{D} 2D{D+1} \\
+  DAC read              & 8L 2H 8L \\
+  FIFO count            & 10D{421} 4D{420} 2D{421} 2D{422} \\
+  result\_iq\_hold      & 10H 4L 4H \\
+  result\_iq\_valid     & 16H 2L \\
+  result\_i, result\_q  & 12D{1997} 2D{1998} 4D{1999} \\
+  transfer              & 10L 4H 4L \\
+  tx\_iq\_fifo\_wren    & 12L 4H 2L \\
+  phy\_tx\_done         & 14L 2H 2L \\
+\end{tikztimingtable}

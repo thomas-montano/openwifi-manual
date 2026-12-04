@@ -1,0 +1,19 @@
+% FSM2 of dot11_tx.v (states 48-53, transitions 493-624).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=26mm,minimum height=8mm,inner sep=1.5pt,font=\tiny\ttfamily},
+  idle/.style={st,fill=white},
+  tr/.style={-{Stealth[length=1.5mm]},semithick},
+  lbl/.style={font=\tiny,fill=white,inner sep=0.7pt,align=center},
+]
+\node[idle] (p) at (0,0)    {\textbf{0}\\S2\_PUNC\_INTERLV};
+\node[st]   (q) at (5,0)    {\textbf{1}\\S2\_PILOT\_DC\_SB};
+\node[st]   (m) at (10,0)   {\textbf{2}\\S2\_MOD\_IFFT\_INPUT};
+\node[st]   (r) at (5,-2.2) {\textbf{3}\\S2\_RESET};
+
+\draw[tr] (p) -- node[lbl,above=1pt]{$N_\mathrm{DBPS}$ data bits\\written} (q);
+\draw[tr] (q) -- node[lbl,above=1pt]{1 cycle} (m);
+\draw[tr] (m.south) |- node[lbl,pos=0.75,below=1pt]{64 bins} (r.east);
+\draw[tr] (r.west) -| node[lbl,pos=0.25,below=1pt]{FSM1 has more symbols} (p.south);
+\draw[tr] (r.south) ++(0.4,0) arc[start angle=0,end angle=-180,radius=0.4];
+\node[lbl] at (5,-3.35) {after \texttt{S11\_RESET}: flush the IFFT};
+\end{tikzpicture}

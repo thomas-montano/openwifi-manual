@@ -1,0 +1,10 @@
+% Events of an HT-mixed packet, not to scale, from dot11_tx.v. FSM1 finishes
+% its bits long before FSM3 has sent them.
+\begin{tikztimingtable}[packet wave,yscale=1.1]
+  phy\_tx\_start        & 1L 1H 28L \\
+  state1                & 2D{0} 1D{1} 2D{2} 9D{3, DATA} 14D{3.5, S11\_RESET} 2D{0} \\
+  state3                & 2D{0} 4D{L-STF} 4D{L-LTF} 2D{L-SIG} 4D{HT-SIG} 2D{STF} 2D{LTF} 8D{DATA} 2D{0} \\
+  result\_iq\_valid     & 2L 26H 2L \\
+  phy\_tx\_started      & 2L .4H 27.6L \\
+  phy\_tx\_done         & 27.6L .4H 2L \\
+\end{tikztimingtable}

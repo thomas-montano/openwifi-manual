@@ -1,0 +1,15 @@
+% End of a packet with result_iq_hold low, captured from the simulation of
+% tb_otx.v (legacy 54 Mb/s, 720 samples, internal/otx). D is the cycle of
+% phy_tx_done. Each cycle is labeled with the edge that starts it.
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  clk                   & HLHLHLHLHLHLHL \\
+  cycle                 & 2D{D$-4$} 2D{D$-3$} 2D{D$-2$} 2D{D$-1$} 2D{D} 2D{D+1} 2D{D+2} \\
+  result\_iq\_hold      & 14L \\
+  result\_iq\_valid     & 10H 4L \\
+  result\_i, result\_q  & 2D{715} 2D{716} 2D{717} 2D{718} 2D{719} 4D{0} \\
+  phy\_tx\_done         & 8L 2H 4L \\
+  FSM3\_reset           & 8L 2H 4L \\
+  state3                & 10D{7, S3\_DATA} 4D{0} \\
+  state1, state2        & 10D{3, 3} 4D{0, 0} \\
+  tx\_iq\_fifo\_wren    & 12H 2L \\
+\end{tikztimingtable}

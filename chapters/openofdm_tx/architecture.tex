@@ -1,0 +1,421 @@
+% openofdm_tx: architecture
+\section{Architecture}
+\label{sec:otx-arch}
+
+\file{openofdm_tx.v} wraps the register file and \module{dot11_tx}, which holds the whole datapath. Three state machines run it. FSM1 reads the frame buffer and produces encoded bits one data bit per cycle. FSM2 turns them into OFDM symbols and feeds the IFFT. FSM3 sends the preambles from ROM and the symbols from two FIFOs. FIFOs between the state machines decouple them, so FSM1 runs ahead of FSM2 and FSM2 ahead of FSM3. \Cref{fig:otx-structure} numbers the stages as the subsections below do (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{31}{828}).
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/structure}
+  \caption[Internal structure of \sigfmt{openofdm_tx}]{Internal structure of \sigfmt{openofdm_tx}. Numbers match the processing stages. FSM1 controls stages 1 to 4, FSM2 stages 5 to 8, and FSM3 stage 10. The register file and the resets are omitted.}
+  \label{fig:otx-structure}
+\end{figure}
+
+\subsection{Number formats}
+\label{sec:otx-formats}
+
+{\small
+\begin{longtable}{@{}L{0.25}L{0.50}L{0.25}@{}}
+  \caption{Number formats.}\label{tab:otx-formats}\\
+  \toprule
+  Quantity & Format & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Quantity & Format & Source \\
+  \midrule
+  \endhead
+  Complex sample & 32 bits, signed I in [31:16] and signed Q in [15:0], inside the core and in the ROMs. & \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{826}{827} \\
+  Constellation point & Signed 16 bits per axis, 0x4000 = 1.0. BPSK $\pm$16384, QPSK $\pm$11585, 16-QAM $\pm$5181 and $\pm$15543, 64-QAM $\pm$2528 to $\pm$17696, that is the normalization of \std{17.3.5.8} times 16384. & \hwsrcr{ip/openofdm_tx/src/modulation.v}{16}{136} \\
+  Pilot, DC, guard & Pilots $\pm$0x4000 on I. DC and guard subcarriers 0. & \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{444}{448} \\
+  IFFT output & Signed 16 bits per axis. Output sample $n$ is $\frac{1}{32}\sum_k X_k e^{j2\pi kn/64}$, with $X_k$ in input units. A legacy symbol with 52 used subcarriers has an RMS of about 3690. & Simulation, \cref{tab:otx-simcheck} \\
+  Preamble ROM & Same scale as the IFFT output. L-STF tones $\pm$1.472 per axis and L-LTF tones $\pm$1, relative to the BPSK point. HT-STF 1.5275 and HT-LTF 1. & \hwfile{ip/openofdm_tx/src/l_stf_rom.v} and the other ROMs, simulation \\
+  Output sample & Signed 16 bits on \port{result_i} and \port{result_q}. The largest magnitude in the simulated packets is 13312. & \hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{28}{29} \\
+  Scrambler state & 7 bits, bit 6 is $x_7$ and bit 3 is $x_4$ of \std{17.3.5.5}. New bits enter at bit 0. & \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{312} \\
+  CRC register & 32 bits, updated one nibble per step, reset to 0. The result is the 802.11 FCS, sent bit 0 first. & \hwfile{ip/openofdm_tx/src/crc32_tx.v} \\*
+  Counters & PSDU bits 19 bits, OFDM symbols 15 bits, output samples 21 bits. & \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{76}{79}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{635} \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{RTL conventions}
+\label{sec:otx-rtlconv}
+
+\begin{itemize}
+  \item \textbf{Clock and reset:} One clock. Every register of \module{dot11_tx} that has a reset uses the synchronous active-high \sig{reset_int}. The datapath resets itself after every packet with \sig{FSM3_reset}, so no state carries over from one packet to the next except \reg{1} and the registers without reset (\cref{tab:otx-resets}).
+  \item \textbf{Flow control:} FSM1 advances only while the encoded-bit FIFO accepts data (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{227}). FSM2 starts a symbol only when both sample FIFOs have room for it (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{508}). FSM3 advances only while \port{result_iq_hold} is low (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{744}). No state machine waits on a later one in any other way.
+  \item \textbf{FIFOs:} \module{axi_fifo_bram} of Ettus Research, a valid-ready FIFO built on \module{dpram} with a registered output. The state machines read its \sig{space} output to decide (\hwfile{ip/openofdm_tx/src/axi_fifo_bram.v}).
+  \item \textbf{Clock enable:} The IFFT advances only in cycles with \sig{ifft_ce} high. FSM2 raises it during the 64 input cycles of a symbol and for the flush at the end of a packet, so the IFFT pipeline holds its data between symbols (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{565}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{602}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{612}{617}).
+  \item \textbf{Tables:} Rates, puncturing, interleaving, constellation points, and preambles are case statements, not computed. \file{punc_interlv_lut.v} has 2060 lines.
+  \item \textbf{Debug:} No debug attributes and no status registers. Internal state is visible only in simulation or with an ILA.
+\end{itemize}
+
+% ---------------------------------------------------------------- stage 1
+\subsection{Stage 1: header decode and frame buffer read}
+\label{sec:otx-stage-hdr}
+
+\stagefield{Purpose} Read the frame words, decode rate, length, aggregation, and guard interval, and choose legacy or HT.
+
+\stagefield{Algorithm} In \state{S1_L_SIG}, the first bit cycle decodes RATE from word 0 into the bits per subcarrier $N_\mathrm{BPSC}$, the data bits per symbol $N_\mathrm{DBPS}$, and a 5-bit rate code (\cref{tab:otx-rates}). An unknown RATE gives the values of 6\,Mb/s. The same cycle takes LENGTH times 8 as the PSDU length in bits and bit 24 as the packet type. At L-SIG bit 22 the address moves to word 1. At bit 23 the packet is HT if the decoded rate is 6\,Mb/s and bit 24 is set (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{237}{277}). In \state{S1_HT_SIG}, the first bit cycle decodes MCS bits [2:0], HT Length, Aggregation, and Short GI from word 1 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{279}{309}). In \state{S1_DATA}, the address moves to word 2 at SERVICE bit 14 and to the next word when the PSDU bit count reaches 62 modulo 64 (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{317}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{358}{359}).
+
+\stagefield{Inputs} \port*{bram_din}, \port*{phy_tx_start}, \sig{bits_enc_fifo_iready}.
+
+\stagefield{Outputs} \port*{bram_addr}, \sig{N_BPSC}, \sig{N_DBPS}, \sig{RATE}, \sig{PSDU_BIT_LEN}, \sig{PKT_TYPE}, \sig{HT_AGGR}, \sig{S_GI} to stages 2 to 10.
+
+\stagefield{Fixed point} Bit fields only.
+
+\stagefield{Latency} The decode takes effect at the end of the first bit cycle of each SIGNAL field. A new address is presented two bit cycles before its first bit is used.
+
+\stagefield{Throughput} One bit per cycle while the encoded-bit FIFO has space. A symbol needs $N_\mathrm{DBPS} \le 260$ cycles, fewer than stage 5 needs for the same symbol.
+
+\stagefield{Configuration} None. The words come from \module{tx_intf} (\cref{sec:otx-words}).
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{200}{376}.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.13}L{0.13}L{0.13}L{0.13}L{0.28}@{}}
+  \caption[Rates and MCS decoded by stage 1]{Rates and MCS decoded by stage 1 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{240}{250}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{282}{292}). $N_\mathrm{CBPS}$ is the number of coded bits per symbol (\std{Table 17-4}, \std{Table 19-27}).}\label{tab:otx-rates}\\
+  \toprule
+  Rate or MCS & Code & $N_\mathrm{BPSC}$ & $N_\mathrm{DBPS}$ & $N_\mathrm{CBPS}$ & Coding rate \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Rate or MCS & Code & $N_\mathrm{BPSC}$ & $N_\mathrm{DBPS}$ & $N_\mathrm{CBPS}$ & Coding rate \\
+  \midrule
+  \endhead
+  6\,Mb/s & 01011 & 1 & 24 & 48 & 1/2 \\
+  9\,Mb/s & 01111 & 1 & 36 & 48 & 3/4 \\
+  12\,Mb/s & 01010 & 2 & 48 & 96 & 1/2 \\
+  18\,Mb/s & 01110 & 2 & 72 & 96 & 3/4 \\
+  24\,Mb/s & 01001 & 4 & 96 & 192 & 1/2 \\
+  36\,Mb/s & 01101 & 4 & 144 & 192 & 3/4 \\
+  48\,Mb/s & 01000 & 6 & 192 & 288 & 2/3 \\
+  54\,Mb/s & 01100 & 6 & 216 & 288 & 3/4 \\
+  MCS 0 & 10000 & 1 & 26 & 52 & 1/2 \\
+  MCS 1 & 10001 & 2 & 52 & 104 & 1/2 \\
+  MCS 2 & 10010 & 2 & 78 & 104 & 3/4 \\
+  MCS 3 & 10011 & 4 & 104 & 208 & 1/2 \\
+  MCS 4 & 10100 & 4 & 156 & 208 & 3/4 \\
+  MCS 5 & 10101 & 6 & 208 & 312 & 2/3 \\
+  MCS 6 & 10110 & 6 & 234 & 312 & 3/4 \\*
+  MCS 7 & 10111 & 6 & 260 & 312 & 5/6 \\
+  \bottomrule
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- stage 2
+\subsection{Stage 2: FCS}
+\label{sec:otx-stage-fcs}
+
+\stagefield{Purpose} Compute the FCS of a non-aggregated PSDU.
+
+\stagefield{Algorithm} \module{crc32_tx} processes one 4-bit nibble of the current word in each cycle in which the PSDU bit count is 3 modulo 4. It uses a 16-entry table and shifts the register right by 4 (\hwsrcr{ip/openofdm_tx/src/crc32_tx.v}{19}{47}). For bits 60 to 63 of a word, the stage uses the top nibble saved from the previous cycles, so the word may already have changed (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{121}{131}). The result equals the CRC-32 FCS of 802.11. The simulation compares it with an independent CRC-32 for every packet.
+
+\stagefield{Inputs} \port*{bram_din}, the PSDU bit count, \sig{bits_enc_fifo_iready}.
+
+\stagefield{Outputs} \sig{pkt_fcs} to stage 3.
+
+\stagefield{Fixed point} 32-bit CRC register.
+
+\stagefield{Latency} The FCS is complete in the cycle after the last PSDU nibble, when stage 3 sends its first bit.
+
+\stagefield{Throughput} One nibble per 4 cycles, matched to the bit rate of stage 1.
+
+\stagefield{Configuration} The Aggregation bit of word 1 skips the FCS (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{326}{329}).
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{115}{139}, \hwfile{ip/openofdm_tx/src/crc32_tx.v}.
+
+% ---------------------------------------------------------------- stage 3
+\subsection{Stage 3: field assembly and scrambler}
+\label{sec:otx-stage-scr}
+
+\stagefield{Purpose} Build the bit stream of the SIGNAL and DATA fields and scramble the DATA field.
+
+\stagefield{Algorithm} The L-SIG and HT-SIG bits come unscrambled from the words. In \state{S1_DATA}, the stage sends 16 SERVICE zeros, the PSDU, the 32 FCS bits unless aggregated, 6 tail zeros, and pad zeros until the last symbol is full, as \state{S11_SERVICE} to \state{S11_PAD} select (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{144}{179}). Every bit except the tail is XORed with $x_7 \oplus x_4$ of the data scrambler, which loads \regf{2}{6:0} at the last SIGNAL bit and shifts once per bit (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{312}). During the tail the scrambler holds its state (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{340}). \std{17.3.5.3} replaces six scrambled zeros with unscrambled ones, so its scrambler advances through the tail. The pad bits of the core are therefore scrambled with the sequence of the standard delayed by six bits. The SERVICE field, the PSDU, the FCS, and the tail are exact.
+
+\stagefield{Inputs} \port*{bram_din}, \sig{pkt_fcs}, \regf{2}{6:0}, the bit counters of stage 1.
+
+\stagefield{Outputs} \sig{bit_scram} to stage 4.
+
+\stagefield{Fixed point} Bits.
+
+\stagefield{Latency} Combinational. The bit is encoded in the same cycle.
+
+\stagefield{Throughput} One bit per cycle.
+
+\stagefield{Configuration} \reg{2}.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{144}{179}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{311}{370}.
+
+% ---------------------------------------------------------------- stage 4
+\subsection{Stage 4: convolutional encoder and bit FIFO}
+\label{sec:otx-stage-enc}
+
+\stagefield{Purpose} Encode at rate 1/2 and buffer the coded bit pairs.
+
+\stagefield{Algorithm} \module{convenc} is the encoder of \std{17.3.5.6} with constraint length 7. Output bit 1 is the $g_0 = 133_8$ output A, and output bit 0 the $g_1 = 171_8$ output B (\hwsrcr{ip/openofdm_tx/src/convenc.v}{24}{25}). The encoder is cleared in \state{S1_WAIT_PKT} and in the cycle of SIGNAL bit counts 23 and 47 (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{194}). The clear at 23 ends the L-SIG, which \std{17.3.4.1} encodes alone. In an HT packet it also clears the encoder between HT-SIG1 and HT-SIG2, while \std{19.3.9.4.3} encodes the 48 HT-SIG bits as one stream. The encoder state after HT-SIG bit 23 holds HT-SIG bits 18 to 23, which are HT Length bits 10 to 15. HT-SIG2 is therefore exact only for an HT Length below 1024 bytes. The simulation confirms both cases (\cref{tab:otx-simcheck}). Each pair goes into a FIFO of 1024 entries of 2 bits.
+
+\stagefield{Inputs} \sig{bit_scram}.
+
+\stagefield{Outputs} \sig{bits_enc_fifo_odata} to stage 5.
+
+\stagefield{Fixed point} Bits.
+
+\stagefield{Latency} The pair is written in the cycle of its data bit. The FIFO output register adds cycles before stage 5 sees it.
+
+\stagefield{Throughput} One pair per cycle. FSM1 stops when the FIFO is full, up to 1024 pairs ahead of FSM2.
+
+\stagefield{Configuration} None.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{184}{195}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{381}{393}, \hwfile{ip/openofdm_tx/src/convenc.v}.
+
+% ---------------------------------------------------------------- stage 5
+\subsection{Stage 5: puncturing and interleaving}
+\label{sec:otx-stage-punc}
+
+\stagefield{Purpose} Drop the punctured bits and write the remaining coded bits of one symbol in interleaved order.
+
+\stagefield{Algorithm} For each data bit index of the symbol, \module{punc_interlv_lut} returns the interleaved positions of A and B and a flag for each that is punctured (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{403}{408}). In \state{S2_PUNC_INTERLV}, one kept coded bit is written per cycle into \module{ram_simo}, a memory of 52 groups of 8 bits (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{418}{428}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{507}{524}). The written address is the subcarrier group of the interleaved position times 8 plus the bit within the subcarrier. The table follows the puncturing of \std{17.3.5.6} and \std{19.3.11.6} and the interleavers of \std{17.3.5.7} and \std{19.3.11.8}. The simulation confirms all 16 rates bit for bit. The first symbol of a legacy packet and the first three of an HT packet use the 6\,Mb/s entries (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{404}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{625}).
+
+\stagefield{Inputs} \sig{bits_enc_fifo_odata}, \sig{RATE}, \sig{PKT_TYPE}.
+
+\stagefield{Outputs} The interleaved bits of one symbol in \module{ram_simo}, to stage 6.
+
+\stagefield{Fixed point} Bits.
+
+\stagefield{Latency} $N_\mathrm{CBPS}$ cycles per symbol.
+
+\stagefield{Throughput} $N_\mathrm{CBPS}$ cycles, one per kept coded bit. With stages 7 and 8, FSM2 needs $N_\mathrm{CBPS} + 66$ cycles per symbol (\cref{sec:otx-throughput}).
+
+\stagefield{Configuration} None.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{395}{428}, \hwfile{ip/openofdm_tx/src/punc_interlv_lut.v}, \hwfile{ip/openofdm_tx/src/ram_simo.v}.
+
+% ---------------------------------------------------------------- stage 6
+\subsection{Stage 6: constellation mapping}
+\label{sec:otx-stage-map}
+
+\stagefield{Purpose} Map the bits of one subcarrier to a constellation point.
+
+\stagefield{Algorithm} \module{modulation} maps the 6 bits of the group at \sig{mod_addr} with $N_\mathrm{BPSC}$ = 1, 2, 4, or 6 to BPSK, QPSK, 16-QAM, or 64-QAM with the Gray coding of \std{17.3.5.8}. Bit 0 of the group is $b_0$. The SIGNAL symbols use BPSK (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{436}).
+
+\stagefield{Inputs} \sig{bits_to_mod}, \sig{N_BPSC}.
+
+\stagefield{Outputs} \sig{mod_IQ} to stage 7.
+
+\stagefield{Fixed point} \Cref{tab:otx-formats}.
+
+\stagefield{Latency} Combinational.
+
+\stagefield{Throughput} One point per cycle.
+
+\stagefield{Configuration} None.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{430}{439}, \hwfile{ip/openofdm_tx/src/modulation.v}.
+
+% ---------------------------------------------------------------- stage 7
+\subsection{Stage 7: subcarrier mapping and pilots}
+\label{sec:otx-stage-sc}
+
+\stagefield{Purpose} Place data, pilots, and zeros on the 64 IFFT inputs.
+
+\stagefield{Algorithm} In \state{S2_PILOT_DC_SB}, FSM2 computes the four pilot values and steps the pilot scrambler. In \state{S2_MOD_IFFT_INPUT}, it feeds IFFT bins 0 to 63 in order, bin $k$ for subcarrier $k$ and bin $64+k$ for subcarrier $k<0$ (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{455}{475}). Bin 0 and the guard bins are 0: bins 27 to 37 for legacy and SIGNAL symbols, 29 to 35 for HT data. Pilots go to bins 7, 21, 43, and 57. The \sig{mod_addr} tables place 48 legacy or 52 HT data points in the order of \std{17.3.5.10} and \std{19.3.11.11} (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{569}{606}). Legacy pilots are $p_n \cdot (1, 1, 1, -1)$ on subcarriers $-21, -7, 7, 21$. HT data pilots rotate the pattern $(1, 1, 1, -1)$ by one position per symbol and multiply it by $p_{n+3}$, as \std{19.3.11.10} and \std{Table 19-19} give for one stream (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{527}{562}). For the two HT-SIG symbols the data points swap I and Q, which rotates BPSK by $90^\circ$ (QBPSK, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{469}{470}).
+
+\stagefield{Inputs} \sig{mod_IQ}, \sig{pilot_scram_state}, \sig{PKT_TYPE}, \sig{ofdm_cnt_FSM2}.
+
+\stagefield{Outputs} \sig{ifft_iq} to stage 8.
+
+\stagefield{Fixed point} \Cref{tab:otx-formats}.
+
+\stagefield{Latency} One cycle for the pilots, then the 64 bins in 64 cycles. \sig{mod_addr} is registered, so bin $k$ uses the address set in the cycle of bin $k-1$.
+
+\stagefield{Throughput} 66 cycles per symbol including \state{S2_RESET}.
+
+\stagefield{Configuration} \reg{1}.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{441}{475}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{526}{606}.
+
+% ---------------------------------------------------------------- stage 8
+\subsection{Stage 8: IFFT}
+\label{sec:otx-stage-ifft}
+
+\stagefield{Purpose} Transform one symbol to 64 time samples.
+
+\stagefield{Algorithm} \module{ifftmain} is a pipelined 64-point inverse FFT with 16-bit input and output. It has four \module{fftstage} stages with DSP multiplies by \module{hwbfly} and 20-bit coefficients from \file{icmem_*.mem}, a quarter stage, a last stage, a bit-reversal stage, and an output register (\hwsrcr{ip/openofdm_tx/src/ifftmain.v}{77}{171}). Each stage rounds to 16 bits. The output is in natural order. It advances one sample per cycle with \sig{ifft_ce} high. The file header names the FFT generator of Gisselquist Technology and its command line (\hwsrcr{ip/openofdm_tx/src/ifftmain.v}{34}{44}).
+
+\stagefield{Inputs} \sig{ifft_iq}, \sig{ifft_ce}.
+
+\stagefield{Outputs} \sig{ifft_o_result}, \sig{ifft_o_sync} to stage 9.
+
+\stagefield{Fixed point} Gain $1/32$ relative to the inverse DFT sum (\cref{tab:otx-formats}). No overflow occurs in the simulated packets.
+
+\stagefield{Latency} 167 enabled cycles from the first input to the first output, measured in simulation. Because the enable is high only while a symbol is fed in, symbol $n$ leaves the IFFT during the inputs of symbols $n+2$ and $n+3$. At the end of a packet, \state{S2_RESET} keeps the enable high to flush the last symbols out (\cref{sec:otx-end}).
+
+\stagefield{Throughput} One sample per enabled cycle.
+
+\stagefield{Configuration} None. The size and widths are fixed at generation.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{477}{486}, \hwfile{ip/openofdm_tx/src/ifftmain.v} and the files of \cref{tab:otx-tree}.
+
+% ---------------------------------------------------------------- stage 9
+\subsection{Stage 9: guard interval and sample FIFOs}
+\label{sec:otx-stage-gi}
+
+\stagefield{Purpose} Keep each symbol and its cyclic prefix until FSM3 sends them.
+
+\stagefield{Algorithm} Each IFFT output, registered once, goes into the packet FIFO of 256 samples. The last 16 of every 64 outputs also go into the CP FIFO of 64 samples. For HT with short GI, from the fourth symbol out of the IFFT on, only the last 8 do (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{676}{705}). FSM3 alternates between the FIFOs, a CP and then the 64 samples, by counting transfers (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{710}{731}).
+
+\stagefield{Inputs} \sig{ifft_o_result}, \sig{ifft_o_sync}, \sig{S_GI}.
+
+\stagefield{Outputs} FIFO data and valid to stage 10.
+
+\stagefield{Fixed point} \Cref{tab:otx-formats}.
+
+\stagefield{Latency} One register and the FIFO output register.
+
+\stagefield{Throughput} One sample per enabled IFFT cycle. FSM2 starts a symbol only with more than 63 free packet words and more than 15 free CP words (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{508}).
+
+\stagefield{Configuration} Short GI from word 1.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{627}{731}.
+
+% ---------------------------------------------------------------- stage 10
+\subsection{Stage 10: preambles and output}
+\label{sec:otx-stage-out}
+
+\stagefield{Purpose} Send the packet in the order of the standard.
+
+\stagefield{Algorithm} FSM3 sends 160 L-STF samples from a 16-entry ROM, 160 L-LTF samples with GI2 from a 160-entry ROM, the L-SIG, and for HT the two HT-SIG symbols, 80 HT-STF samples, and 80 HT-LTF samples with GI from an 80-entry ROM. Then it sends the data symbols (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{736}{824}, \std{17.3.3}, \std{19.3.9.4.5}, \std{19.3.9.4.6}). The fields join without windowing. \sig{nof_iq2send} accumulates the sample count of the packet as FSM2 starts each symbol: 320, then 80 per symbol, or for HT 240 for HT-SIG2 with the two HT training fields and 72 per data symbol with short GI (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{659}{670}). FSM3 raises \port{phy_tx_done} when the transfers reach that count minus 2, which is the cycle of the last transfer (\cref{sec:otx-end}).
+
+\stagefield{Inputs} ROM data, FIFO outputs, \port*{result_iq_hold}, \port*{phy_tx_start}.
+
+\stagefield{Outputs} \port*{result_i}, \port*{result_q}, \port*{result_iq_valid}, \port*{phy_tx_started}, \port*{phy_tx_done}.
+
+\stagefield{Fixed point} \Cref{tab:otx-formats}.
+
+\stagefield{Latency} The first L-STF sample is on the outputs in the cycle after the edge that samples \port{phy_tx_start} (\cref{sec:otx-start}).
+
+\stagefield{Throughput} One sample per cycle with \port{result_iq_hold} low. The consumer takes one sample per 5 cycles on average.
+
+\stagefield{Configuration} None.
+
+\stagefield{Source} \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{733}{828}, \hwfile{ip/openofdm_tx/src/l_stf_rom.v}, \hwfile{ip/openofdm_tx/src/l_ltf_rom.v}, \hwfile{ip/openofdm_tx/src/ht_stf_rom.v}, \hwfile{ip/openofdm_tx/src/ht_ltf_rom.v}.
+
+% ---------------------------------------------------------------- FSM1
+\subsection{Bit state machine (FSM1)}
+\label{sec:otx-fsm1}
+
+\Cref{fig:otx-fsm1} shows \sig{state1} and its sub-state \sig{state11}, and \cref{tab:otx-fsm1} describes each state. FSM1 advances only in cycles in which the encoded-bit FIFO accepts data.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/fsm1}
+  \caption[Bit state machine (FSM1)]{Bit state machine (FSM1) of \sigfmt{dot11_tx.v}. The sub-states run inside \sigfmt{S1_DATA}. A reset forces \sigfmt{S1_WAIT_PKT}. A state stays in place until its exit condition holds.}
+  \label{fig:otx-fsm1}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.25}L{0.68}@{}}
+  \caption[FSM1 states]{States of FSM1 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{34}{46}).}\label{tab:otx-fsm1}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{S1_WAIT_PKT} & Address 0, encoder clear. \port{phy_tx_start} goes to 1. \\
+  1 & \statedef{S1_L_SIG} & 24 bits of word 0, decode at bit 0, address 1 at bit 22. At bit 23 to 2 for HT, otherwise to 3. \\
+  2 & \statedef{S1_HT_SIG} & 48 bits of word 1, decode at bit 0. At bit 47 to 3. \\
+  3 & \statedef{S1_DATA} & Loads the data seed on entry and runs the sub-states below. Left only by a reset. \\
+  3.0 & \statedef{S11_SERVICE} & 16 scrambled zeros, address 2 at bit 14. \\
+  3.1 & \statedef{S11_PSDU_DATA} & PSDU bits. To 3.2 after $8 \cdot \mathit{LENGTH} - 32$ bits, or to 3.3 after $8 \cdot \mathit{LENGTH}$ bits with aggregation. The exit compares the 19-bit count with $8 \cdot \mathit{LENGTH} - 33$ or $- 1$ in 32-bit arithmetic, so a LENGTH below 5, or 0 with aggregation, never matches and the packet never ends (simulated). \\
+  3.2 & \statedef{S11_PSDU_CRC} & 32 FCS bits, then to 3.3. \\
+  3.3 & \statedef{S11_TAIL} & 6 unscrambled zeros, scrambler held, then to 3.4. \\
+  3.4 & \statedef{S11_PAD} & Scrambled zeros until the bit count of the symbol returns to 0, then to 3.5. \\*
+  3.5 & \statedef{S11_RESET} & No more bits. Waits for the reset at the end of the packet, which FSM2 uses to start the IFFT flush. \\
+  \bottomrule
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- FSM2
+\subsection{Symbol state machine (FSM2)}
+\label{sec:otx-fsm2}
+
+\Cref{fig:otx-fsm2} shows \sig{state2} and \cref{tab:otx-fsm2} describes each state.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/fsm2}
+  \caption[Symbol state machine (FSM2)]{Symbol state machine (FSM2) of \sigfmt{dot11_tx.v}. A reset forces \sigfmt{S2_PUNC_INTERLV}.}
+  \label{fig:otx-fsm2}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.28}L{0.65}@{}}
+  \caption[FSM2 states]{States of FSM2 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{48}{53}).}\label{tab:otx-fsm2}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{S2_PUNC_INTERLV} & Waits for room in both sample FIFOs and for coded bits. Writes one kept coded bit per cycle. After $N_\mathrm{DBPS}$ data bits, or 24 for a SIGNAL symbol, to 1. \\
+  1 & \statedef{S2_PILOT_DC_SB} & One cycle. Pilot values, pilot scrambler step, sample count, IFFT enable on. To 2. \\
+  2 & \statedef{S2_MOD_IFFT_INPUT} & 64 cycles, bins 0 to 63 into the IFFT. Enable off, symbol count plus 1, to 3. \\*
+  3 & \statedef{S2_RESET} & To 0 while FSM1 has finished more symbols. After FSM1 reaches \state{S11_RESET}, raises the IFFT enable in cycles in which both FIFOs have more than 2 free words, to flush the pipeline. Left only by a reset. \\
+  \bottomrule
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- FSM3
+\subsection{Output state machine (FSM3)}
+\label{sec:otx-fsm3}
+
+\Cref{fig:otx-fsm3} shows \sig{state3} and \cref{tab:otx-fsm3} describes each state. FSM3 advances only in cycles with \port{result_iq_hold} low.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/fsm3}
+  \caption[Output state machine (FSM3)]{Output state machine (FSM3) of \sigfmt{dot11_tx.v}. Counts are transfers. \sigfmt{S3_DATA} ends with the reset of the datapath, which returns all three state machines to their first state.}
+  \label{fig:otx-fsm3}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.25}L{0.68}@{}}
+  \caption[FSM3 states]{States of FSM3 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{55}{64}).}\label{tab:otx-fsm3}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{S3_WAIT_PKT} & \port{phy_tx_start} with \port{result_iq_hold} low goes to 1. \\
+  1 & \statedef{S3_L_STF} & 160 ROM samples, \port{phy_tx_started} after the first. To 2. \\
+  2 & \statedef{S3_L_LTF} & 160 ROM samples. To 3. \\
+  3 & \statedef{S3_L_SIG} & 80 FIFO samples, until 384 packet and 16 CP transfers. To 4 for HT, to 7 for legacy. \\
+  4 & \statedef{S3_HT_SIG} & 160 FIFO samples, until 512 and 48. To 5. \\
+  5 & \statedef{S3_HT_STF} & 80 ROM samples. To 6. \\
+  6 & \statedef{S3_HT_LTF} & 80 ROM samples. To 7. \\*
+  7 & \statedef{S3_DATA} & FIFO samples until the transfer count reaches the sample count minus 2. Then \port{phy_tx_done} and \sig{FSM3_reset} for one cycle. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Constraints on a new or changed stage}
+\label{sec:otx-constraints}
+
+\begin{itemize}
+  \item Keep FSM2 within the symbol time: $N_\mathrm{CBPS} + 66$ cycles must stay below 5 cycles per output sample of the symbol, 400 with long GI and 360 with short GI at 100\,MHz. MCS 5 to 7 with short GI already exceed it (\cref{sec:otx-budgets}).
+  \item FSM2 checks the FIFO space once, at the start of a symbol, and relies on the IFFT not writing during \state{S2_PUNC_INTERLV}. A change that enables the IFFT during that state, or that removes a coded pair from the FIFO in a stalled cycle, loses bits.
+  \item A change of the IFFT latency moves the first SIGNAL sample and the flush at the end. A change of the samples per symbol must change \sig{nof_iq2send}, the CP selection, the FIFO turn rule, and the exit counts of FSM3 together (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{659}{670}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{687}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{722}{727}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{781}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{791}).
+  \item Keep the word addresses at L-SIG bit 22, SERVICE bit 14, and PSDU bit 62 consistent with the read latency of the frame buffer and of the response words of \module{xpu}.
+  \item Keep \port{phy_tx_done} in the cycle of the last sample. \module{xpu} times its ACK wait from it, and \module{tx_intf} returns to its wait state on it (\cref{tab:otx-impact}).
+  \item Keep the output scale, or change \sigfmt{bb_gain} of \module{tx_intf} with it. \module{tx_intf} scales by 250/128 without saturation, so a larger output can wrap in its 16-bit FIFO word (\cref{tab:otx-impact}).
+  \item Keep reset value 0 of any new register backward compatible, and a field that the datapath loads at reset needs a reset after its write (\cref{sec:otx-addreg}).
+\end{itemize}

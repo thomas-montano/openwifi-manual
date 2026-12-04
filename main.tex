@@ -43,6 +43,7 @@
 \IPCore{openofdm_rx}{orx}
 \IPCore{xpu}{xpu}
 \IPCore{rx_intf}{rxi}
+\IPCore{openofdm_tx}{otx}
 
 % \SharedModule{<module>}{<cores>}: a helper module whose source file is the
 % same, byte for byte, in each core of the comma list <cores>. Each core
@@ -55,6 +56,7 @@
 \newcommand*{\owsharedmodules}{}
 \newcommand*{\SharedModule}[2]{\g@addto@macro\owsharedmodules{\owsharedentries{#1}{#2}}}
 \makeatother
+\SharedModule{dpram}{openofdm_rx,openofdm_tx}
 \SharedModule{fifo_sample_delay}{openofdm_rx,xpu}
 \SharedModule{mv_avg}{openofdm_rx,xpu}
 \SharedModule{mv_avg_dual_ch}{openofdm_rx,rx_intf,xpu}

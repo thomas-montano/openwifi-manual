@@ -1,0 +1,93 @@
+% openofdm_tx: overview
+\section{Overview}
+\label{sec:otx-overview}
+
+\sigfmt{openofdm_tx} turns one frame of the \module{tx_intf} frame buffer into the baseband IQ samples of an 802.11a/g or HT-mixed packet. It reads the L-SIG word, the HT-SIG word, and the PSDU from the buffer, appends the FCS, and scrambles and encodes the bits. It then punctures, interleaves, and maps them, inserts pilots, runs a 64-point IFFT, adds the guard interval, and puts the preambles from ROM in front (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{115}{828}). \module{tx_intf} starts each packet with \port{phy_tx_start}, paces the output with \port{result_iq_hold}, and buffers the samples for the DAC at 20\,Msps. \module{xpu} and \module{side_ch} follow the packet through \port{phy_tx_started} and \port{phy_tx_done}.
+
+The output is bit exact with IEEE Std 802.11 except for the pad bits and, for HT Length of 1024 bytes or more, the second HT-SIG symbol (\cref{sec:otx-limits}). The core has no status output besides its two strobes. The driver writes three registers (\cref{sec:otx-regs}).
+
+\subsection{Functions and modes}
+\label{sec:otx-modes}
+
+\begin{itemize}
+  \item \textbf{Legacy packets:} Eight rates from 6 to 54\,Mb/s, selected by the RATE field of the L-SIG word, with a LENGTH of up to 4095 bytes (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{240}{251}, \std{Table 17-6}).
+  \item \textbf{HT-mixed packets:} The L-SIG rate 6\,Mb/s with bit 24 of word 0 set selects the HT format. MCS 0 to 7 from the HT-SIG word, 20\,MHz, one spatial stream, BCC, with long or short GI (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{262}{295}, \std{Table 19-27}).
+  \item \textbf{FCS:} The core computes the CRC-32 of the PSDU without its last 4 bytes and sends it in their place. With the Aggregation bit of the HT-SIG word set, it sends the stored PSDU unchanged, so each MPDU of an A-MPDU must already carry its delimiter, FCS, and padding (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{324}{337}).
+  \item \textbf{Scrambler seeds:} \regf{2}{6:0} seeds the data scrambler of every packet. \regf{1}{6:0} seeds the pilot polarity sequence at each reset of the datapath (\cref{sec:otx-regs}).
+  \item \textbf{Output:} One 16-bit I and Q sample per transfer, at most one per cycle. Preambles come from ROM, the SIGNAL and data symbols from two FIFOs (\cref{sec:otx-stage-out}).
+\end{itemize}
+
+\subsection{Limitations}
+\label{sec:otx-limits}
+
+\begin{itemize}
+  \item \textbf{One stream at 20\,MHz:} No 40\,MHz, STBC, LDPC, greenfield, or second spatial stream, and no DSSS. The core reads only HT-SIG bits [2:0] of the MCS. MCS 8 to 15 are sent with the modulation and coding of MCS 0 to 7, under an HT-SIG that announces the higher MCS (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{282}{292}).
+  \item \textbf{Throughput with short GI:} At MCS 5 to 7 with short GI the core produces a symbol every 378 cycles, but the DAC consumes one every 360 cycles. A packet of more than 102 data symbols empties the \module{tx_intf} FIFO, for example a PSDU of more than 3312 bytes at MCS 7 (\cref{sec:otx-budgets}).
+  \item \textbf{Pad bits:} The data scrambler stops during the six tail bits, so the pad bits are scrambled with a sequence six bits behind the one of \std{17.3.5.3}. The PSDU and the tail are exact (\cref{sec:otx-stage-scr}).
+  \item \textbf{Second HT-SIG symbol:} The encoder is cleared after HT-SIG bit 23, but \std{19.3.9.4.3} encodes the 48 HT-SIG bits as one stream. HT-SIG2 differs from the standard when HT Length is 1024 bytes or more (\cref{sec:otx-stage-enc}).
+  \item \textbf{Length range:} The 10-bit word address limits the PSDU to 8176 bytes. A PSDU of fewer than 5 bytes, or of 0 bytes with aggregation, never ends (\cref{sec:otx-fsm1}).
+  \item \textbf{No status read back:} Register 20 reads a net that nothing drives. The core has no counters or state registers (\cref{reg:otx-20}).
+  \item \textbf{Test:} The shipped testbench drives \module{dot11_tx} without backpressure and has no checker (\cref{sec:otx-tb}).
+\end{itemize}
+
+\subsection{Gotchas}
+\label{sec:otx-gotchas}
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.61}L{0.22}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Clocks & \port{clk} and \port{s00_axi_aclk} must be one clock. Register fields reach the datapath without synchronizers. & \cref{sec:otx-reset} \\
+  Throughput & Short GI at MCS 5 to 7 empties the \module{tx_intf} FIFO in a packet of more than 102 data symbols, and the DAC then sends zeros. & \cref{sec:otx-budgets} \\
+  Start & \port{phy_tx_start} must be high in a cycle with \port{result_iq_hold} low. Otherwise the core hangs and repeats two samples until a reset. & \cref{sec:otx-fail} \\
+  End & The last sample is lost when \port{result_iq_hold} is high in the cycle of \port{phy_tx_done}. & \cref{sec:otx-end} \\
+  End & \port{phy_tx_done} marks the last sample handed to \module{tx_intf}, about 21\,\textmu s before the end of the packet at the DAC. & \cref{tab:otx-impact} \\
+  Registers & A write to \reg{1} takes effect at the next reset of the datapath, at the latest after the next packet. & \cref{reg:otx-1} \\
+  Registers & \reg{20} returns an undriven net. & \cref{reg:otx-20} \\
+  Ports & \port{phy_tx_started} has no reset. It is unknown in simulation until the first packet. & \cref{tab:otx-ports-core} \\
+  Frame buffer & Word 1 is read only for HT. A PSDU beyond 8176 bytes wraps the word address to the header words. & \cref{sec:otx-words} \\
+  Frame buffer & The core needs the word one cycle after its address. A read latency of 2 cycles corrupts the data. & \cref{sec:otx-conventions} \\
+  Header & An unknown RATE code is sent as 6\,Mb/s and passes the HT test. MCS bits [6:3] are ignored. & \cref{sec:otx-stage-hdr} \\
+  Standard & Pad bits and, for HT Length of 1024 bytes or more, HT-SIG2 differ from the standard. & \cref{sec:otx-limits} \\
+  Build & Delete \file{src/openofdm_tx_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:otx-standalone} \\
+  Source list & \file{butterfly.v}, \file{longbimpy.v}, and \file{bimpy.v} are in the project but not elaborated. & \cref{sec:otx-tree} \\*
+  Test & The shipped testbench finds its vectors only from the Vivado simulation directory and has no pass criterion. & \cref{sec:otx-tb} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Position in openwifi}
+\label{sec:otx-chain}
+
+\Cref{fig:otx-chain} shows the neighbors of the core. The connections below come from all twelve board block designs at openwifi-hw \texttt{\HwCommitShort}, parsed from \file{boards/*/src/system.bd}. They are the same on every board.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_tx/blockdiagram}
+  \caption[\sigfmt{openofdm_tx} and its neighbors]{\sigfmt{openofdm_tx} and its neighbors. Dashed boxes are not openwifi IP cores. \texttt{tx\_intf} appears once as the source of the frame and once as the sink of the samples.}
+  \label{fig:otx-chain}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.82}@{}}
+  \caption{Board-level connections of \sigfmt{openofdm_tx_0}, by peer.}\label{tab:otx-bdnets}\\
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endhead
+  \module{tx_intf} & In: \port*{bram_din} from \sigfmt{data_to_acc}, \port*{phy_tx_start} from \sigfmt{phy_tx_start}, \port*{result_iq_hold} from \sigfmt{tx_hold}. Out: \port*{bram_addr} to \sigfmt{bram_addr}, \port*{result_i} to \sigfmt{rf_i_from_acc}, \port*{result_q} to \sigfmt{rf_q_from_acc}, \port*{result_iq_valid} to \sigfmt{rf_iq_valid_from_acc}, \port*{phy_tx_started} to \sigfmt{tx_start_from_acc}, \port*{phy_tx_done} to \sigfmt{tx_end_from_acc} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3516}{3541}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3774}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3813}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3839}). \\
+  \module{xpu} & Out: \port*{phy_tx_started} and \port*{phy_tx_done} to the ports of the same name. The \port*{phy_tx_start} net also reaches \port[xpu]{phy_tx_start}, and \port*{bram_addr} reaches \module{xpu} through \module{tx_intf} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3574}{3589}). \\
+  \module{side_ch} & Out: \port*{result_i} and \port*{result_q} through \sigfmt{xlconcat_0} to \sigfmt{openofdm_tx_iq0}, with I in [15:0] and Q in [31:16]. \port*{result_iq_valid} to \sigfmt{openofdm_tx_iq_valid}. The start, started, and done nets also reach \module{side_ch} (\hwsrc{boards/zed_fmcs2/src/system.bd}{3894}). \\*
+  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M02_AXI}. \port*{clk} and \port*{s00_axi_aclk} are on the same 100\,MHz net, \port*{phy_tx_arestn} and \port*{s00_axi_aresetn} on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3649}{3650}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3718}{3719}). \\
+  \bottomrule
+\end{longtable}
+}
+
+The base address is 0x83C10000 on every Zynq-7000 board and 0xA0030000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7798}{7801}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6613}{6616}). Only seven address bits enter the core, so its 128-byte register map repeats through that window (\cref{sec:otx-regs}).

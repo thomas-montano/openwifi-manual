@@ -127,8 +127,8 @@ The tables list every port of \hwfile{ip/xpu/src/xpu.v} (\hwsrcr{ip/xpu/src/xpu.
   \midrule
   \endhead
   \portdef{phy_tx_start} & in & 1 & aclk & n/a & From \module{tx_intf}, when a frame starts. Sets \sig{tx_core_is_ongoing} (\hwsrc{ip/xpu/src/tx_on_detection.v}{61}). \\
-  \portdef{phy_tx_started} & in & 1 & aclk & n/a & From \module{openofdm_tx}. Starts the search for the first IQ sample (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{124}). \\
-  \portdef{phy_tx_done} & in & 1 & aclk & n/a & From \module{openofdm_tx}, when the frame is generated. Clears \sig{tx_core_is_ongoing}, starts the ACK wait of a transmitted frame, and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). \\
+  \portdef{phy_tx_started} & in & 1 & aclk & n/a & From \port[otx]{phy_tx_started} of \module{openofdm_tx}, one cycle after its first L-STF sample without hold, later and longer under hold (\cref{sec:otx-start}). Starts the search for the first IQ sample (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{124}). \\
+  \portdef{phy_tx_done} & in & 1 & aclk & n/a & From \port[otx]{phy_tx_done} of \module{openofdm_tx}, in the cycle of its last sample, about 21\,\textmu s before the end of the frame at the DAC (\cref{sec:otx-end}). Clears \sig{tx_core_is_ongoing}, starts the ACK wait of a transmitted frame, and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). \\
   \portdef{tx_iq_fifo_empty} & in & 1 & aclk & n/a & The IQ FIFO of \module{tx_intf} is empty. Its edges mark the start and end of the baseband IQ (\hwsrcr{ip/xpu/src/tx_on_detection.v}{123}{126}). \\
   \portdef{tx_pkt_need_ack} & in & 1 & aclk & n/a & The frame just sent needs an ACK (\hwsrc{ip/xpu/src/tx_control.v}{359}). Masked by \regf{11}{5} (\hwsrc{ip/xpu/src/xpu.v}{550}). \\
   \portdef{tx_pkt_retrans_limit} & in & [3:0] & aclk & n/a & Retry limit of the frame, unless \regf{11}{3} is set (\hwsrc{ip/xpu/src/tx_control.v}{165}). \\

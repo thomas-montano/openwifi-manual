@@ -1,0 +1,50 @@
+% Internal structure of openofdm_tx (dot11_tx.v:31-828). Numbers match the
+% stage subsections of the architecture section. Rows are FSM1, FSM2, FSM3.
+\begin{tikzpicture}[x=1.0cm,y=1cm,font=\scriptsize,
+  stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt,
+              minimum height=10mm,text width=25mm},
+  fifo/.style={stg,fill=owfillc},
+  arr/.style={-{Stealth[length=1.4mm]},semithick},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=0.8pt},
+  fsm/.style={font=\tiny\bfseries,anchor=west},
+]
+% row 1: FSM1, one data bit per cycle
+\node[stg]  (hdr)  at (1.9,0)    {\textbf{1} Header decode,\\frame buffer read};
+\node[stg]  (fcs)  at (5.8,0.75) {\textbf{2} FCS\\\texttt{crc32\_tx.v}};
+\node[stg]  (scr)  at (5.8,-0.75){\textbf{3} Fields, scrambler};
+\node[stg]  (enc)  at (9.7,0)    {\textbf{4} Encoder\\\texttt{convenc.v}};
+\node[fifo] (bf)   at (13.6,0)   {Coded-bit FIFO\\1024 by 2 bits};
+% row 2: FSM2, one symbol at a time
+\node[stg]  (punc) at (13.6,-2.4){\textbf{5} Puncture, interleave\\\texttt{punc\_interlv\_lut.v}};
+\node[stg]  (map)  at (9.7,-2.4) {\textbf{6} Mapping\\\texttt{modulation.v}};
+\node[stg]  (sc)   at (5.8,-2.4) {\textbf{7} Subcarriers,\\pilots};
+\node[stg]  (ifft) at (1.9,-2.4) {\textbf{8} IFFT, 64 points\\\texttt{ifftmain.v}};
+% row 3: FIFOs and FSM3
+\node[fifo] (gi)   at (1.9,-4.6) {\textbf{9} Packet FIFO 256\\and CP FIFO 64};
+\node[stg]  (out)  at (7.7,-4.6) {\textbf{10} Preambles,\\output multiplexer};
+
+\node[fsm] at (-0.2,1.45)  {FSM1};
+\node[fsm] at (-0.2,-1.45) {FSM2};
+\node[fsm] at (-0.2,-3.6)  {FSM3};
+
+% frame buffer
+\draw[arr] (1.4,1.35) node[lab,above]{\texttt{bram\_din}} -- ([xshift=-5mm]hdr.north);
+\draw[arr] ([xshift=5mm]hdr.north) -- (2.4,1.35) node[lab,above]{\texttt{bram\_addr}};
+% FSM1 path
+\draw[arr] ([yshift=2mm]hdr.east) -- ++(0.6,0) |- (fcs.west);
+\draw[arr] ([yshift=-2mm]hdr.east) -- ++(0.6,0) |- (scr.west);
+\draw[arr] (fcs.south) -- node[lab,right=1pt]{FCS} (scr.north);
+\draw[arr] (scr.east) -| ([xshift=-5mm]enc.west) -- (enc.west);
+\draw[arr] (enc.east) -- node[lab,above=1pt]{A, B} (bf.west);
+% FSM2 path
+\draw[arr] (bf.south) -- (punc.north);
+\draw[arr] (punc.west) -- node[lab,above=1pt]{bits} (map.east);
+\draw[arr] (map.west) -- node[lab,above=1pt]{points} (sc.east);
+\draw[arr] (sc.west) -- node[lab,above=1pt]{64 bins} (ifft.east);
+% FSM3 path
+\draw[arr] (ifft.south) -- node[lab,right=1pt]{samples} (gi.north);
+\draw[arr] (gi.east) -- node[lab,above=1pt]{CP, then symbol} (out.west);
+\draw[arr] (out.east) -- ++(1.6,0) node[lab,right]{\texttt{result\_i}, \texttt{result\_q},\\\texttt{result\_iq\_valid},\\\texttt{phy\_tx\_started},\\\texttt{phy\_tx\_done}};
+\draw[arr] ([xshift=-5mm]out.south) ++(0,-0.6) node[lab,below]{\texttt{phy\_tx\_start}, \texttt{result\_iq\_hold}} -- ([xshift=-5mm]out.south);
+\draw[arr] (-0.3,0) node[lab,left]{\texttt{phy\_tx}\\\texttt{\_start}} -- (hdr.west);
+\end{tikzpicture}

@@ -1,0 +1,81 @@
+% Quick reference for openofdm_tx. Placed right after the title page by main.tex.
+\chapter*{Quick reference: \texorpdfstring{\texttt{openofdm\_tx}}{openofdm\_tx}}
+\phantomsection
+\label{qr:openofdm_tx}
+\addcontentsline{toc}{chapter}{Quick reference: openofdm\_tx}
+\markboth{Quick reference: openofdm\_tx}{Quick reference: openofdm\_tx}
+
+\begin{center}
+\input{figures/openofdm_tx/blockdiagram}
+\end{center}
+
+{\footnotesize
+\begin{longtable}{@{}L{0.17}L{0.83}@{}}
+  \toprule
+  Item & Value \\
+  \midrule
+  \endhead
+  Function & Turns one frame of the \module{tx_intf} frame buffer into the IQ samples of an 802.11a/g or HT-mixed packet: FCS, scrambler, BCC, puncturing, interleaving, mapping, pilots, 64-point IFFT, guard interval, and preambles from ROM. \\
+  Modes & Legacy 6 to 54\,Mb/s. HT MCS 0 to 7, 20\,MHz, one stream, long or short GI. With the HT-SIG Aggregation bit the PSDU is sent without an FCS from the core (\cref{sec:otx-modes}). \\
+  Input & 64-bit words: L-SIG in word 0, HT-SIG in word 1, PSDU from word 2. Read latency 1. At most 8176 PSDU bytes (\cref{sec:otx-words}). \\
+  Output & 16-bit signed I and Q, one transfer per cycle with valid high and \port{result_iq_hold} low. IFFT output is $\frac{1}{32}\sum X_k e^{j2\pi kn/64}$ with 0x4000 for a BPSK point. \\
+  Timing & First L-STF sample in the cycle after the edge that samples \port{phy_tx_start}, \port{phy_tx_started} one cycle later without hold. \port{phy_tx_done} in the cycle of the last sample, about 21\,\textmu s before the end at the DAC. FSM2 needs $N_\mathrm{CBPS} + 66$ cycles per symbol (\cref{sec:otx-timing}). \\
+  Traps & Short GI at MCS 5 to 7 underruns the \module{tx_intf} FIFO beyond 102 symbols. A start pulse under hold hangs the core. The last sample is lost if hold is high in the cycle of \port{phy_tx_done} (\cref{sec:otx-gotchas}). \\
+  Clocks, resets & \port{clk} and \port{s00_axi_aclk} must be the same 100\,MHz clock. Synchronous resets: \port{phy_tx_arestn}, \regf{0}{0}, and a self-reset after every packet (\cref{sec:otx-reset}). \\
+  Registers & AXI4-Lite, 7-bit byte address, 32 slots. Registers 0 to 2 writable, 20 read only and undriven. Device tree compatible string \texttt{sdr,openofdm\_tx}. Base 0x83C10000 on Zynq-7000 boards, 0xA0030000 on \texttt{zcu102\_fmcs2}. \\
+  Sub-IP & None. No Xilinx IP and no XPM, so the core simulates in any Verilog simulator. \\*
+  Source & \texttt{open-sdr/openwifi-hw}, commit \texttt{\HwCommitShort}, \file{ip/openofdm_tx}. Top level \hwfile{ip/openofdm_tx/src/openofdm_tx.v}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Ports} (full tables in \cref{sec:otx-ports})
+\begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
+  \toprule
+  Group & Ports & Peer in openwifi \\
+  \midrule
+  \endhead
+  Control & In: \port{phy_tx_start}, \port{result_iq_hold}. Out: \port{phy_tx_started}, \port{phy_tx_done}. & \module{tx_intf}, \module{xpu}, \module{side_ch} \\
+  Frame buffer & In: \port{bram_din}. Out: \port{bram_addr}. & \module{tx_intf}, \module{xpu} \\
+  Samples & Out: \port{result_i}, \port{result_q}, \port{result_iq_valid}. & \module{tx_intf}, \module{side_ch} \\
+  Clock, reset & \port{clk}, \port{phy_tx_arestn}. & PS clock and reset \\*
+  Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*}. & PS, through \sigfmt{axi_interconnect_1} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Registers} (full map in \cref{sec:otx-regs}). Driver values come from \drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{84}{92}.
+\begin{longtable}{@{}L{0.13}L{0.08}L{0.08}L{0.45}L{0.26}@{}}
+  \toprule
+  Reg & Offset & Access & Function & Driver value \\
+  \midrule
+  \endhead
+  \reg{0} & 0x00 & RW & [0] datapath reset & pulsed at init \\
+  \reg{1} & 0x04 & RW & [6:0] pilot scrambler seed, loaded at reset & 0x7F \\
+  \reg{2} & 0x08 & RW & [6:0] data scrambler seed, loaded per packet & 0x7F \\
+  3 to 19, 21 to 31 & & & Not implemented & \\*
+  \reg{20} & 0x50 & RO & Undriven & read only \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Where things are}
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \toprule
+  File & Contents \\
+  \midrule
+  \endhead
+  \hwfile{ip/openofdm_tx/src/openofdm_tx.v} & Top level and register fields. \\
+  \hwfile{ip/openofdm_tx/src/openofdm_tx_s_axi.v} & AXI4-Lite register file. \\
+  \hwfile{ip/openofdm_tx/src/dot11_tx.v} & Datapath, FSM1 to FSM3, FIFOs, output. \\
+  \hwfile{ip/openofdm_tx/src/punc_interlv_lut.v}, \hwfile{ip/openofdm_tx/src/modulation.v} & Puncturing, interleaving, and constellation tables. \\
+  \hwfile{ip/openofdm_tx/src/ifftmain.v} & Generated 64-point IFFT. \\
+  \hwfile{ip/openofdm_tx/openofdm_tx.tcl} & Standalone project and generated include file. \\*
+  \file{driver/openofdm_tx/openofdm_tx.c}, \file{driver/hw_def.h} & Linux register setup. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}

@@ -1,0 +1,16 @@
+% Start of a packet, captured from the simulation of tb_otx.v (legacy
+% 54 Mb/s, internal/otx). E0 is the first edge with phy_tx_start high.
+% Each cycle is labeled with the edge that starts it.
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  clk                   & HLHLHLHLHLHLHL \\
+  cycle                 & 2D{$-1$} 2D{0} 2D{1} 2D{2} 2D{3} 2D{4} 2D{5} \\
+  phy\_tx\_start        & 12H 2L \\
+  result\_iq\_hold      & 14L \\
+  state3                & 2D{0} 12D{1, S3\_L\_STF} \\
+  result\_iq\_valid     & 2L 12H \\
+  result\_i, result\_q  & 2D{0} 2D{s0} 2D{s1} 2D{s2} 2D{s3} 2D{s4} 2D{s5} \\
+  phy\_tx\_started      & 4U 2H 8L \\
+  state1                & 2D{0} 12D{1, S1\_L\_SIG} \\
+  bram\_addr            & 14D{0} \\
+  tx\_iq\_fifo\_wren    & 4L 10H \\
+\end{tikztimingtable}

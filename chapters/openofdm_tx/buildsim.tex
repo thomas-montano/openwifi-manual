@@ -1,0 +1,194 @@
+% openofdm_tx: build and simulation
+\section{Build and simulation}
+\label{sec:otx-build}
+
+\subsection{Source tree}
+\label{sec:otx-tree}
+
+Paths are relative to \file{ip/openofdm_tx} of openwifi-hw. The project adds every file below to its source file set (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{218}{249}).
+
+{\small
+\begin{longtable}{@{}L{0.40}L{0.60}@{}}
+  \caption{Source tree.}\label{tab:otx-tree}\\
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endhead
+  \file{src/openofdm_tx.v} & Top level, register fields, \module{dot11_tx} instance. \\
+  \file{src/openofdm_tx_s_axi.v} & AXI4-Lite register file. \\
+  \file{src/dot11_tx.v} & The datapath and its three state machines. \\
+  \file{src/crc32_tx.v}, \file{src/convenc.v}, \file{src/modulation.v}, \file{src/ram_simo.v}, \file{src/punc_interlv_lut.v} & FCS, encoder, mapping, interleaver memory, and the table of stage 5. \\
+  \file{src/l_stf_rom.v}, \file{src/l_ltf_rom.v}, \file{src/ht_stf_rom.v}, \file{src/ht_ltf_rom.v} & Preamble ROMs. The HT ROMs keep an older set of values in comments. \\
+  \file{src/ifftmain.v}, \file{src/ifftstage.v}, \file{src/qtrstage.v}, \file{src/laststage.v}, \file{src/hwbfly.v}, \file{src/bitreverse.v}, \file{src/convround.v}, \file{src/icmem_8.mem} to \file{src/icmem_64.mem} & Generated 64-point IFFT and its coefficients, under the LGPL v3 header of Gisselquist Technology. \file{ifftstage.v} holds module \module{fftstage}. \\
+  \file{src/butterfly.v}, \file{src/longbimpy.v}, \file{src/bimpy.v} & Generated soft-multiply butterfly. Only the branch with \sigfmt{OPT_HWMPY} = 0 uses it, so it is not elaborated (\hwsrcr{ip/openofdm_tx/src/ifftstage.v}{210}{228}). \\
+  \file{src/axi_fifo_bram.v}, \file{src/dpram.v} & FIFO of Ettus Research under LGPL-3.0, and its memory. \file{dpram.v} is the same file as in \sigfmt{openofdm_rx} and \sigfmt{side_ch}. \\
+  \file{src/dot11_tx_tb.v} & Testbench of \module{dot11_tx} (\cref{sec:otx-tb}). \\
+  \hwfile{ip/openofdm_tx/openofdm_tx.tcl} & Standalone project creation and the generated include file. \\
+  \file{unit_test/test_vec/} & Three frame buffer images for the testbench (\cref{tab:otx-vectors}). \\*
+  \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board list and project wrapper. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Generated files}
+\label{sec:otx-generated}
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \toprule
+  File & How it is written \\
+  \midrule
+  \endhead
+  \file{src/openofdm_tx_pre_def.v} & Opened in append mode by \file{openofdm_tx.tcl} (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{55}). One \texttt{\textasciigrave define OPENOFDM\_TX\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{56}{81}). The repository does not track it. \\*
+  \file{openwifi_hw_git_rev.v}, \file{board_def.v}, \file{clock_speed.v}, \file{spi_command.v}, \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Copied into \file{src/} by the board flow, but not included by the \sigfmt{openofdm_tx} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Standalone project}
+\label{sec:otx-standalone}
+
+\begin{warnbox}
+\file{openofdm_tx.tcl} appends to \file{src/openofdm_tx_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete the file before each run so that the macros of an earlier board do not remain.
+\end{warnbox}
+
+\leadin
+The script uses paths relative to \file{ip/openofdm_tx}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
+
+\begin{lstlisting}[style=shell]
+cd ip/openofdm_tx
+rm -f src/openofdm_tx_pre_def.v
+../create_vivado_proj.sh $XILINX_DIR openofdm_tx.tcl zed_fmcs2
+\end{lstlisting}
+
+The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passes the arguments to Vivado (\hwsrc{ip/create_vivado_proj.sh}{44}, \hwsrc{ip/create_vivado_proj.sh}{77}). \file{openofdm_tx.tcl} derives the flow names from the running Vivado release (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{23}). It creates \file{openofdm_tx/openofdm_tx.xpr} with \module{openofdm_tx} as synthesis top and \module{dot11_tx_tb} as simulation top, with a run time of 1000\,ns, and does not run synthesis (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{265}, \hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{307}, \hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{330}).
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{openofdm_tx}.}\label{tab:otx-projargs}\\
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endhead
+  1 & \texttt{XILINX\_DIR} & Required. \\
+  2 & Tcl file & Required: \file{openofdm_tx.tcl}. \\
+  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{40}{44}). Valid names are parsed by \hwfile{ip/parse_board_name.tcl}, which sets the part. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Printed only. The core uses no clock-dependent constant (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{46}{50}). \\*
+  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define OPENOFDM\_TX\_NAME}, which no RTL tests. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Packaging into an openwifi bitstream}
+\label{sec:otx-package}
+
+\hwfile{boards/ip_repo_gen.tcl} packages \sigfmt{openofdm_tx} with the other cores. It copies the shared include files and \file{ip_config/openofdm_tx_pre_def.v} into \file{src/}, then sources \hwfile{boards/package_ip_complex.tcl} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{92}). That script sources \file{openofdm_tx.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:openofdm_tx:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/openofdm_tx_pre_def.v} with the board and one \texttt{\textasciigrave define OPENOFDM\_TX\_<DEF>} per argument after \texttt{openofdm\_tx} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). The standalone script appends the board name to the copied file, so that file defines the board twice. The packaged core includes \file{dot11_tx_tb.v} and the coefficient files, because they are in the source file set.
+
+\subsection{Sub-IP}
+\label{sec:otx-subip}
+
+\sigfmt{openofdm_tx} has no \file{.xci} file, no Xilinx IP core, and no XPM macro. The FIFOs and memories are inferred from \module{dpram}, \module{ram_simo}, and the case statements. The whole core therefore simulates in any Verilog simulator.
+
+\subsection{Resource use and timing slack}
+\label{sec:otx-resources}
+
+No synthesis or implementation results are recorded. The standalone project has no constraint file. \todo{Measure resource use and worst negative slack of \sigfmt{openofdm_tx} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family with the 100\,MHz board clock. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack. The case-statement tables of \file{punc_interlv_lut.v} and \file{modulation.v} and the four hardware-multiply IFFT stages are the expected large items.}
+
+\subsection{Testbenches}
+\label{sec:otx-tb}
+
+\file{dot11_tx_tb.v} tests \module{dot11_tx}, not the top level, so the register file and \port{result_iq_hold} are not exercised. It has no checker and no pass criterion.
+
+\Needspace{22\baselineskip}% keep the testbench table together
+{\small
+\begin{longtable}{@{}L{0.22}L{0.46}L{0.32}@{}}
+  \caption{Settings of \sigfmt{dot11_tx_tb}.}\label{tab:otx-tbsettings}\\
+  \toprule
+  Item & Setting & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Item & Setting & Source \\
+  \midrule
+  \endhead
+  Clock & 200\,MHz, twice the clock of the board designs. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{41}{43} \\
+  Reset and start & Reset for 20\,ns, then \port{phy_tx_start} for 25\,ns. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{32}{38} \\
+  Frame buffer & 1024 words, read latency 1. & \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{21}, \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{52} \\
+  Vector & \file{ht_tx_intf_mem_mcs7_gi1_aggr0_byte8176.mem}. The two others are in comments. The path is relative to the Vivado simulation directory, five levels below the core. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{26}{28} \\
+  Scrambler seeds & 0x7F for pilots and data. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{69}{70} \\
+  Backpressure & None, ready tied to 1. & \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{75} \\*
+  Output & \file{dot11_tx.txt} with I and Q as decimal numbers, one sample per line, and \file{dot11_tx.vcd} with all signals. The simulation stops at \port{phy_tx_done}. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{23}{30}, \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{49}{56} \\
+  \bottomrule
+\end{longtable}
+}
+
+The run time of 1000\,ns set by the project ends before the 200th output sample. The 8176-byte vector needs about 480\,\textmu s of simulated time, and its VCD file grows to about 200\,MB.
+
+{\small
+\begin{longtable}{@{}L{0.42}L{0.38}L{0.20}@{}}
+  \caption[Test vectors]{Test vectors in \sigfmt{unit_test/test_vec}. All set HT-SIG bits [26:24] to 100, where \sigfmt{tx_intf} writes 111.}\label{tab:otx-vectors}\\
+  \toprule
+  File & Packet & Output lines \\
+  \midrule
+  \endfirsthead
+  \toprule
+  File & Packet & Output lines \\
+  \midrule
+  \endhead
+  \file{tx_intf.mem} & HT, MCS 0, short GI, 100 bytes. & 3024 \\
+  \file{ht_tx_intf_mem_mcs7_gi1_aggr0_byte100.mem} & HT, MCS 7, short GI, 100 bytes. & 1008 \\*
+  \file{ht_tx_intf_mem_mcs7_gi1_aggr0_byte8176.mem} & HT, MCS 7, short GI, 8176 bytes. 1025 words for the 1024-word memory, so Icarus Verilog warns. & 18864 \\
+  \bottomrule
+\end{longtable}
+}
+
+The output line counts come from running the unchanged testbench and core in Icarus Verilog 12 with each vector, with the vector path adjusted.
+
+\paragraph{Datapath and output checks:} A testbench of the manual simulates the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 at the top level of \sigfmt{openofdm_tx}, with the register writes of the driver and a frame buffer with read latency 1. The real \module{tx_iq_intf} of \module{tx_intf}, with \sigfmt{tx_hold} threshold 420 and \sigfmt{bb_gain} 250, consumes the output, and a DAC read every 5 cycles empties its FIFO. That FIFO is a behavioral model of \sigfmt{xpm_fifo_sync}. A reference transmitter written from \std{Clause 17} and \std{Clause 19}, independent of the RTL, generates every packet, and the check takes the FFT of every output symbol and compares it with the reference (\cref{tab:otx-simcheck}).
+
+\Needspace{30\baselineskip}% keep the result table together
+{\small
+\begin{longtable}{@{}L{0.32}L{0.68}@{}}
+  \caption[Simulated datapath and output checks]{Simulated datapath and output checks. Cycles as in \cref{sec:otx-timing}.}\label{tab:otx-simcheck}\\
+  \toprule
+  Case & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Case & Result \\
+  \midrule
+  \endhead
+  All 8 legacy rates, 100 bytes, and 5, 1500, and 4095 bytes & Sample count as in \cref{sec:otx-packet}. Every symbol equals the reference within 0.06\,\% of the BPSK point, except the last one, which matches when the reference freezes its scrambler during the tail. \\
+  HT, MCS 0 to 7, long and short GI, 100 bytes, and MCS 5 to 7 with 1023 to 8176 bytes & The same. From an HT Length of 1024 bytes on, HT-SIG2 also differs from the standard and matches when the reference clears its encoder after HT-SIG bit 23. At 1023 bytes it matches the standard. \\
+  HT with aggregation, 1, 100, and 4000 bytes & The PSDU is sent without an FCS from the core, otherwise as above. \\
+  Unknown RATE code 0000 & Sent as 6\,Mb/s with RATE 0000 in the L-SIG. \\
+  Scrambler seeds 0x55 and 0x2A & Pilots and data follow the seeds. \\
+  Preambles & L-STF and HT-STF periodic in 16, GI2 and the HT-LTF GI exact cyclic copies. Tone levels as in \cref{tab:otx-formats}. \\
+  Output scale & The FFT of a symbol is $32768 \cdot X_k$ for a constellation point $X_k$ of 1. \\
+  Start & First sample in cycle 0, \port{phy_tx_started} in cycle 1 only. \\
+  End, hold low in the last cycle & \port{phy_tx_done} in the cycle of the last transfer, all samples transferred. \\
+  End, hold high in the last cycle & Last sample lost, in 12 of 45 packets. Which packets depends on the count latency of the FIFO model. \\
+  FSM2 cycles per symbol & $N_\mathrm{CBPS} + 66$ for every rate (\cref{tab:otx-symcycles}). \\
+  IFFT latency & 167 enabled cycles. \\
+  Short GI, MCS 5 to 7 & No underrun up to 102 data symbols, underrun from 103. With 8176 bytes at MCS 7, the DAC reads an empty FIFO 538 times. \\
+  Free-running consumer & Without hold, every symbol also equals the reference. \\
+  Frame buffer read latency 0, 2 & 0 is bit exact. 2 corrupts the legacy data symbols, and for HT it gives a wrong HT Length and an over-long packet. \\
+  One \sigfmt{hw_init} after power-up & Pilot seed 0 in the first packet, the right pilots in the second. \\
+  Start with hold high for the whole pulse & FSM3 stays in \state{S3_WAIT_PKT}, the same samples repeat, no \port{phy_tx_done}. A soft reset recovers. \\
+  Start 3, 5 to 24 cycles after \port{phy_tx_done} & Missed after 3 cycles. Taken, late or at once, from 5 cycles on. \\
+  Soft reset 300 cycles into a packet & Output stops. The next packet is correct. \\*
+  LENGTH 4, LENGTH 0 with aggregation & The packet does not end within 200000 cycles. \\
+  \bottomrule
+\end{longtable}
+}
+
+\todo{Simulation of \sigfmt{openofdm_tx} with the XPM FIFO model of Vivado in place of the behavioral model, to confirm the underrun limit of 102 symbols and which packets lose their last sample. Run the top-level testbench described above in XSim with \module{tx_iq_intf}, and measure on a board with an IQ capture of a long MCS 7 packet with short GI.}
