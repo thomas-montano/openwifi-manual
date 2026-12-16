@@ -128,7 +128,7 @@ These traps can change a build, a register write, or a packet result. The linked
   \port*{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
   \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} and \module{xpu}. \\
   \port*{pkt_header_valid}, \port*{pkt_header_valid_strobe}, \port*{pkt_len}, \port*{pkt_rate}, \port*{ht_unsupport} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
-  \port*{fcs_out_strobe}, \port*{fcs_ok} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{fcs_out_strobe} also feeds \module{tx_intf}. \\
+  \port*{fcs_out_strobe}, \port*{fcs_ok} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{fcs_out_strobe} also feeds \port[txi]{fcs_in_strobe} of \module{tx_intf}. \\
   \port*{ht_aggr}, \port*{ht_aggr_last} & \module{rx_intf} and \module{xpu}. \\
   \port*{ht_sgi} & \module{rx_intf}. \\
   \port*{demod_is_ongoing} & \module{xpu} and \module{side_ch}. \texttt{zcu102\_fmcs2} also routes it to the PMOD pin \sigfmt{gpio_pmod1_2}. \\

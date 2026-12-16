@@ -1,0 +1,108 @@
+% tx_intf: overview
+\section{Overview}
+\label{sec:txi-overview}
+
+\sigfmt{tx_intf} connects the transmit DMA of the processor and the frame settings of the driver to \module{openofdm_tx}, \module{xpu}, and the AD9361 DAC interface. On the frame path it receives each frame from AXI DMA into one of four queue FIFOs and stores the settings of registers 4, 8, and 17 with it. When \module{xpu} allows a queue to send, it aggregates A-MPDUs, builds the L-SIG and HT-SIG words, writes the frame into a 1024-word frame buffer, and starts \module{openofdm_tx} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{303}{666}). On the sample path it scales the samples of \module{openofdm_tx} into a 512-sample FIFO that holds the transmitter back, and hands one sample every 50\,ns to the DAC clock domain, where a zero follows each sample (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrcr{ip/tx_intf/src/dac_intf.v}{60}{99}). A status FIFO returns the result of each frame from \module{xpu} to the driver, and an interrupt signals it (\cref{sec:txi-stage-status}).
+
+\module{xpu} decides when a frame may start and sends responses and retransmissions through the frame buffer. \sigfmt{tx_intf} never retries a frame by itself.
+
+\subsection{Functions and modes}
+\label{sec:txi-modes}
+
+\begin{itemize}
+  \item \textbf{Queued frames:} Four queues with fixed priority, queue 0 first. A queue starts a frame only while \module{xpu} enables its time slice, the low MAC is idle, and the backoff of \module{xpu} is done (\cref{sec:txi-stage-queue}).
+  \item \textbf{PHY header:} The core computes the L-SIG of a legacy frame, and the L-SIG and HT-SIG with its CRC of an HT-mixed frame, from register 17 (\cref{sec:txi-stage-hdr}).
+  \item \textbf{A-MPDU:} Consecutive subframes of one queue form one PSDU, up to the count and byte limits of \reg{15} (\cref{sec:txi-stage-aggr}).
+  \item \textbf{Responses and retransmissions:} While \port{ack_tx_flag} is high the frame words come from \module{xpu}. A retransmission reuses the frame buffer. A frame of queue 0 ends a pending retransmission (\cref{sec:txi-stage-buf}).
+  \item \textbf{CTS-to-self:} \regf{4}{31} sends a CTS before the frame. The frame that follows it is broken at this commit (\cref{sec:txi-stage-cts}).
+  \item \textbf{Arbitrary IQ:} The processor writes samples into the IQ FIFO through \reg{1} and plays them out with \reg{7} (\cref{sec:txi-stage-iq}).
+  \item \textbf{Antennas:} Either antenna, or both with antenna 1 one sample behind, or both with the same samples (\cref{sec:txi-stage-dac}).
+  \item \textbf{CSI fuzzer:} A two-tap filter on the transmitted samples, off with the driver value (\cref{sec:txi-stage-fuzz}).
+  \item \textbf{Check outputs:} The samples sent to the DAC go also to \module{rx_intf} for loopback and to \module{side_ch} for capture (\cref{sec:txi-chain}).
+\end{itemize}
+
+\subsection{Limitations}
+\label{sec:txi-limits}
+
+\begin{itemize}
+  \item \textbf{CTS-to-self:} The frame after the CTS is written from word 0 without its L-SIG and HT-SIG, with the word count of the previous frame. The words it leaves in its queue shift every later frame of that queue. A CTS at 54\,Mb/s goes out twice (\cref{sec:txi-stage-cts}).
+  \item \textbf{One transmit stream:} Both antennas carry the same stream. \port{iq1_for_check} is 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}).
+  \item \textbf{No DSSS:} Rate codes 0 to 3 of register 17 are sent as 6\,Mb/s, and codes 12 to 15 give the RATE 0000 (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{257}{275}).
+  \item \textbf{L-SIG with short GI:} The 16-bit dividend overflows above 910 data symbols, so the L-SIG LENGTH is wrong for an HT Length of 2955 bytes or more at MCS 0, or 5913 bytes or more at MCS 1 (\cref{sec:txi-stage-hdr}).
+  \item \textbf{Sizes:} The frame buffer holds 1022 data words, 8176 bytes. A longer PSDU wraps the buffer, and nothing limits an A-MPDU to this size (\cref{sec:txi-fb-wrap}). Each queue FIFO holds 4096 words on boards with the macro \vdef{SMALL_FPGA} and 8192 words on the others (\hwsrcr{ip/tx_intf/src/tx_intf.v}{32}{36}).
+  \item \textbf{DMA stream:} A TVALID gap of two cycles or more before the last beat splits the frame into two configuration entries (\cref{sec:txi-stage-dma}).
+  \item \textbf{No DAC flow control:} \port{dac_valid} is always 1 and \port{dac_ready} has no load (\hwsrc{ip/tx_intf/src/dac_intf.v}{63}).
+  \item \textbf{Undriven bits:} Registers 21 and 26 read bits that nothing drives (\cref{reg:txi-21}).
+  \item \textbf{Test:} The repository has no testbench for the core (\cref{sec:txi-tb}).
+\end{itemize}
+
+\subsection{Gotchas}
+\label{sec:txi-gotchas}
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.61}L{0.22}@{}}
+  \toprule
+  Area & Check & Details \\
+  \midrule
+  \endhead
+  Clocks & \port{s00_axi_aclk} and \port{s00_axis_aclk} must be one clock. The DAC read pulse and the register fields cross between them without a synchronizer. & \cref{sec:txi-reset} \\
+  CTS-to-self & \regf{4}{31} breaks the protected frame and shifts the data of every later frame of its queue. The driver sets it whenever mac80211 asks for CTS protection. & \cref{sec:txi-stage-cts} \\
+  DMA & Registers 4, 8, and 17 are copied into the queue when the DMA transfer ends, and \regf{8}{19:18} steers its words. Write them before the transfer and keep them until it ends. & \cref{sec:txi-stage-cfg} \\
+  DMA & A TVALID gap of two cycles or more just before the last beat closes the transfer early. The frame then has two configuration entries. & \cref{sec:txi-dma-gap} \\
+  Queues & A configuration FIFO holds 64 frames. A 65th configuration is lost while its DMA words are kept, which shifts the data of the later frames. & \cref{sec:txi-overflow} \\
+  Status & Registers 22 to 25 are four FIFOs, each popped by a read of its own register. Read all four for every entry, or the entries drift apart. & \cref{reg:txi-22} \\
+  Start & \regf{2}{3} at 0 or a threshold of 0 in \regf{2}{13:4} starts no queued frame. A threshold above the word count of a frame plus 2 never starts it, and a threshold of 1 never starts a legacy frame. The controller then waits in \state{DO_TX} until a reset. & \cref{reg:txi-2} \\
+  Interrupt & With \regf{14}{8} at 0 the interrupt is masked while \port{ack_tx_flag} is high. \regf{14}{17} turns it off. & \cref{reg:txi-14} \\
+  Gain & \regf{13}{9:0} multiplies by the value over 128 and keeps 16 bits, without saturation. & \cref{reg:txi-13} \\
+  IQ FIFO & The FIFO has 512 entries, and the hold follows its count with a delay of a few cycles. Keep \regf{12}{9:0} well below 512. & \cref{reg:txi-12} \\
+  Debug & \regf{10}{0} stops the DMA FIFO reads but not the frame buffer writes, so the frame repeats one word. & \cref{reg:txi-10} \\
+  Resets & \regf{0}{6} clears the configuration FIFOs and \regf{0}{2} the DMA FIFOs. Reset both, or frames and data no longer match. & \cref{reg:txi-0} \\
+  Frame buffer & An A-MPDU above 1022 words, 8176 bytes, wraps the frame buffer. The packet carries wrong words, or a second packet with a wrong header follows it. & \cref{sec:txi-fb-wrap} \\
+  Header & The L-SIG LENGTH is wrong with short GI above 910 data symbols. & \cref{sec:txi-stage-hdr} \\
+  A-MPDU & The driver sends an A-MPDU for MCS 0 at MCS 1. \module{openofdm_tx} does not end a packet of that length at MCS 0. & \cref{sec:otx-limits} \\
+  Read back & Registers 21 and 26 have bits that nothing drives. & \cref{reg:txi-21} \\
+  Build & Delete \file{src/tx_intf_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:txi-standalone} \\*
+  Test & No testbench. The results of this chapter come from the simulation of \cref{sec:txi-tb}. & \cref{sec:txi-tb} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Position in openwifi}
+\label{sec:txi-chain}
+
+\Cref{fig:txi-chain} shows the neighbors of the core. The connections below come from all twelve board block designs at openwifi-hw \texttt{\HwCommitShort}, parsed from \file{boards/*/src/system.bd}. The datapath is the same on every board.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/tx_intf/blockdiagram}
+  \caption[\sigfmt{tx_intf} and its neighbors]{\sigfmt{tx_intf} and its neighbors. Dashed boxes are not openwifi IP cores. The AXI4-Lite bus reaches the processor through \sigfmt{axi_interconnect_1}.}
+  \label{fig:txi-chain}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.82}@{}}
+  \caption{Board-level connections of \sigfmt{tx_intf_0}, by peer.}\label{tab:txi-bdnets}\\
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Peer & Ports \\
+  \midrule
+  \endhead
+  AXI DMA & \sigfmt{s00_axis} from \sigfmt{axi_dma_0/M_AXIS_MM2S} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3189}{3194}). \\
+  AD9361 interface & In: \port*{dac_clk} and \port*{dac_rst} on the \sigfmt{adc_clk} and \sigfmt{adc_rst} nets of \module{rx_intf}, \port*{dac_ready} from \sigfmt{util_ad9361_dac_upack/s_axis_ready}. Out: \port*{dac_data} and \port*{dac_valid} to \sigfmt{util_ad9361_dac_upack/s_axis_data} and \sigfmt{s_axis_valid} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3305}{3336}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{7108}{7119}). \\
+  \module{openofdm_tx} & Out: \port*{phy_tx_start}, \port*{tx_hold} to \port[otx]{result_iq_hold}, \port*{data_to_acc} to \port[otx]{bram_din}. In: \port*{bram_addr}, \port*{rf_i_from_acc}, \port*{rf_q_from_acc}, and \port*{rf_iq_valid_from_acc} from \port[otx]{result_i}, \port[otx]{result_q}, and \port[otx]{result_iq_valid}, \port*{tx_start_from_acc} from \port[otx]{phy_tx_started}, \port*{tx_end_from_acc} from \port[otx]{phy_tx_done} (\cref{tab:otx-bdnets}). \\
+  \module{openofdm_rx} & In: \port*{fcs_in_strobe} from \port[orx]{fcs_out_strobe} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3403}{3411}). \\
+  \module{xpu} & In: \port*{tx_status}, \port*{mac_addr}, \port*{slice_en}, \port*{backoff_done}, \port*{tx_bb_is_ongoing}, \port*{ack_tx_flag}, \port*{wea_from_xpu}, \port*{addra_from_xpu}, \port*{dina_from_xpu}, \port*{tx_try_complete}, \port*{num_slot_random}, \port*{cw}, \port*{retrans_in_progress}, \port*{start_retrans}, \port*{start_tx_ack}, \port*{tx_control_state_idle}, \port*{tsf_pulse_1M}, \port*{band}, \port*{channel}, \port*{tsf_runtime_val}. Out: \port*{bram_addr_to_xpu}, \port*{douta}, \port*{tx_iq_fifo_empty}, \port*{tx_pkt_need_ack}, \port*{tx_pkt_retrans_limit}, \port*{use_ht_aggr} to \port[xpu]{tx_ht_aggr}, \port*{cts_toself_bb_is_ongoing}, \port*{cts_toself_rf_is_ongoing}, \port*{quit_retrans}, \port*{reset_backoff}, \port*{high_trigger}, \port*{tx_queue_idx_to_xpu} to \port[xpu]{tx_queue_idx}. The \port*{phy_tx_start} net also reaches \module{xpu} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3744}{3893}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3946}{4189}). \\
+  \module{rx_intf} & Out: \port*{iq0_for_check}, \port*{iq1_for_check}, and \port*{iq_valid_for_check} to \port[rxi]{iq0_from_tx_intf}, \port[rxi]{iq1_from_tx_intf}, and \port[rxi]{iq_valid_from_tx_intf}. \\
+  \module{side_ch} & Out: \port*{iq0_for_check}, \port*{iq1_for_check}, \port*{iq_valid_for_check}, \port*{tx_pkt_iq_to_dac_ongoing}, \port*{phy_tx_start}, \port*{tx_pkt_need_ack}. The \port*{retrans_in_progress}, \port*{tx_bb_is_ongoing}, \port*{fcs_in_strobe}, and \module{openofdm_tx} nets also reach \module{side_ch}. \\
+  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M01_AXI} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3231}{3236}). \port*{s00_axi_aclk} and \port*{s00_axis_aclk} are on the 100\,MHz net from \sigfmt{clk_wiz_0/clk_out1}, \port*{s00_axi_aresetn} and \port*{s00_axis_aresetn} on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7342}{7350}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3645}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3713}{3714}). \port*{tx_itrpt} to \sigfmt{sys_concat_intc/In5}, on \texttt{zcu102\_fmcs2} \sigfmt{sys_concat_intc_0/In5} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7192}{7197}). \\
+  LEDs & \port*{tx_itrpt_led} drives \sigfmt{led0} and \port*{tx_end_led} drives \sigfmt{led1} on \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. On \texttt{adrv9361z7035}, \port*{tx_itrpt_led} drives \sigfmt{led3}. They are open on the other boards (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3833}{3862}, \hwsrcr{boards/adrv9361z7035/src/system.bd}{5086}{5091}). \\*
+  Unused & \port*{dma_valid}, \port*{dma_data}, and \port*{dma_ready} reach ports of the \sigfmt{openwifi_ip} hierarchy that nothing outside it connects, or are open on \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. \port*{tx_bb_is_ongoing} also drives \sigfmt{gpio_pmod1_0} on \texttt{zcu102\_fmcs2}. \\
+  \bottomrule
+\end{longtable}
+}
+
+The base address is 0x83C00000 on every Zynq-7000 board and 0xA0060000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7813}{7816}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6628}{6631}). Only seven address bits enter the core, so its 128-byte register map repeats through that window (\cref{sec:txi-regs}).

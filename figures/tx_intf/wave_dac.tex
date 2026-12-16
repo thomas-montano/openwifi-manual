@@ -1,0 +1,15 @@
+% DAC interface, captured from the simulation of tb_txi.v (first frame after
+% reset, so the sample before s0 is 0). r is a cycle with the read pulse.
+% Each aclk cycle is 2 units. The dac_clk rows are drawn at the simulated
+% edge times: dac_clk edges 0.8 ns after the aclk edges r-1 and r+4, and
+% 5.8 ns after r+1 and r+6.
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                  & HLHLHLHLHLHLHLHLHLHL \\
+  cycle                 & 2D{$r{-}1$} 2D{$r$} 2D{$r{+}1$} 2D{$r{+}2$} 2D{$r{+}3$} 2D{$r{+}4$} 2D{$r{+}5$} 2D{$r{+}6$} 2D{$r{+}7$} 2D{$r{+}8$} \\
+  read\_bb\_fifo        & 2L 2H 8L 2H 6L \\
+  iq\_valid\_for\_check & 4L 2H 8L 2H 4L \\
+  iq0\_for\_check       & 4D{0} 10D{$s_0$} 6D{$s_1$} \\
+  dac\_clk              & 0.16L 2.5H 2.5L 2.5H 2.5L 2.5H 2.5L 2.5H 2.34L \\
+  dac\_phase            & 0.16L 5H 5L 5H 4.84L \\
+  dac\_data             & 10.16D{0} 5D{$s_0$} 4.84D{0} \\
+\end{tikztimingtable}

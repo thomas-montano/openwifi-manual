@@ -3,7 +3,7 @@
 \label{app:glossary}
 
 \begin{description}[style=nextline,leftmargin=2.2em,itemsep=2pt]
-  \item[aclk] The main clock of a core. In \sigfmt{openofdm_rx} and \texttt{xpu} it is \sigfmt{s00_axi_aclk}, in \sigfmt{rx_intf} it is \sigfmt{m00_axis_aclk}.
+  \item[aclk] The main clock of a core. In \sigfmt{openofdm_rx} and \texttt{xpu} it is \sigfmt{s00_axi_aclk}, in \sigfmt{rx_intf} it is \sigfmt{m00_axis_aclk}, and in \sigfmt{tx_intf} it is the common net of \sigfmt{s00_axi_aclk} and \sigfmt{s00_axis_aclk}.
   \item[AGC] Automatic gain control, the receive gain that the AD9361 sets by itself. \texttt{xpu} subtracts it from the IQ level to get the signal level.
   \item[A-MPDU] Aggregate MPDU. Several MPDUs in one PSDU, each preceded by a 4-byte delimiter and padded to a 4-byte boundary.
   \item[AXI4-Lite] The register bus between the processor and the cores. Single-beat reads and writes.
@@ -17,9 +17,11 @@
   \item[CBW] Channel bandwidth bit of the HT-SIG: 0 for 20\,MHz, 1 for 40\,MHz.
   \item[CCA] Clear channel assessment, the decision whether the medium is idle.
   \item[CDC] Clock-domain crossing, the transfer of a signal from one clock domain to another through synchronizer registers or an asynchronous FIFO.
+  \item[CDD] Cyclic delay diversity. Both antennas send the same signal, one of them delayed. \sigfmt{tx_intf} delays antenna 1 by one sample, 50\,ns.
   \item[CFO] Carrier frequency offset between transmitter and receiver.
   \item[CPE] Common phase error, the phase rotation shared by all subcarriers of one OFDM symbol.
   \item[CSI] Channel state information. Here the channel estimate $H[k]$ per subcarrier.
+  \item[CTS-to-self] A CTS that a station sends to its own address before a frame, so that other stations set their NAV for the frame.
   \item[CW] Contention window. The random backoff is a number of slots from 0 to CW.
   \item[DCF] Distributed coordination function, the 802.11 channel access by CSMA/CA with random backoff.
   \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8, and the signature 0x4E.
@@ -43,6 +45,7 @@
   \item[LO] Local oscillator. The AD9361 has one for receive (RX LO) and one for transmit (TX LO).
   \item[LTS] Long training sequence, the name the RTL uses for the L-LTF and its symbols.
   \item[MCS] Modulation and coding scheme index of an HT packet.
+  \item[MM2S] Memory-mapped to stream, the AXI DMA channel that reads processor memory into an AXI4-Stream. \sigfmt{tx_intf} receives the frames to send from it.
   \item[MPDU] MAC protocol data unit, one 802.11 frame including its FCS.
   \item[NAV] Network allocation vector, the time for which other stations reserved the channel with their Duration field.
   \item[$N_\mathrm{BPSC}$] Coded bits per subcarrier: 1, 2, 4, or 6 for BPSK, QPSK, 16-QAM, or 64-QAM.
@@ -71,7 +74,7 @@
   \item[tail bits] Six zero bits after the PSDU that return the convolutional encoder to the zero state.
   \item[TID] Traffic identifier, the QoS class of a frame. A Block ACK answers the MPDUs of one TID.
   \item[TSF] Timing synchronization function, the 64-bit microsecond timer of a station.
-  \item[\sigfmt{tx_intf}] The openwifi core that feeds \sigfmt{openofdm_tx} and drives the DAC.
-  \item[XPM] Xilinx parameterized macros, such as \sigfmt{xpm_fifo_sync}, used by the moving average and delay modules.
+  \item[\sigfmt{tx_intf}] The openwifi core that queues the frames of the driver, starts \sigfmt{openofdm_tx}, and sends its samples to the DAC (\cref{ch:tx_intf}).
+  \item[XPM] Xilinx parameterized macros, such as \sigfmt{xpm_fifo_sync}, used for FIFOs, memories, and synchronizers in several cores.
   \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, RSSI (\cref{ch:xpu}).
 \end{description}

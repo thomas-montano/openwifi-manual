@@ -218,8 +218,9 @@ From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{
   Hold in the last cycle & \port*{result_iq_hold} high while \port*{phy_tx_done} is high & The last sample is not transferred and is lost in the reset (\cref{sec:otx-end}). \\
   Start missed under hold & \port*{result_iq_hold} high in every cycle of the start pulse & No preamble and no \port*{phy_tx_done}. \port*{result_iq_valid} follows a FIFO that is never read, so the consumer takes the same samples again and again (\cref{sec:otx-fail}). \\
   Soft reset & \regf{0}{0} written 1 & Output stops at the next edge. Samples already in the \module{tx_intf} FIFO are still sent. No \port*{phy_tx_done}. \\
-  Slow production & FSM2 needs more cycles per symbol than the consumer & The core continues, and the samples arrive late. The \module{tx_intf} FIFO can empty (\cref{sec:otx-budgets}). \\*
-  Too short a PSDU & LENGTH below 5 bytes, or 0 with aggregation & \state{S11_PSDU_DATA} never ends, and the packet does not end (\cref{sec:otx-fsm1}). \\
+  Slow production & FSM2 needs more cycles per symbol than the consumer & The core continues, and the samples arrive late. The \module{tx_intf} FIFO can empty (\cref{sec:otx-budgets}). \\
+  Too short a PSDU & LENGTH below 5 bytes, or 0 with aggregation & \state{S11_PSDU_DATA} never ends, and the packet does not end (\cref{sec:otx-fsm1}). \\*
+  Long packet & 1023 legacy or 1019 HT data symbols or more, long GI & The packet does not end. With fewer symbols above 1019 or 1015, it ends with wrong guard intervals (\cref{sec:otx-limits}). \\
   \bottomrule
 \end{longtable}
 }
@@ -238,10 +239,10 @@ From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{
   Output & Consumer & Assumption \\
   \midrule
   \endhead
-  \port*{result_i}, \port*{result_q}, \port*{result_iq_valid} & \module{tx_intf} & One sample per transfer, written one cycle later into a 512-word FIFO. \module{tx_intf} multiplies by \sigfmt{bb_gain}, 250 from the driver, and keeps bits [22:7], so a sample grows by 250/128 with no saturation (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{95}{96}, \hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{121}, \drvsrc[driver/tx_intf/]{tx_intf.c}{348}). The DAC reads one sample every 5 cycles and sends 0 when the FIFO is empty. A change of the output scale changes the transmit level and the headroom. \\
+  \port*{result_i}, \port*{result_q}, \port*{result_iq_valid} & \module{tx_intf} & One sample per transfer, written one cycle later into a 512-word FIFO. \module{tx_intf} multiplies by \regf[txi]{13}{9:0}, 250 from the driver, and keeps bits [22:7], so a sample grows by 250/128 with no saturation (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{95}{96}, \hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{121}, \drvsrc[driver/tx_intf/]{tx_intf.c}{348}). The DAC reads one sample every 5 cycles and sends 0 when the FIFO is empty. A change of the output scale changes the transmit level and the headroom. \\
   \port*{result_i}, \port*{result_q}, \port*{result_iq_valid} & \module{side_ch} & Captured as transmit IQ, with I in [15:0] and Q in [31:16] of \sigfmt{openofdm_tx_iq0}. \\
   \port*{phy_tx_started} & \module{xpu} & Starts the search for the first IQ sample at the DAC (\hwsrcr{ip/xpu/src/tx_on_detection.v}{118}{124}). Also an interrupt source of \module{tx_intf} (\hwsrc{ip/tx_intf/src/tx_interrupt_selection.v}{31}). \\
-  \port*{phy_tx_done} & \module{xpu} & End of the packet in the baseband. Clears \sig[xpu]{tx_core_is_ongoing}, starts the ACK wait, and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). At that time the \module{tx_intf} FIFO still holds up to 421 samples, about 21\,\textmu s of air time (\cref{sec:otx-end}). \\
+  \port*{phy_tx_done} & \module{xpu} & End of the packet in the baseband. Clears \sig[xpu]{tx_core_is_ongoing}, starts the ACK wait, and ends a response (\hwsrc{ip/xpu/src/tx_on_detection.v}{115}, \hwsrc{ip/xpu/src/tx_control.v}{356}, \hwsrc{ip/xpu/src/tx_control.v}{466}). At that time the \module{tx_intf} FIFO still holds about 420 samples, 21\,\textmu s of air time (\cref{sec:otx-end}, \cref{sec:txi-end}). \\
   \port*{phy_tx_done} & \module{tx_intf} & Returns the frame controller to its wait state for the next trigger, and is an interrupt source (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{660}, \hwsrc{ip/tx_intf/src/tx_interrupt_selection.v}{34}). \\*
   \port*{bram_addr} & \module{tx_intf}, \module{xpu} & Port B of the frame buffer, read latency 1. \module{xpu} selects the word of a response on the same address, also with one registered cycle (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}). A different order or timing of the reads breaks both. \\
   \bottomrule

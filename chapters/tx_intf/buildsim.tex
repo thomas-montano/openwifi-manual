@@ -1,0 +1,183 @@
+% tx_intf: build and simulation
+\section{Build and simulation}
+\label{sec:txi-build}
+
+\subsection{Source tree}
+\label{sec:txi-tree}
+
+Paths are relative to \file{ip/tx_intf} of openwifi-hw. The project uses all twelve RTL files (\hwsrcr{ip/tx_intf/tx_intf.tcl}{233}{247}).
+
+{\small
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \caption{Source tree.}\label{tab:txi-tree}\\
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endhead
+  \file{src/tx_intf.v} & Top level, register fields, interrupt mask, LED toggles, all instances. \\
+  \file{src/tx_intf_s_axi.v} & AXI4-Lite register file. \\
+  \file{src/tx_intf_s_axis.v} & DMA receive controller and the four queue FIFOs, \module{tx_intf_s_axis}. \\
+  \file{src/tx_bit_intf.v} & Frame controller \module{tx_bit_intf}: configuration FIFOs, queue selection, aggregation, PHY header, CTS-to-self, frame buffer, start. \\
+  \file{src/div_int.v}, \file{src/ht_sig_crc_calc.v} & Sequential divider \module{div_int} and HT-SIG CRC \module{ht_sig_crc_calc}. \\
+  \file{src/tx_iq_intf.v}, \file{src/csi_fuzzer.v} & Gain, IQ FIFO, arbitrary IQ, and the fuzzer of \module{tx_iq_intf} and \module{csi_fuzzer}. \\
+  \file{src/dac_intf.v} & DAC interface \module{dac_intf}. \\
+  \file{src/tx_status_fifo.v} & Status FIFOs \module{tx_status_fifo}. \\
+  \file{src/tx_interrupt_selection.v} & Interrupt source multiplexer \module{tx_interrupt_selection}. \\
+  \file{src/edge_to_flip.v} & LED toggle \module{edge_to_flip}. \\
+  \hwfile{ip/tx_intf/tx_intf.tcl} & Standalone project creation and generated include files. \\*
+  \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board macros, board list, and project wrapper. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Generated files}
+\label{sec:txi-generated}
+
+\file{tx_intf.tcl} writes these files into \file{src/} each time it runs. The repository does not track them.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \toprule
+  File & How it is written \\
+  \midrule
+  \endhead
+  \file{tx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/tx_intf/tx_intf.tcl}{57}). One \texttt{\textasciigrave define TX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/tx_intf/tx_intf.tcl}{56}{84}). Every RTL file includes it. \\
+  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100, and \vdef{SMALL_FPGA} when the board has \sigfmt{fpga_size_flag} 0 (\hwsrcr{ip/tx_intf/tx_intf.tcl}{98}{104}). \\
+  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/tx_intf/tx_intf.tcl}{105}). \\*
+  \file{openwifi_hw_git_rev.v}, \file{spi_command.v}, \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Copied into every core except \sigfmt{openofdm_rx} by the board flow, but not included by the \sigfmt{tx_intf} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Standalone project}
+\label{sec:txi-standalone}
+
+\begin{warnbox}
+\file{tx_intf.tcl} appends to \file{src/tx_intf_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete \file{src/tx_intf_pre_def.v} before each run so that an old debug or LED macro does not remain active.
+\end{warnbox}
+
+\leadin
+The script uses paths relative to \file{ip/tx_intf}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
+
+\begin{lstlisting}[style=shell]
+cd ip/tx_intf
+rm -f src/tx_intf_pre_def.v
+../create_vivado_proj.sh $XILINX_DIR tx_intf.tcl zcu102_fmcs2 100 ENABLE_DBG
+\end{lstlisting}
+
+The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passes arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{44}, \hwsrc{ip/create_vivado_proj.sh}{77}). \file{tx_intf.tcl} derives flow names from the running Vivado release (\hwsrc{ip/tx_intf/tx_intf.tcl}{25}). It creates \file{tx_intf/tx_intf.xpr} with \module{tx_intf} as synthesis and simulation top, adds no constraint and no simulation source, and does not run synthesis (\hwsrc{ip/tx_intf/tx_intf.tcl}{263}, \hwsrc{ip/tx_intf/tx_intf.tcl}{305}).
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{tx_intf}.}\label{tab:txi-projargs}\\
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endhead
+  1 & \texttt{XILINX\_DIR} & Required. \\
+  2 & Tcl file & Required: \file{tx_intf.tcl}. \\
+  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/tx_intf/tx_intf.tcl}{42}{46}). It sets the part and \vdef{SMALL_FPGA} through \hwfile{ip/parse_board_name.tcl}. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Sets the 20\,\textmu s count of the CTS-to-self. \\*
+  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define TX\_INTF\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Packaging into an openwifi bitstream}
+\label{sec:txi-package}
+
+\leadin
+The board flow packages \sigfmt{tx_intf} with the other cores. To package it with a debug macro:
+
+\begin{lstlisting}[style=shell]
+cd boards/zed_fmcs2
+../create_ip_repo.sh $XILINX_DIR tx_intf ENABLE_DBG
+\end{lstlisting}
+
+\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/tx_intf_pre_def.v} with the board and one \texttt{\textasciigrave define TX\_INTF\_<DEF>} per argument after \texttt{tx\_intf} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with 100 and \vdef{SMALL_FPGA} for a small board, and copies it, \file{board_def.v}, and the pre-definition file into \file{ip/tx_intf/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{53}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{92}). \hwfile{boards/package_ip_complex.tcl} then sources \file{tx_intf.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:tx_intf:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \hwfile{boards/openwifi.tcl} writes \file{clock_speed.v} again into the packaged copy (\hwsrcr{boards/openwifi.tcl}{20}{28}).
+
+\subsection{Sub-IP}
+\label{sec:txi-subip}
+
+\sigfmt{tx_intf} has no \file{.xci} file and uses no Xilinx IP core. It instantiates XPM macros directly. The project enables \sigfmt{XPM_CDC} and \sigfmt{XPM_MEMORY} (\hwsrc{ip/tx_intf/tx_intf.tcl}{217}).
+
+{\small
+\begin{longtable}{@{}L{0.28}L{0.44}L{0.28}@{}}
+  \caption{XPM macros of \sigfmt{tx_intf}.}\label{tab:txi-xpm}\\
+  \toprule
+  Macro & Configuration & Used by \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Configuration & Used by \\
+  \midrule
+  \endhead
+  \sigfmt{xpm_fifo_sync}, 4 & 8192 or 4096 by 64, FWFT, read latency 0, counts enabled. & Queue FIFOs \\
+  \sigfmt{xpm_fifo_sync}, 4 & 64 by 64, FWFT, read latency 0. & Configuration, registers 4 and 8 \\
+  \sigfmt{xpm_fifo_sync}, 4 & 64 by 32, FWFT, read latency 0. & Configuration, register 17 \\
+  \sigfmt{xpm_fifo_sync}, 1 & 512 by 32, FWFT, read latency 0. & IQ FIFO \\
+  \sigfmt{xpm_fifo_sync}, 4 & 64 by 32, FWFT, read latency 0. & Status FIFOs \\
+  \sigfmt{xpm_memory_tdpram}, 1 & 1024 by 64, block RAM, common clock, read latency 1, write first. & Frame buffer \\*
+  \sigfmt{xpm_cdc_array_single}, 3 & Four destination stages, registered source. Width 1, 2, and 1. & DAC interface \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Resource use and timing slack}
+\label{sec:txi-resources}
+
+No synthesis or implementation results are recorded. The standalone project has no constraint file, so board-level results are also needed to judge the clock-domain crossing to \port{dac_clk}. \todo{Measure resource use and worst negative slack of \sigfmt{tx_intf} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, with the board clock and CDC constraints. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack. The four queue FIFOs are the expected large item: 32 or 64\,KB each.}
+
+\subsection{Testbenches}
+\label{sec:txi-tb}
+
+The repository has no testbench or unit test for \sigfmt{tx_intf}. The standalone project's simulation top is \module{tx_intf} itself, with no stimulus (\hwsrc{ip/tx_intf/tx_intf.tcl}{305}).
+
+\paragraph{Frame, sample, and status checks:} A testbench of the manual simulates the unchanged sources of \sigfmt{tx_intf} and \sigfmt{openofdm_tx} at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12, connected as in the board designs. It applies the register writes of \sigfmt{hw_init} twice, as at probe and start, and the register writes and DMA transfer of \sigfmt{openwifi_tx} for each frame (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}, \drvsrcr{sdr.c}{1382}{1456}). The XPM macros are behavioral models. A model of \module{xpu} drives the slices, a backoff of 300 cycles after \port{high_trigger}, the end of each frame, responses, and retransmissions. \port{tx_bb_is_ongoing} comes from \module{tx_on_detection} of \module{xpu} itself, with its empty parameter list removed for Icarus Verilog. aclk runs at 100\,MHz and \port{dac_clk} at 40\,MHz, with nine phases between them. The FIFO model makes a word visible right after its write edge. A second run with 2 cycles of first-word latency and 1 cycle of count latency gives the same frames and samples, with the FIFO-dependent milestones later by that latency. A build with 8192-word queue FIFOs gives the same results. Header words are compared with a reference written from the standard, frame-buffer words with the DMA words of their queue, FIFO writes with the transfers of \module{openofdm_tx}, and DAC samples with the FIFO reads.
+
+\Needspace{40\baselineskip}% keep the result table together
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \caption[Simulated frame, sample, and status checks]{Simulated frame, sample, and status checks. Cycles as in \cref{sec:txi-timing}.}\label{tab:txi-simcheck}\\
+  \toprule
+  Case & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Case & Result \\
+  \midrule
+  \endhead
+  Legacy and HT frames, 14 to 8000 bytes, and 7 A-MPDUs & Header words as in \cref{tab:txi-sigwords}, equal to the reference, except the L-SIG of MCS 0 with short GI and 926 symbols. PSDU words equal the DMA words of their queue, with no word left over. \\
+  Start & \port{phy_tx_start} in $B+8$ for legacy and $B+47$ for HT, 6 cycles long. The first sample of a response 2 cycles after \port{start_tx_ack}. \\
+  PHY header & 39 cycles in \state{PREP_PHY_HDR} for HT with long and short GI. CRC one cycle after the second division. \\
+  Samples & 105\,588 FIFO writes equal the transfers times 250/128, one cycle later. Every DAC sample equals its FIFO read. Read pulses every 5 cycles. 6 cycles from read pulse to DAC for 9 clock phases. \\
+  First sample & 8 to 12 cycles from \module{openofdm_tx} to \port{dac_data}, 10 to 14 with a first-word latency of 2. \\
+  End & \port{tx_iq_fifo_empty} 2108 or 2109 cycles after \port[otx]{phy_tx_done}. IQ FIFO peak 422, or 423 with count latency 1. \\
+  A-MPDU & 6 subframes with \sigfmt{buf_size} 4 give 4 and 2. A byte limit, a new session, a frame without aggregation, and a waiting frame of queue 0 each end an A-MPDU. \\
+  \reg{15} at 0 with a subframe & Endless frames with stale settings, the subframe is never sent. \\
+  Queue 0 during a retransmission & \port{quit_retrans}, \state{WAIT_TX_COMP} for 5 cycles, the frame of queue 0, then the frame of queue 1. \\
+  FCS strobes, slice lost & No start in a strobe cycle or the 2 after. A lost slice pulses \port{reset_backoff}, and the frame starts after the slice returns. \\
+  Interrupt & Sources 0 to 4 as in \cref{reg:txi-14}, the start source 6 cycles long. \regf{14}{17} silences, \regf{14}{8} unmasks during \port{ack_tx_flag}. \\
+  Status & Entries as in \cref{tab:txi-status}. Empty FIFOs read 0xFFFFFFFF and 0. A second read of register 22 shifts registers 23 to 25 by one entry. \\
+  Antennas & \reg{16} at 1, 2, 19, and 0x20: antenna 0, antenna 1, both with antenna 1 one sample late, and both equal. \\
+  Fuzzer & Tap delays 2 and 3 samples, gains over 128, rotation by $j$. \\
+  Arbitrary IQ & Two batches written through \reg{1} reach the DAC in order after each rising edge of \regf{7}{1}. \\
+  DMA gaps & A TVALID gap of 1 cycle before the last beat works. A gap of 2 cycles writes two configuration entries for the frame. \\
+  Configuration overflow & 66 frames held in queue 3: 64 entries, 64 frames sent, the words of 2 frames left. \\
+  Frame buffer limit & HT frames of 1022, 1023, and 1024 words and an A-MPDU of 1052 words at MCS 7, with the results of \cref{sec:txi-fb-wrap}. \\
+  CTS-to-self & CTS words as in \cref{sec:txi-stage-cts}, a second start after 1024 cycles that sends the CTS again at 54\,Mb/s, the protected frame from word 0 with 15 of its 25 words, \sigfmt{pkt_cnt} 0, and the next frame built from the 10 words left. \\*
+  Registers 21, 26 & Undriven bits read as high impedance. \\
+  \bottomrule
+\end{longtable}
+}
+
+The testbench, its models, and its event logs are not part of the repository. \todo{Simulation of \sigfmt{tx_intf} with the XPM simulation models of Vivado in place of the behavioral models, to confirm the FIFO-dependent milestones of \cref{sec:txi-timing}, the peak of the IQ FIFO, and which frames lose their last sample. Run the same stimulus in XSim with Vivado 2022.2.}

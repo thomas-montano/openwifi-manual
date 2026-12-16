@@ -24,7 +24,7 @@ Paths are relative to \file{ip/rx_intf} of openwifi-hw.
   \file{src/gpio_status_rf_to_bb.v}, \file{src/mv_avg_dual_ch.v} & AGC asynchronous FIFO and moving average. \\
   \file{src/byte_to_word_fcs_sn_insert.v} & Frame byte packing and final-byte replacement. \\
   \file{src/rx_intf_pl_to_m_axis.v}, \file{src/rx_intf_m_axis.v} & Metadata and filter controller, AXI4-Stream master, and DMA FIFO. \\
-  \file{src/edge_to_flip.v} & FCS LED toggle. \\
+  \file{src/edge_to_flip.v} & FCS LED toggle \module{edge_to_flip}. \\
   \file{src/mv_avg.v} & Not instantiated and not in the project source list. Only the dual-channel helper is used (\hwsrcr{ip/rx_intf/rx_intf.tcl}{234}{245}). \\
   \hwfile{ip/rx_intf/rx_intf.tcl} & Standalone project creation and generated include files. \\
   \file{unit_test/adc_intf/} & ADC-interface unit test and project script (\cref{sec:rxi-tb}). \\*

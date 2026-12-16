@@ -44,6 +44,7 @@
 \IPCore{xpu}{xpu}
 \IPCore{rx_intf}{rxi}
 \IPCore{openofdm_tx}{otx}
+\IPCore{tx_intf}{txi}
 
 % \SharedModule{<module>}{<cores>}: a helper module whose source file is the
 % same, byte for byte, in each core of the comma list <cores>. Each core
@@ -57,6 +58,7 @@
 \newcommand*{\SharedModule}[2]{\g@addto@macro\owsharedmodules{\owsharedentries{#1}{#2}}}
 \makeatother
 \SharedModule{dpram}{openofdm_rx,openofdm_tx}
+\SharedModule{edge_to_flip}{rx_intf,tx_intf,xpu}
 \SharedModule{fifo_sample_delay}{openofdm_rx,xpu}
 \SharedModule{mv_avg}{openofdm_rx,xpu}
 \SharedModule{mv_avg_dual_ch}{openofdm_rx,rx_intf,xpu}
@@ -569,7 +571,7 @@
       Repository and role & Commit \\
       \midrule
       \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
-      \texttt{open-sdr/openwifi-hw}: the \texttt{rx\_intf} and \texttt{xpu} IPs and board designs & {\footnotesize\texttt{\HwCommit}} \\
+      \texttt{open-sdr/openwifi-hw}: the other IP cores and the board designs & {\footnotesize\texttt{\HwCommit}} \\
       \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
     \end{tabular*}
@@ -618,7 +620,7 @@
 \include{chapters/backmatter/revisions}
 
 % How to read the index (see \owix).
-\indexprologue{\small Each line names an entry and the core it belongs to. A bold page number marks the definition: the port table row, the state table row or the register map entry. A port appears at its definition and where the text states a fact about it, not on every page that names it.\par}
+\indexprologue{\small Each line names an entry and the core it belongs to. A bold page number marks the definition: the port table row, the state table row, or the register map entry. A port appears at its definition and where the text states a fact about it, not on every page that names it.\par}
 \printindex
 
 \end{document}

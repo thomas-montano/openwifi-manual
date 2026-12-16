@@ -1,0 +1,535 @@
+% tx_intf: register map
+\section{Register map}
+\label{sec:txi-regs}
+
+The register file is \hwfile{ip/tx_intf/src/tx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{140}{141}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{298}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64\,KB board window.
+
+Writable registers reset to 0 on \port{s00_axi_aresetn} and read back what was written, with byte strobes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{300}{325}). Registers 21 to 26 copy their inputs every cycle and ignore writes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{753}{785}). A read of register 22, 23, 24, or 25 also pops a status FIFO (\cref{reg:txi-22}). Slots 3, 18 to 20, and 27 to 31 are in comments, so they ignore writes and read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}).
+
+\begin{warnbox}
+Reset values give no transmission. \regf{2}{3} at 0 starts no queued frame, and \reg{13} at 0 sends zeros. \reg{15} at 0 allows no A-MPDU subframe (\cref{reg:txi-15}). A system without the openwifi driver needs the values of \cref{sec:txi-init}.
+\end{warnbox}
+
+\leadin
+\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,tx\_intf} (\drvsrc[driver/tx_intf/]{tx_intf.c}{223}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{tx\_intf} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{61}, \drvsrcr{sdrctl_intf.c}{292}{293}).
+
+\begin{lstlisting}[style=shell]
+# read the configuration FIFO counts of the four queues (register 26)
+./sdrctl dev sdr0 get reg tx_intf 26
+# set the baseband gain (register 13)
+./sdrctl dev sdr0 set reg tx_intf 13 250
+\end{lstlisting}
+
+A read of registers 22 to 25 with \texttt{sdrctl} pops a status entry that the driver then does not see.
+
+\subsection{Register summary}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.12}L{0.31}L{0.09}L{0.39}@{}}
+  \caption[Register summary]{Register summary. Driver macros are from \drvsrcr{hw_def.h}{38}{60}, without the prefix \sigfmt{TX_INTF_REG_}.}\label{tab:txi-regsummary}\\
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endhead
+  0 & 0x00 & \sigfmt{MULTI_RST} & RW & Submodule resets (\cref{reg:txi-0}) \\
+  1 & 0x04 & \sigfmt{ARBITRARY_IQ} & RW & Arbitrary IQ sample (\cref{reg:txi-1}) \\
+  2 & 0x08 & \sigfmt{WIFI_TX_MODE} & RW & Start enable and threshold (\cref{reg:txi-2}) \\
+  3 & 0x0C & & & Not implemented \\
+  4 & 0x10 & \sigfmt{CTS_TOSELF_CONFIG} & RW & CTS-to-self of the next frame (\cref{reg:txi-4}) \\
+  5 & 0x14 & \sigfmt{CSI_FUZZER} & RW & Fuzzer taps (\cref{reg:txi-5}) \\
+  6 & 0x18 & \sigfmt{CTS_TOSELF_WAIT_SIFS_TOP} & RW & SIFS after a CTS-to-self (\cref{reg:txi-6}) \\
+  7 & 0x1C & \sigfmt{ARBITRARY_IQ_CTL} & RW & Arbitrary IQ mode and trigger (\cref{reg:txi-1}) \\
+  8 & 0x20 & \sigfmt{TX_CONFIG} & RW & Settings of the next frame (\cref{reg:txi-8}) \\
+  9 & 0x24 & \sigfmt{NUM_DMA_SYMBOL_TO_PS} & RW & Stored, no load (\cref{reg:txi-9}) \\
+  10 & 0x28 & \sigfmt{CFG_DATA_TO_ANT} & RW & Debug read block (\cref{reg:txi-10}) \\
+  11 & 0x2C & \sigfmt{S_AXIS_FIFO_TH} & RW & Queue FIFO threshold (\cref{reg:txi-11}) \\
+  12 & 0x30 & \sigfmt{TX_HOLD_THRESHOLD} & RW & IQ FIFO hold threshold (\cref{reg:txi-12}) \\
+  13 & 0x34 & \sigfmt{BB_GAIN} & RW & Baseband gain (\cref{reg:txi-13}) \\
+  14 & 0x38 & \sigfmt{INTERRUPT_SEL} & RW & Interrupt source and mask (\cref{reg:txi-14}) \\
+  15 & 0x3C & \sigfmt{AMPDU_ACTION_CONFIG} & RW & A-MPDU limits (\cref{reg:txi-15}) \\
+  16 & 0x40 & \sigfmt{ANT_SEL} & RW & Antennas and CDD (\cref{reg:txi-16}) \\
+  17 & 0x44 & \sigfmt{PHY_HDR_CONFIG} & RW & PHY header of the next frame (\cref{reg:txi-17}) \\
+  18--20 & 0x48--0x50 & & & Not implemented \\
+  21 & 0x54 & \sigfmt{S_AXIS_FIFO_NO_ROOM} & RO & Queue FIFO above threshold (\cref{reg:txi-21}) \\
+  22--25 & 0x58--0x64 & \sigfmt{PKT_INFO1} to \sigfmt{PKT_INFO4} & RO, pop & Transmit status FIFO (\cref{reg:txi-22}) \\
+  26 & 0x68 & \sigfmt{QUEUE_FIFO_DATA_COUNT} & RO & Configuration FIFO counts (\cref{reg:txi-21}) \\*
+  27--31 & 0x6C--0x7C & & & Not implemented \\
+  \bottomrule
+\end{longtable}
+}
+
+Unlisted bits are stored and read back. They have no effect. \Cref{sec:txi-addreg} lists the free slots for new registers.
+
+% ------------------------------------------------------------------ reg 0
+\subsection{Register 0 (0x00): submodule resets}
+\regdef{0}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[2] & \module{tx_intf_s_axis} reset (\hwsrc{ip/tx_intf/src/tx_intf.v}{418}) & 0 & 1 clears the DMA receive controller and the four queue FIFOs. \\
+  {}[3] & \module{tx_iq_intf} reset (\hwsrc{ip/tx_intf/src/tx_intf.v}{529}) & 0 & 1 clears the IQ FIFO, gain registers, arbitrary-IQ state, and fuzzer. \\
+  {}[5] & \module{dac_intf} read-pulse reset (\hwsrc{ip/tx_intf/src/tx_intf.v}{309}) & 0 & 1 clears the two read-pulse registers. The read pulse then follows the synchronized DAC phase and lasts 2 or 3 cycles. \\
+  {}[6] & \module{tx_bit_intf} reset (\hwsrc{ip/tx_intf/src/tx_intf.v}{460}) & 0 & 1 clears the frame controller and the configuration FIFOs. \\*
+  {}[7] & \module{tx_status_fifo} reset (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}) & 0 & 1 clears the status FIFOs. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times, and 0 eight times, then 0, and at the end 0x434 and 0 (\drvsrcr[driver/tx_intf/]{tx_intf.c}{239}{244}, \drvsrc[driver/tx_intf/]{tx_intf.c}{313}, \drvsrcr[driver/tx_intf/]{tx_intf.c}{354}{355}). 0x434 pulses the queue FIFO and read-pulse resets. Its bits 4 and 10 have no load.
+
+% ------------------------------------------------------------------ reg 1, 7
+\subsection{Registers 1 and 7 (0x04, 0x1C): arbitrary IQ}
+\regdef{1}\regdef{7}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{1} [31:0] & IQ FIFO input (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}) & 0 & One sample, I in [15:0] and Q in [31:16]. Each write puts it into the IQ FIFO one cycle after the write, unscaled, while \regf{7}{0} is 1 (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{82}, \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{96}). \\
+  \reg{7} [0] & \sig{tx_arbitrary_iq_mode} (\hwsrc{ip/tx_intf/src/tx_intf.v}{553}) & 0 & 1 connects \reg{1} to the FIFO input in place of \module{openofdm_tx}, and holds the FIFO output at 0 until the trigger. \\*
+  \reg{7} [1] & \sig{tx_arbitrary_iq_tx_trigger} (\hwsrc{ip/tx_intf/src/tx_intf.v}{554}) & 0 & A rising edge starts the playback of the FIFO at 20\,Msps. It stops when the FIFO is empty (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{99}{108}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The FIFO holds 512 samples. In the simulation the samples written through \reg{1} reach \port{dac_data} in the order written, one every 5 cycles, and a second batch after a new rising edge of \regf{7}{1} as well.
+
+\paragraph{Driver use:} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 2
+\subsection{Register 2 (0x08): start enable and threshold}
+\regdef{2}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[3] & \sig{auto_start_mode} (\hwsrc{ip/tx_intf/src/tx_intf.v}{254}) & 0 & 0 holds \port{phy_tx_start} at 0 for every frame, responses and retransmissions included (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{242}). \\*
+  {}[13:4] & \sig{num_dma_symbol_th} (\hwsrc{ip/tx_intf/src/tx_intf.v}{255}) & 0 & Frame-buffer write address at which a queued frame starts. 0 starts no queued frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The start fires when the write address equals the threshold, not when it passes it. A queued frame writes addresses 0, then 1 for HT, then 2 to the word count plus 1, and the address then rests at the word count plus 2. A threshold above that, or a threshold of 1 for a legacy frame, never starts the frame, and the controller waits in \state{DO_TX} until a reset. A CTS-to-self counts the address up to 2000, so the start fires for the CTS and again 1024 cycles later (\cref{sec:txi-stage-cts}).
+
+\paragraph{Driver use:} 0x28, start enabled with threshold 2 (\drvsrc[driver/tx_intf/]{tx_intf.c}{353}). The frame then starts in the cycle after word 2 is written.
+
+% ------------------------------------------------------------------ reg 4
+\subsection{Register 4 (0x10): CTS-to-self of the next frame}
+\regdef{4}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[3:0] & \sig{rate_signal_value} & 0 & RATE of the frame, used for the CTS when bit 30 is 1 (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{217}). \\
+  {}[7:4] & \sig{cts_rate_signal_value} & 0 & RATE code of the CTS, as in \cref{tab:txi-rates}. \\
+  {}[23:8] & \sig{cts_duration} & 0 & Duration field of the CTS in microseconds. \\
+  {}[30] & \sig{use_cts_traffice_rate} & 0 & 1 sends the CTS at the RATE of bits [3:0]. \\*
+  {}[31] & \sig{use_cts_protect} & 0 & 1 sends a CTS-to-self before the frame (\cref{sec:txi-stage-cts}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The register is stored per frame, in bits [63:32] of the configuration entry of its queue (\cref{sec:txi-stage-cfg}).
+
+\begin{warnbox}
+Do not set \regf{4}{31}. The frame after the CTS goes out without its PHY header and with the word count of the frame before it, and every later frame of its queue gets wrong data (\cref{sec:txi-stage-cts}).
+\end{warnbox}
+
+\paragraph{Driver use:} 0 for a frame without CTS protection, written before each frame (\drvsrc{sdr.c}{1447}). When mac80211 asks for CTS protection, the driver sets bit 31, the CTS duration of mac80211, and the RATE codes of the CTS and of the frame, with bit 30 at 0 (\drvsrcr{sdr.c}{1186}{1188}, \drvsrcr{sdr.c}{1382}{1386}). Bits [3:0] then hold the MCS for an HT frame, not a RATE code.
+
+% ------------------------------------------------------------------ reg 5
+\subsection{Register 5 (0x14): CSI fuzzer}
+\regdef{5}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[6:0] & \sig{bb_gain1} (\hwsrc{ip/tx_intf/src/tx_intf.v}{543}) & 0 & Signed gain $g_1$ of tap 1, in units of 1/128. \\
+  {}[9] & \sig{bb_gain1_rot90_flag} & 0 & 1 multiplies tap 1 by $j$. \\
+  {}[16:10] & \sig{bb_gain2} & 0 & Signed gain $g_2$ of tap 2. \\*
+  {}[19] & \sig{bb_gain2_rot90_flag} & 0 & 1 multiplies tap 2 by $j$. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Tap 1 acts on the sample 2 positions earlier and tap 2 on the sample 3 positions earlier (\cref{sec:txi-stage-fuzz}).
+
+\paragraph{Driver use:} 0, which turns the fuzzer off (\drvsrc[driver/tx_intf/]{tx_intf.c}{314}).
+
+% ------------------------------------------------------------------ reg 6
+\subsection{Register 6 (0x18): SIFS after a CTS-to-self}
+\regdef{6}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[13:0] & SIFS when \port{band} is 1 (\hwsrc{ip/tx_intf/src/tx_intf.v}{252}) & 0 & Wait in 0.1\,\textmu s units, multiplied by \vdef{COUNT_SCALE}. \state{WAIT_SIFS} lasts the scaled value plus 1 cycle (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{498}{504}). \\*
+  {}[29:16] & SIFS for every other \port{band} & 0 & Same. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 0x00A000A0, 160 in both fields, 16\,\textmu s (\drvsrc[driver/tx_intf/]{tx_intf.c}{315}).
+
+% ------------------------------------------------------------------ reg 8
+\subsection{Register 8 (0x20): settings of the next frame}
+\regdef{8}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[12:0] & Beat count of the DMA receive controller (\hwsrc{ip/tx_intf/src/tx_intf.v}{424}) & 0 & Number of 64-bit beats of the DMA transfer. The controller ends the transfer after this count or at TLAST (\cref{sec:txi-stage-dma}). \\
+  {}[13] & \port{tx_pkt_need_ack} & 0 & The frame needs an ACK. \\
+  {}[17:14] & \port{tx_pkt_retrans_limit} & 0 & Retry limit for \module{xpu}. \\
+  {}[19:18] & Queue (\hwsrc{ip/tx_intf/src/tx_intf.v}{428}) & 0 & Queue FIFO of the DMA words and of the configuration entry. \\
+  {}[25:20] & \sig{bd_wr_idx} & 0 & Buffer descriptor index, returned in \regf{22}{10:5}. \\*
+  {}[27:26] & \sig{linux_prio} & 0 & Linux priority, returned in \regf{22}{18:17}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Bits [31:0] are stored per frame in the configuration entry of the queue. Bits [12:0] and [19:18] act during the DMA transfer itself.
+
+\paragraph{Driver use:} Written before each frame with the DMA word count, ACK flag, retry limit minus 1, queue, descriptor index, and priority (\drvsrc{sdr.c}{1378}, \drvsrc{sdr.c}{1388}, \drvsrc{sdr.c}{1448}). \sigfmt{hw_init} does not write it.
+
+% ------------------------------------------------------------------ reg 9
+\subsection{Register 9 (0x24): stored value without a load}
+\regdef{9}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[31:0] & none & 0 & Stored and read back. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 8, the \sigfmt{hw_init} argument (\drvsrc[driver/tx_intf/]{tx_intf.c}{320}).
+
+% ------------------------------------------------------------------ reg 10
+\subsection{Register 10 (0x28): debug read block}
+\regdef{10}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & Queue FIFO read, inverted (\hwsrc{ip/tx_intf/src/tx_intf.v}{437}) & 0 & 1 stops the reads of the queue FIFOs. The frame controller still writes the frame buffer, so the frame repeats the head word, and the DMA words stay for the next frame. \\*
+  {}[1] & \sig{data_valid_from_acc}, inverted (\hwsrc{ip/tx_intf/src/tx_intf.v}{312}) & 0 & No effect. \module{dac_intf} does not use the input. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 0 (\drvsrc[driver/tx_intf/]{tx_intf.c}{321}).
+
+% ------------------------------------------------------------------ reg 11
+\subsection{Register 11 (0x2C): queue FIFO threshold}
+\regdef{11}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[12:0] or [13:0] & Comparison of \reg{21} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{257}{260}) & 0 & Word count of a queue FIFO above which its bit of \reg{21} is 1. 13 bits with \vdef{SMALL_FPGA}, 14 bits without. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 3676, that is $4096 - 2 \cdot 210$, on small FPGAs and 7772, $8192 - 2 \cdot 210$, on large ones (\drvsrcr[driver/tx_intf/]{tx_intf.c}{246}{251}). The driver treats the model in the device tree as large when it names \texttt{ZCU102}, \texttt{Z7035}, or \texttt{ZC706} (\drvsrcr{sdr.c}{2284}{2293}). The probe of the module itself uses the small value (\drvsrc[driver/tx_intf/]{tx_intf.c}{454}).
+
+% ------------------------------------------------------------------ reg 12
+\subsection{Register 12 (0x30): IQ FIFO hold threshold}
+\regdef{12}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[9:0] & \port{tx_hold} (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{85}) & 0 & \port{tx_hold} is 1 while the IQ FIFO holds more samples than this value. The FIFO has 512 entries. The FIFO write follows a transfer by one cycle and the count follows the write, so the FIFO can pass the threshold by a few samples. The simulation peaks at 422 with 420, and at 423 with one cycle of count latency in the FIFO model. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 420 (\drvsrc[driver/tx_intf/]{tx_intf.c}{322}). The FIFO then holds 21\,\textmu s of samples, which \module{openofdm_tx} fills ahead of the DAC (\cref{sec:txi-end}).
+
+% ------------------------------------------------------------------ reg 13
+\subsection{Register 13 (0x34): baseband gain}
+\regdef{13}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[9:0] & \sig{bb_gain} (\hwsrc{ip/tx_intf/src/tx_intf.v}{542}) & 0 & Signed gain $g$. Each I and Q of \module{openofdm_tx} becomes $\lfloor x\,g/128 \rfloor$, kept to 16 bits without saturation (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}, \hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{118}{119}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 250, a gain of 1.95 (\drvsrc[driver/tx_intf/]{tx_intf.c}{348}). The largest output magnitude of \module{openofdm_tx} in the simulations of \cref{sec:otx-tb}, 13312, becomes 26000, inside the 16-bit range.
+
+% ------------------------------------------------------------------ reg 14
+\subsection{Register 14 (0x38): interrupt source and mask}
+\regdef{14}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[2:0] & Source (\hwsrcr{ip/tx_intf/src/tx_interrupt_selection.v}{21}{43}) & 0 & 0: \port{s00_axis_tlast}. 1: \port{phy_tx_start}, 6 cycles. 2: \port{tx_start_from_acc}. 3: \port{tx_end_from_acc}. 4: \port{tx_try_complete}. 5 to 7: none. \\
+  {}[8] & Mask select & 0 & 0 masks the source while \port{ack_tx_flag} is high. 1 passes it (\hwsrc{ip/tx_intf/src/tx_intf.v}{264}). \\*
+  {}[17] & Disable & 0 & 1 holds \port{tx_itrpt} at 0. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 0x4, the end of each frame from \module{xpu}, masked during responses, while the interface runs. 0x30004 while it is stopped or being set up (\drvsrcr[driver/tx_intf/]{tx_intf.c}{323}{324}, \drvsrc{sdr.c}{1656}, \drvsrc{sdr.c}{1721}, \drvsrc{sdr.c}{1772}). Bit 16 has no load. The simulation confirms the length of each source and the mask.
+
+% ------------------------------------------------------------------ reg 15
+\subsection{Register 15 (0x3C): A-MPDU limits}
+\regdef{15}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[15:0] & \sig{max_tx_bytes} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{235}) & 0 & Largest sum of subframe lengths in one A-MPDU. \\
+  {}[21:16] & \sig{buf_size} & 0 & Largest number of subframes in one A-MPDU. \\*
+  {}[24:22] & \sig{ampdu_density} & 0 & Decoded, no load. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+With \sig{buf_size} 0, the reset value, a subframe never joins an A-MPDU. The controller sends frames built from the stored settings of an earlier subframe, again and again, and never the subframe itself. The simulation shows this loop (\cref{sec:txi-stage-aggr}).
+
+\paragraph{Driver use:} Written when mac80211 makes a Block ACK session operational: \sigfmt{buf_size} 4, \sigfmt{max_tx_bytes} $2^{13+f}-1$ with the A-MPDU length exponent $f$ of the peer, and its density in bits [26:24], where the RTL does not read it (\drvsrcr{sdr.c}{2148}{2153}).
+
+% ------------------------------------------------------------------ reg 16
+\subsection{Register 16 (0x40): antennas}
+\regdef{16}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[1] & \sig{ant_flag}, synchronized to \port{dac_clk} (\hwsrc{ip/tx_intf/src/tx_intf.v}{305}) & 0 & With bits [5:4] at 00: 0 sends on antenna 0, lanes [31:0], and 1 on antenna 1, lanes [63:32]. The other lanes are 0. \\*
+  {}[5:4] & \sig{simple_cdd_flag}, synchronized (\hwsrc{ip/tx_intf/src/tx_intf.v}{306}) & 0 & 01: antenna 0 the sample, antenna 1 the sample before it. 1x: both antennas the same sample. 00: bit 1 selects one antenna (\hwsrcr{ip/tx_intf/src/dac_intf.v}{60}{61}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} The transmit antenna mask of mac80211: 1 writes 1, 2 writes 2, and 3 writes 19, so both antennas send with a delay of one sample, 50\,ns, on antenna 1 (\drvsrc{sdr.c}{1519}, \drvsrc{sdr.c}{1550}). The driver reads the value back and fails when it differs (\drvsrcr{sdr.c}{1551}{1554}). \sigfmt{hw_init} does not write it (\drvsrcr[driver/tx_intf/]{tx_intf.c}{350}{351}). The simulation confirms the lanes for 1, 2, 19, and 0x20.
+
+% ------------------------------------------------------------------ reg 17
+\subsection{Register 17 (0x44): PHY header of the next frame}
+\regdef{17}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[12:0] & \sig{len_psdu} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{223}) & 0 & Bytes of the frame without FCS, or of the A-MPDU subframe with its delimiter, CRC, and padding. \\
+  {}[13] & \sig{use_ht_aggr} & 0 & The frame is an A-MPDU subframe. \\
+  {}[14] & \sig{use_short_gi} & 0 & Short GI for an HT frame. \\
+  {}[15] & \sig{use_ht_rate} & 0 & HT-mixed frame. \\
+  {}[19:16] & \sig{rate_hw_value} & 0 & Legacy rate index of \cref{tab:txi-rates}, or the MCS 0 to 7 of an HT frame. \\*
+  {}[20] & \sig{ht_aggr_start} & 0 & The subframe begins a new A-MPDU. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The register is stored per frame in the configuration FIFO of the queue, next to registers 4 and 8.
+
+\paragraph{Driver use:} Written before each frame (\drvsrc{sdr.c}{1387}, \drvsrc{sdr.c}{1449}). The rate index is the \sigfmt{hw_value} of the mac80211 rate, or the override of the driver register \sigfmt{DRV_TX_REG_IDX_RATE} for data frames (\drvsrcr{sdr.c}{1150}{1162}). An A-MPDU subframe at MCS 0 is sent at MCS 1 (\drvsrcr{sdr.c}{1165}{1166}). The subframe length is a multiple of 8, because the driver adds an empty delimiter when the padding to 4 bytes leaves 4 bytes to the next word (\drvsrcr{sdr.c}{1348}{1354}).
+
+% ------------------------------------------------------------------ reg 21, 26
+\subsection{Registers 21 and 26 (0x54, 0x68): queue occupancy}
+\regdef{21}\regdef{26}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{21} [3:0] & Queue FIFO counts (\hwsrcr{ip/tx_intf/src/tx_intf.v}{257}{260}) & 0 & Bit $q$ is 1 while queue FIFO $q$ holds more words than \reg{11}. \\
+  \reg{21} [31] & Constant (\hwsrc{ip/tx_intf/src/tx_intf.v}{275}) & 0 & 0. \\
+  \reg{21} [30:4] & none & 0 & Undriven. \\
+  \reg{26} [6:0], [14:8], [22:16], [30:24] & Configuration FIFO counts (\hwsrcr{ip/tx_intf/src/tx_intf.v}{268}{271}) & 0 & Frames waiting in queues 0, 1, 2, and 3, 0 to 64. \\*
+  \reg{26} [7], [15], [23], [31] & none & 0 & Undriven. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The simulation reads the undriven bits as high impedance. The counts of \reg{26} rise with each configuration write and stop at 64. \todo{The value of the undriven bits of registers 21 and 26 on a board. The RTL leaves \regf{21}{30:4} and bits 7, 15, 23, and 31 of \reg{26} without a driver (\hwsrcr{ip/tx_intf/src/tx_intf.v}{257}{275}). The driver masks each count of \reg{26} with 0xFF, which includes the undriven bit (\drvsrc{sdr.c}{723}). Read both registers with \texttt{sdrctl} on a board and check the synthesis warnings of the packaged core.}
+
+\paragraph{Driver use:} Read before each frame and in the interrupt handler. The driver stops the Linux queue of a frame when its bit of \reg{21} is 1 or when 6 or fewer of the 64 entries of its configuration FIFO are free. It wakes the queue when the bit is 0 and at least 6 entries are free (\drvsrcr{sdr.c}{1404}{1418}, \drvsrcr{sdr.c}{716}{748}, \drvsrcr{sdr.h}{131}{135}).
+
+% ------------------------------------------------------------------ reg 22-25
+\subsection{Registers 22 to 25 (0x58 to 0x64): transmit status}
+\regdef{22}\regdef{23}\regdef{24}\regdef{25}
+
+Each register is the output of its own 64-entry status FIFO. \port{tx_try_complete} writes one entry into all four one cycle later, and a read of a register pops only its own FIFO (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{94}{267}). An empty FIFO reads 0xFFFFFFFF in register 22 and 0 in the others (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{60}{63}).
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.09}L{0.50}@{}}
+  \caption[Transmit status entry]{Transmit status entry (\hwsrc{ip/tx_intf/src/tx_status_fifo.v}{128}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{172}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{216}, \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{260}).}\label{tab:txi-status}\\
+  \toprule
+  Bits & Source & Empty & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Bits & Source & Empty & Description \\
+  \midrule
+  \endhead
+  \reg{22} [3:0] & \port{tx_status}[3:0] & 1s & Retries of the frame. \\
+  \reg{22} [10:5] & \sig{bd_wr_idx} & 1s & \regf{8}{25:20} of the frame. For an A-MPDU, of its last subframe. \\
+  \reg{22} [16:15] & \sig{tx_queue_idx} & 1s & Queue of the frame. \\
+  \reg{22} [18:17] & \sig{linux_prio} & 1s & \regf{8}{27:26} of the frame. \\
+  \reg{22} [27:19] & \port{num_slot_random}[8:0] & 1s & Random slots of the last backoff. \\
+  \reg{22} [31:28] & \port{cw} plus \port{num_slot_random}[9] & 1s & Contention window exponent. A value above 10 marks bit 9 of the slots. \\
+  \reg{22} [4], [14:11] & & 1s & 0. \\
+  \reg{23} [5:0] & \sig{pkt_cnt} & 0 & Subframes in the A-MPDU, 1 for a single frame, 0 after a CTS-to-self. \\
+  \reg{23} [17:6] & \port{tx_status}[15:4] & 0 & Starting sequence number of the Block ACK. \\
+  \reg{24} [31:0] & \port{tx_status}[47:16] & 0 & Block ACK bitmap, bits 0 to 31. Bit 0 is 1 for an acknowledged single frame. \\*
+  \reg{25} [31:0] & \port{tx_status}[79:48] & 0 & Block ACK bitmap, bits 32 to 63. \\
+  \bottomrule
+\end{longtable}
+}
+
+\begin{warnbox}
+Read registers 22, 23, 24, and 25 once each for every entry. A missing read leaves the other FIFOs one entry ahead, so later entries mix two frames. The simulation shows it after a second read of register 22.
+\end{warnbox}
+
+\paragraph{Driver use:} The transmit interrupt reads all four registers in a loop until register 22 reads 0xFFFFFFFF (\drvsrcr{sdr.c}{695}{715}). It reads registers 23 to 25 before it tests register 22. An entry written between the read of register 22 and the read of register 23 therefore loses its parts in registers 23 to 25, and the FIFOs drift apart. It restores bit 9 of the slots when the stored exponent is above 10, and completes the \sigfmt{pkt_cnt} descriptors that end at the returned index (\drvsrcr{sdr.c}{708}{711}, \drvsrcr{sdr.c}{755}{758}).
+
+% ------------------------------------------------------------------ init
+\subsection{Initialization sequence}
+\label{sec:txi-init}
+
+\sigfmt{hw_init} writes the following values, in this order (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}). It runs at probe of the module, at probe of the driver, and whenever the interface starts (\drvsrc[driver/tx_intf/]{tx_intf.c}{454}, \drvsrc{sdr.c}{2478}, \drvsrc{sdr.c}{1646}). The mode argument only selects values of a mixer and an antenna that are never written. The loopback mode skips steps 5 to 14.
+
+\Needspace{24\baselineskip}% keep the initialization table together
+{\small
+\begin{longtable}{@{}L{0.07}L{0.18}L{0.22}L{0.32}L{0.21}@{}}
+  \caption{Initialization sequence of the driver.}\label{tab:txi-init}\\
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endhead
+  1 to 3 & \reg{0} & 0 eight times, 0xFFFFFFFF 32 times, 0 eight times & Pulses every submodule reset. & \drvsrcr[driver/tx_intf/]{tx_intf.c}{239}{244} \\
+  4 & \reg{11} & 3676 or 7772 & Queue FIFO threshold. & \drvsrcr[driver/tx_intf/]{tx_intf.c}{246}{251} \\
+  5 & \reg{0} & 0 & No change. & \drvsrc[driver/tx_intf/]{tx_intf.c}{313} \\
+  6 & \reg{5} & 0 & Fuzzer off. & \drvsrc[driver/tx_intf/]{tx_intf.c}{314} \\
+  7 & \reg{6} & 0x00A000A0 & SIFS after a CTS-to-self, 16\,\textmu s. & \drvsrc[driver/tx_intf/]{tx_intf.c}{315} \\
+  8 & \reg{9} & 8 & No effect. & \drvsrc[driver/tx_intf/]{tx_intf.c}{320} \\
+  9 & \reg{10} & 0 & Queue FIFO reads enabled. & \drvsrc[driver/tx_intf/]{tx_intf.c}{321} \\
+  10 & \reg{12} & 420 & Hold threshold. & \drvsrc[driver/tx_intf/]{tx_intf.c}{322} \\
+  11 & \reg{14} & 0x4, then 0x30004 & Interrupt source 4, then off. & \drvsrcr[driver/tx_intf/]{tx_intf.c}{323}{324} \\
+  12 & \reg{13} & 250 & Gain 1.95. & \drvsrc[driver/tx_intf/]{tx_intf.c}{348} \\
+  13 & \reg{2} & 0x28 & Start enabled at word 2. & \drvsrc[driver/tx_intf/]{tx_intf.c}{353} \\*
+  14 & \reg{0} & 0x434, then 0 & Pulses the queue FIFO and read-pulse resets. & \drvsrcr[driver/tx_intf/]{tx_intf.c}{354}{355} \\
+  \bottomrule
+\end{longtable}
+}
+
+\file{sdr.c} keeps the interrupt off while it sets up DMA and the rings, then writes \reg{14}=0x4, and writes 0x30004 again when the interface stops (\drvsrc{sdr.c}{1656}, \drvsrc{sdr.c}{1721}, \drvsrc{sdr.c}{1772}). \reg{15} is written when a Block ACK session becomes operational, \reg{16} when mac80211 sets the antennas, and registers 4, 8, and 17 before each frame.
+
+% ------------------------------------------------------------------ free slots
+\subsection{Free slots and adding a register}
+\label{sec:txi-addreg}
+
+Writable slots 3, 18, 19, and 20 are free, and 27 to 31. Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. A setting that belongs to one frame must go into the configuration FIFOs with registers 4, 8, and 17, or it changes the frames already queued.
+
+The register file keeps the template code of the free slots in comments. \Cref{tab:txi-addreg} lists the edit points for a writable register in slot 3, offset 0x0C.
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
+  \caption{Edit points for a writable register in slot 3.}\label{tab:txi-addreg}\\
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endfirsthead
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endhead
+  \file{tx_intf_s_axi.v} & Output port, in a comment & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{29} \\*
+  & Declaration & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{149} \\*
+  & Output assignment & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{197} \\*
+  & Reset value & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{308} \\*
+  & Write case, in a comment & \hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{352}{358} \\*
+  & Hold in the default branch & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{559} \\*
+  & Read case & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{700} \\
+  \file{tx_intf.v} & Wire declaration & \hwsrc{ip/tx_intf/src/tx_intf.v}{169} \\*
+  & AXI-slave port connection & \hwsrc{ip/tx_intf/src/tx_intf.v}{354} \\*
+  & Field assignment and consumer, next to the other fields & \hwsrcr{ip/tx_intf/src/tx_intf.v}{247}{275} \\
+  \file{driver/hw_def.h} & \sigfmt{TX_INTF_REG_<NAME>_ADDR (3*4)} and the API accessors & \drvsrcr{hw_def.h}{38}{60}, \drvsrcr{hw_def.h}{81}{133} \\*
+  \file{driver/tx_intf/tx_intf.c} & Accessors, API assignment in \sigfmt{dev_probe}, and an initialization write if 0 is not the working value & \drvsrcr[driver/tx_intf/]{tx_intf.c}{40}{220}, \drvsrcr[driver/tx_intf/]{tx_intf.c}{387}{437} \\
+  \bottomrule
+\end{longtable}
+}

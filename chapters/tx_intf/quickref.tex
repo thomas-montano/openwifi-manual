@@ -1,0 +1,98 @@
+% Quick reference for tx_intf. Placed right after the title page by main.tex.
+\chapter*{Quick reference: \texorpdfstring{\texttt{tx\_intf}}{tx\_intf}}
+\phantomsection
+\label{qr:tx_intf}
+\addcontentsline{toc}{chapter}{Quick reference: tx\_intf}
+\markboth{Quick reference: tx\_intf}{Quick reference: tx\_intf}
+
+\begin{center}
+\input{figures/tx_intf/blockdiagram}
+\end{center}
+
+{\footnotesize
+\begin{longtable}{@{}L{0.17}L{0.83}@{}}
+  \toprule
+  Item & Value \\
+  \midrule
+  \endhead
+  Function & Takes frames from AXI DMA into four queues with the settings of registers 4, 8, and 17. When \module{xpu} grants a queue, aggregates A-MPDUs, builds L-SIG and HT-SIG, fills a 1024-word frame buffer, and starts \module{openofdm_tx}. Scales its samples into a 512-sample FIFO that holds it back, and sends them to the DAC at 20\,Msps. Returns the result of each frame through status FIFOs and an interrupt. \\
+  Frame path & Queue FIFO of 4096 words, 8192 on large FPGAs. Word 0 L-SIG, word 1 HT-SIG, PSDU from word 2. \port{phy_tx_start} 6 cycles, from the cycle after word 2 is written (\cref{sec:txi-start}). \\
+  Sample path & Sample times \regf{13}{9:0}/128, I in [15:0] and Q in [31:16]. One read every 5 cycles, then a zero between samples at 40\,Msps on \port{dac_data} (\cref{sec:txi-samples}). \\
+  Traps & CTS-to-self breaks the frame after it and its queue. A TVALID gap of 2 cycles before the last DMA beat splits a frame. An A-MPDU above 1022 words wraps the frame buffer. Read status registers 22 to 25 once each per entry (\cref{sec:txi-gotchas}). \\
+  Clocks, resets & \port{s00_axi_aclk} and \port{s00_axis_aclk} must be the same 100\,MHz clock. \port{dac_clk}, 40\,MHz, with active-high \port{dac_rst}. Five register-controlled submodule resets (\cref{sec:txi-reset}). \\
+  Registers & AXI4-Lite, 7-bit byte address, 32 slots. Registers 0 to 2 and 4 to 17 writable, 21 to 26 read only, 22 to 25 popped by a read. Device tree compatible string \texttt{sdr,tx\_intf}. Base 0x83C00000 on Zynq-7000 boards, 0xA0060000 on \texttt{zcu102\_fmcs2}. \\
+  Sub-IP & No Xilinx IP cores. XPM FIFOs, one XPM memory, and three XPM synchronizers. \\*
+  Source & \texttt{open-sdr/openwifi-hw}, commit \texttt{\HwCommitShort}, \file{ip/tx_intf}. Top level \hwfile{ip/tx_intf/src/tx_intf.v}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Ports} (full tables in \cref{sec:txi-ports})
+\begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
+  \toprule
+  Group & Ports & Peer in openwifi \\
+  \midrule
+  \endhead
+  DMA & AXI4-Stream \sigfmt{s00_axis_*}. & \sigfmt{axi_dma_0} \\
+  Transmitter & Out: \port{phy_tx_start}, \port{tx_hold}, \port{data_to_acc}. In: \port{bram_addr}, \port{rf_i_from_acc}, \port{rf_q_from_acc}, \port{rf_iq_valid_from_acc}, \port{tx_start_from_acc}, \port{tx_end_from_acc}. & \module{openofdm_tx} \\
+  Low MAC & In: \port{slice_en}, \port{backoff_done}, \port{tx_control_state_idle}, \port{ack_tx_flag}, \port{start_tx_ack}, \port{retrans_in_progress}, \port{start_retrans}, \port{tx_try_complete}, \port{tx_status}, and 11 more. Out: \port{high_trigger}, \port{reset_backoff}, \port{quit_retrans}, \port{tx_iq_fifo_empty}, and 8 more. & \module{xpu} \\
+  DAC & \port{dac_clk}, \port{dac_rst}, \port{dac_data}, \port{dac_valid}, \port{dac_ready}. & AD9361 interface \\
+  Check & \port{iq0_for_check}, \port{iq1_for_check}, \port{iq_valid_for_check}, \port{tx_pkt_iq_to_dac_ongoing}. & \module{rx_intf}, \module{side_ch} \\
+  Receiver & In: \port{fcs_in_strobe}. & \module{openofdm_rx} \\
+  Interrupt, LED & \port{tx_itrpt}, \port{tx_itrpt_led}, \port{tx_end_led}. & PS, LEDs on three boards \\*
+  Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*}. & PS, through \sigfmt{axi_interconnect_1} \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Registers} (full map in \cref{sec:txi-regs}). Driver values come from \drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364} and \drvsrcr{sdr.c}{1382}{1449}.
+\begin{longtable}{@{}L{0.13}L{0.09}L{0.08}L{0.44}L{0.26}@{}}
+  \toprule
+  Reg & Offset & Access & Function & Driver value \\
+  \midrule
+  \endhead
+  \reg{0} & 0x00 & RW & [7:5], [3:2] submodule resets & pulsed at init \\
+  \reg{1}, \reg{7} & 0x04, 0x1C & RW & Arbitrary IQ sample, mode, and trigger & not written \\
+  \reg{2} & 0x08 & RW & [3] start enable, [13:4] start word & 0x28 \\
+  \reg{4} & 0x10 & RW & CTS-to-self of the next frame, per frame & 0 \\
+  \reg{5} & 0x14 & RW & Fuzzer taps & 0 \\
+  \reg{6} & 0x18 & RW & SIFS after a CTS-to-self, 0.1\,\textmu s & 0x00A000A0 \\
+  \reg{8} & 0x20 & RW & Beats, ACK, retries, queue, descriptor, per frame & per frame \\
+  \reg{9} & 0x24 & RW & No load & 8 \\
+  \reg{10} & 0x28 & RW & [0] debug read block & 0 \\
+  \reg{11} & 0x2C & RW & Queue FIFO threshold of \reg{21} & 3676 or 7772 \\
+  \reg{12} & 0x30 & RW & [9:0] hold threshold & 420 \\
+  \reg{13} & 0x34 & RW & [9:0] gain, unit 1/128 & 250 \\
+  \reg{14} & 0x38 & RW & Interrupt source, mask, disable & 0x4 running \\
+  \reg{15} & 0x3C & RW & A-MPDU byte and count limits & count 4 \\
+  \reg{16} & 0x40 & RW & Antennas and CDD & 1, 2, or 19 \\
+  \reg{17} & 0x44 & RW & PSDU length, rate, HT, GI, A-MPDU, per frame & per frame \\
+  \reg{21}, \reg{26} & 0x54, 0x68 & RO & Queue FIFO above threshold, configuration counts & read \\
+  \reg{22} to \reg{25} & 0x58--0x64 & RO & Status entry, a read pops & read per entry \\*
+  3, 18 to 20, 27 to 31 & & & Not implemented & \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+
+\leadin
+\textbf{Where things are}
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \toprule
+  File & Contents \\
+  \midrule
+  \endhead
+  \hwfile{ip/tx_intf/src/tx_intf.v} & Top level, register fields, interrupt mask. \\
+  \hwfile{ip/tx_intf/src/tx_intf_s_axi.v} & AXI4-Lite register file. \\
+  \hwfile{ip/tx_intf/src/tx_intf_s_axis.v} & DMA receive controller and queue FIFOs. \\
+  \hwfile{ip/tx_intf/src/tx_bit_intf.v} & Frame controller, configuration FIFOs, frame buffer, start. \\
+  \hwfile{ip/tx_intf/src/tx_iq_intf.v}, \hwfile{ip/tx_intf/src/csi_fuzzer.v} & Gain, IQ FIFO, arbitrary IQ, fuzzer. \\
+  \hwfile{ip/tx_intf/src/dac_intf.v} & DAC interface. \\
+  \hwfile{ip/tx_intf/src/tx_status_fifo.v} & Status FIFOs. \\
+  \hwfile{ip/tx_intf/tx_intf.tcl} & Standalone project and generated files. \\*
+  \file{driver/tx_intf/tx_intf.c}, \file{driver/hw_def.h}, \file{driver/sdr.c} & Linux register setup, transmit path, and status decoder. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}

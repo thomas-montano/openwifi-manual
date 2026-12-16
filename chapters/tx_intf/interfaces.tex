@@ -1,0 +1,423 @@
+% tx_intf: interfaces
+\section{Interfaces}
+\label{sec:txi-interfaces}
+
+\subsection{Clocking and reset}
+\label{sec:txi-reset}
+
+The core has three clock ports. \port*{s00_axis_aclk} clocks the frame path: the DMA receive controller and queue FIFOs, the frame controller with its configuration FIFOs, divider, CRC, and frame buffer, the IQ FIFO with gain and fuzzer, and the status FIFOs. \port*{s00_axi_aclk} clocks the register file, the LED toggles, and the side of the DAC interface that makes the read pulse of the IQ FIFO. \port*{dac_clk} clocks the output registers of the DAC interface. The board designs put both AXI clocks on one 100\,MHz net, called aclk in this chapter (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3645}). \port*{dac_clk} is the \sigfmt{adc_clk} net of the AD9361 interface, which also feeds \sigfmt{clk_wiz_0}. Every board design declares that input as 40\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4685}{4686}). All but \texttt{zcu102\_fmcs2} also store the 100\,MHz output of \sigfmt{clk_wiz_0}, and the open question in \cref{tab:orx-bdnets} covers that board.
+
+\begin{warnbox}
+Drive \port*{s00_axi_aclk} and \port*{s00_axis_aclk} from the same clock. The read pulse made on \port*{s00_axi_aclk} reads the IQ FIFO on \port*{s00_axis_aclk}, and the register fields drive \port*{s00_axis_aclk} logic, with no synchronizer (\hwsrcr{ip/tx_intf/src/tx_intf.v}{308}{315}, \hwsrcr{ip/tx_intf/src/tx_intf.v}{528}{561}).
+\end{warnbox}
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.23}L{0.55}@{}}
+  \caption{Clock and time bases.}\label{tab:txi-clocks}\\
+  \toprule
+  Clock or strobe & Value in openwifi & Used for \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Clock or strobe & Value in openwifi & Used for \\
+  \midrule
+  \endhead
+  \port*{s00_axis_aclk} & 100\,MHz, 10\,ns cycles & Frame path, IQ FIFO, status FIFOs. \\
+  \port*{s00_axi_aclk} & Same net as aclk & Register file, LED toggles, read pulse of the DAC interface. \\
+  \port*{dac_clk} & 40\,MHz as declared by the board designs & DAC output registers. A sample is sent in every second cycle, a zero in the others (\hwsrc{ip/tx_intf/src/dac_intf.v}{65}). \\
+  Read pulse & One aclk cycle every 5 cycles & Reads one sample from the IQ FIFO, 20\,Msps (\hwsrc{ip/tx_intf/src/dac_intf.v}{67}). Simulated spacing is always 5 cycles after the driver initialization. \\*
+  \port*{tsf_pulse_1M} & One aclk cycle per microsecond & No load. It reaches only a watchdog in a comment (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{668}{676}). \\
+  \bottomrule
+\end{longtable}
+}
+
+Every reset is synchronous to the clock of its always block. \port*{dac_rst} is active high. \port*{s00_axi_aresetn} and \port*{s00_axis_aresetn} are active low. With the two AXI clocks on one net, every clock-domain crossing is to or from \port*{dac_clk}. \Cref{tab:txi-cdc} lists them.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.18}L{0.28}L{0.32}@{}}
+  \caption{Clock-domain crossings.}\label{tab:txi-cdc}\\
+  \toprule
+  Signal & From, to & Mechanism & Reset and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Signal & From, to & Mechanism & Reset and notes \\
+  \midrule
+  \endhead
+  \sig{dac_phase} & dac to axi & \sigfmt{xpm_cdc_array_single}, 1 bit, registered source, four destination stages & The rising edge of the synchronized phase is the read pulse (\hwsrcr{ip/tx_intf/src/dac_intf.v}{129}{141}, \hwsrc{ip/tx_intf/src/dac_intf.v}{67}). \\
+  \sig{wifi_iq_pack} & axis to dac & Two \port*{dac_clk} registers, 32 bits, no synchronizer & The sample changes once per read pulse. Cleared by \port*{dac_rst} (\hwsrcr{ip/tx_intf/src/dac_intf.v}{80}{81}). \\
+  \regf{16}{1} & axi to dac & \sigfmt{xpm_cdc_array_single}, 1 bit, four stages & Antenna select (\hwsrcr{ip/tx_intf/src/dac_intf.v}{101}{113}). \\*
+  \regf{16}{5:4} & axi to dac & Same, 2 bits & CDD mode (\hwsrcr{ip/tx_intf/src/dac_intf.v}{115}{127}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\todo{The safe phase relation and the timing constraints for the 32-bit sample that crosses into \port{dac_clk} through two plain registers. The sample changes one aclk cycle after each read pulse, and the read pulse follows the DAC phase through a four-stage synchronizer, so the RTL relies on a fixed phase between the two clocks (\hwsrcr{ip/tx_intf/src/dac_intf.v}{70}{99}). \file{tx_intf.tcl} adds no constraint file. Check the board constraints and the timing report for this path, and simulate with the board clock phases.}
+
+\Cref{tab:txi-resets} lists what each reset clears. Register fields reset only through \port*{s00_axi_aresetn}, not through the submodule reset bits. No reset clears the frame buffer.
+
+{\small
+\begin{longtable}{@{}L{0.23}L{0.49}L{0.28}@{}}
+  \caption{Reset sources.}\label{tab:txi-resets}\\
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Source & Clears & Does not clear \\
+  \midrule
+  \endhead
+  \port*{s00_axi_aresetn} low & AXI handshake state, every writable register to 0, the copies of registers 21 to 26, the LED toggles, and the read-pulse registers of the DAC interface (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{300}{325}, \hwsrc{ip/tx_intf/src/tx_intf.v}{309}). & Logic on aclk that \port*{s00_axis_aresetn} resets, the \port*{dac_clk} registers. \\
+  \port*{s00_axis_aresetn} low & DMA receive controller and queue FIFOs, frame controller and configuration FIFOs, divider and CRC, the port A output of the frame buffer, IQ FIFO, gain, fuzzer, and status FIFOs (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}, \hwsrc{ip/tx_intf/src/tx_intf.v}{418}, \hwsrc{ip/tx_intf/src/tx_intf.v}{460}, \hwsrc{ip/tx_intf/src/tx_intf.v}{529}). & Registers, frame buffer contents. \\
+  \port*{dac_rst} high & Sample stages, phase, and CDD delay of the DAC interface (\hwsrcr{ip/tx_intf/src/dac_intf.v}{72}{78}). & The synchronizers. \\
+  \regf{0}{2} & DMA receive controller and the four queue FIFOs (\hwsrc{ip/tx_intf/src/tx_intf.v}{418}). & Configuration FIFOs. \\
+  \regf{0}{3} & IQ FIFO, gain registers, arbitrary-IQ state, fuzzer, and the check logic of \port{tx_pkt_iq_to_dac_ongoing} (\hwsrc{ip/tx_intf/src/tx_intf.v}{529}). & DAC interface. \\
+  \regf{0}{5} & Read-pulse registers of the DAC interface (\hwsrc{ip/tx_intf/src/tx_intf.v}{309}). While the bit is 1 the read pulse is high for 2 or 3 cycles of every 5. & \port*{dac_clk} registers. \\
+  \regf{0}{6} & Frame controller, configuration FIFOs, divider, CRC, start delay line, and the port A output of the frame buffer (\hwsrc{ip/tx_intf/src/tx_intf.v}{460}). & Queue FIFOs, \sig{phy_hdr_config_current}. \\
+  \regf{0}{7} & Status FIFOs (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}). & Frame path. \\*
+  \port*{phy_tx_start} & Sample registers and output of the \port{tx_pkt_iq_to_dac_ongoing} logic (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{147}{152}). & IQ FIFO. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Port tables}
+\label{sec:txi-ports}
+
+The tables list every port of \hwfile{ip/tx_intf/src/tx_intf.v} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{38}{151}). The Clock column names the clock port: axi for \port{s00_axi_aclk}, axis for \port{s00_axis_aclk}, and dac for \port{dac_clk}. Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output.
+
+{\small
+\begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
+  \caption{DAC and DMA-interface ports.}\label{tab:txi-ports-dac}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{dac_rst} & in & 1 & dac & n/a & Synchronous active-high reset of the \port{dac_clk} registers. \\
+  \portdef{dac_clk} & in & 1 & n/a & n/a & DAC-interface clock, 40\,MHz as declared by the board designs. \\
+  \portdef{dac_data} & out & [63:0] & dac & 0, comb. & Antenna 0 I, Q in [15:0], [31:16], antenna 1 I, Q in [47:32], [63:48]. A sample in every second cycle, 0 in the others (\hwsrcr{ip/tx_intf/src/dac_intf.v}{60}{65}). \\
+  \portdef{dac_valid} & out & 1 & dac & 1 & Always 1 (\hwsrc{ip/tx_intf/src/dac_intf.v}{63}). \\
+  \portdef{dac_ready} & in & 1 & dac & n/a & No load. \\
+  \portdef{dma_valid} & in & 1 & n/a & n/a & No load. \\
+  \portdef{dma_data} & in & [63:0] & n/a & n/a & No load. \\*
+  \portdef{dma_ready} & out & 1 & n/a & none & Undriven. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
+  \caption{Ports to \sigfmt{openofdm_tx} and from \sigfmt{openofdm_rx}.}\label{tab:txi-ports-phy}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{phy_tx_start} & out & 1 & axis & 0 & Start of a frame: 6 cycles of an OR of a 6-stage delay line, 0 while \regf{2}{3} is 0 (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{242}). \\
+  \portdef{tx_hold} & out & 1 & axis & 0, comb. & High while the IQ FIFO holds more samples than \regf{12}{9:0} (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{85}). \\
+  \portdef{bram_addr} & in & [9:0] & axis & n/a & Word address of port B of the frame buffer. \\
+  \portdef{data_to_acc} & out & [63:0] & axis & comb. & Frame word at \port{bram_addr} one cycle later, or \port{dina_from_xpu} directly while \port{ack_tx_flag} is high (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}). \\
+  \portdef{rf_i_from_acc} & in & [15:0] signed & axis & n/a & I of a sample. \\
+  \portdef{rf_q_from_acc} & in & [15:0] signed & axis & n/a & Q of a sample. \\
+  \portdef{rf_iq_valid_from_acc} & in & 1 & axis & n/a & A sample is valid. It is taken when \port{tx_hold} is low in the same cycle (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{120}). \\
+  \portdef{tx_start_from_acc} & in & 1 & axis & n/a & \port[otx]{phy_tx_started}. Interrupt source 2. \\
+  \portdef{tx_end_from_acc} & in & 1 & axis & n/a & \port[otx]{phy_tx_done}. Ends \state{DO_TX}, interrupt source 3, and toggles \port{tx_end_led} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{660}). \\*
+  \portdef{fcs_in_strobe} & in & 1 & axis & n/a & \port[orx]{fcs_out_strobe}. No queued frame starts in its cycle or the two after it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{239}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
+  \caption{Ports from \sigfmt{xpu}.}\label{tab:txi-ports-xpuin}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{slice_en} & in & [3:0] & axis & n/a & Bit $q$ lets queue $q$ start a frame. A fall while queue $q$ waits for its backoff pulses \port{reset_backoff} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{399}{439}). \\
+  \portdef{backoff_done} & in & 1 & axis & n/a & The backoff of \module{xpu} is done. Lets the selected queue fetch its frame. \\
+  \portdef{tx_bb_is_ongoing} & in & 1 & axis & n/a & A transmitted frame is in the baseband. No queued frame starts while it is high. \\
+  \portdef{tx_control_state_idle} & in & 1 & axis & n/a & \module{xpu} is idle. Required for a queued frame to start. \\
+  \portdef{ack_tx_flag} & in & 1 & axis & n/a & \module{xpu} sends a response. Selects \port{dina_from_xpu} for \port{data_to_acc} and \port{start_tx_ack} as the start (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}). \\
+  \portdef{start_tx_ack} & in & 1 & axis & n/a & Start of a response, taken while \port{ack_tx_flag} is high. \\
+  \portdef{start_retrans} & in & 1 & axis & n/a & Start of a retransmission, taken while \port{retrans_in_progress} is high. \\
+  \portdef{retrans_in_progress} & in & 1 & axis & n/a & While high, port A of the frame buffer belongs to \module{xpu}, queues 1 to 3 start no frame, and queue 0 ends the retransmission (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{247}, \hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{360}{372}). \\
+  \portdef{wea_from_xpu} & in & 1 & axis & n/a & Port A write enable while \port{retrans_in_progress} is high. \\
+  \portdef{addra_from_xpu} & in & [9:0] & axis & n/a & Port A address while \port{retrans_in_progress} is high. \\
+  \portdef{dina_from_xpu} & in & [63:0] & axis & n/a & Port A write data while \port{retrans_in_progress} is high, and the response words while \port{ack_tx_flag} is high. \\
+  \portdef{tx_try_complete} & in & 1 & axis & n/a & End of a frame. Writes the status FIFOs one cycle later, latches the buffer descriptor and priority of the frame, and blocks a new start for 4 cycles (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{240}, \hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{717}{720}). \\
+  \portdef{tx_status} & in & [79:0] & axis & n/a & Retries in [3:0], Block ACK starting sequence number in [15:4], bitmap in [79:16]. Stored by the status FIFOs (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{70}{73}). \\
+  \portdef{num_slot_random} & in & [9:0] & axis & n/a & Random slots of the last backoff. Bits [8:0] stored, bit 9 added to the stored \port{cw} (\hwsrc{ip/tx_intf/src/tx_status_fifo.v}{91}). \\
+  \portdef{cw} & in & [3:0] & axis & n/a & Contention window exponent of the last backoff, stored 2 cycles late. \\
+  \portdef{mac_addr} & in & [47:0] & axis & n/a & Own address, the receiver address of a CTS-to-self. Registered (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{344}). \\
+  \portdef{band} & in & [3:0] & axis & n/a & 1 selects \regf{6}{13:0} as the SIFS after a CTS-to-self, other values \regf{6}{29:16} (\hwsrc{ip/tx_intf/src/tx_intf.v}{252}). \\
+  \portdef{channel} & in & [7:0] & n/a & n/a & No load. \\
+  \portdef{tsf_pulse_1M} & in & 1 & axis & n/a & No load (\cref{tab:txi-clocks}). \\*
+  \portdef{tsf_runtime_val} & in & [63:0] & n/a & n/a & No load. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
+  \caption{Ports to \sigfmt{xpu}.}\label{tab:txi-ports-xpuout}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{high_trigger} & out & 1 & axis & 0 & One-cycle pulse when a queue is selected, which starts the backoff of \module{xpu} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{360}{384}). \\
+  \portdef{reset_backoff} & out & 1 & axis & 0 & One-cycle pulse when the selected queue loses its slice before the backoff ends. \\
+  \portdef{quit_retrans} & out & 1 & axis & 0 & One-cycle pulse when a frame of queue 0 waits during a retransmission (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{361}{365}). \\
+  \portdef{tx_queue_idx_to_xpu} & out & [1:0] & axis & 0 & Selected queue (\hwsrc{ip/tx_intf/src/tx_intf.v}{273}). \\
+  \portdef{tx_pkt_need_ack} & out & 1 & axis & 0 & \regf{8}{13} of the current frame (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{215}). \\
+  \portdef{tx_pkt_retrans_limit} & out & [3:0] & axis & 0 & \regf{8}{17:14} of the current frame. \\
+  \portdef{use_ht_aggr} & out & 1 & axis & none & \regf{17}{13} of the current frame. No reset (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{224}). \\
+  \portdef{cts_toself_bb_is_ongoing} & out & 1 & axis & 0 & The IQ FIFO holds samples of a CTS-to-self (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{485}). \\
+  \portdef{cts_toself_rf_is_ongoing} & out & 1 & axis & 0 & From 20\,\textmu s after the start of a CTS-to-self until \port{tx_end_from_acc} of the frame after it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{486}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{661}). \\
+  \portdef{tx_iq_fifo_empty} & out & 1 & axis & 1 & The IQ FIFO is empty. \\
+  \portdef{bram_addr_to_xpu} & out & [9:0] & axis & comb. & \port{bram_addr} (\hwsrc{ip/tx_intf/src/tx_intf.v}{251}). \\*
+  \portdef{douta} & out & [63:0] & axis & 0 & Port A read data of the frame buffer, one cycle after its address (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{1144}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
+  \caption{Check, interrupt, and LED ports.}\label{tab:txi-ports-misc}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{iq0_for_check} & out & [31:0] & axis & 0 & The sample sent to the DAC: I in [15:0], Q in [31:16] (\hwsrc{ip/tx_intf/src/tx_intf.v}{247}). \\
+  \portdef{iq1_for_check} & out & [31:0] & n/a & 0 & Always 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}). \\
+  \portdef{iq_valid_for_check} & out & 1 & axi & 0 & The read pulse one cycle later, the first cycle in which \port{iq0_for_check} holds the new sample (\hwsrc{ip/tx_intf/src/tx_intf.v}{249}). \\
+  \portdef{tx_pkt_iq_to_dac_ongoing} & out & 1 & axis & 0 & Rises after the first nonzero sample of a frame reaches \port{iq0_for_check}, falls after \port{tx_bb_is_ongoing} (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{147}{161}). \\
+  \portdef{tx_itrpt} & out & 1 & axis & comb. & Transmit interrupt, selected by \reg{14} (\hwsrc{ip/tx_intf/src/tx_intf.v}{264}). \\
+  \portdef{tx_itrpt_led} & out & 1 & axi & 0 & Toggles on every rising edge of \port{tx_itrpt} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{278}{283}). \\*
+  \portdef{tx_end_led} & out & 1 & axi & 0 & Toggles on every rising edge of \port{tx_end_from_acc} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{285}{290}). \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.08}L{0.08}L{0.45}@{}}
+  \caption{AXI4-Lite slave ports.}\label{tab:txi-ports-axi}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register clock. Same net as \port{s00_axis_aclk}. \\
+  \portdef{s00_axi_aresetn} & in & 1 & axi & n/a & Synchronous active-low register reset. \\
+  \portdef{s00_axi_awaddr} & in & [6:0] & axi & n/a & Write byte address. Bits [6:2] select the register. \\
+  \portdef{s00_axi_awprot} & in & [2:0] & axi & n/a & Ignored. \\
+  \portdef{s00_axi_awvalid} & in & 1 & axi & n/a & Write address valid. \\
+  \portdef{s00_axi_awready} & out & 1 & axi & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{219}{240}). \\
+  \portdef{s00_axi_wdata} & in & [31:0] & axi & n/a & Write data. \\
+  \portdef{s00_axi_wstrb} & in & [3:0] & axi & n/a & Byte enables, honored for every writable register. \\
+  \portdef{s00_axi_wvalid} & in & 1 & axi & n/a & Write data valid. \\
+  \portdef{s00_axi_wready} & out & 1 & axi & 0 & Same qualification and timing as AWREADY. \\
+  \portdef{s00_axi_bresp} & out & [1:0] & axi & 0 & Always OKAY. \\
+  \portdef{s00_axi_bvalid} & out & 1 & axi & 0 & Held until BREADY. \\
+  \portdef{s00_axi_bready} & in & 1 & axi & n/a & Write response ready. \\
+  \portdef{s00_axi_araddr} & in & [6:0] & axi & n/a & Read byte address. Bits [6:2] select the register. \\
+  \portdef{s00_axi_arprot} & in & [2:0] & axi & n/a & Ignored. \\
+  \portdef{s00_axi_arvalid} & in & 1 & axi & n/a & Read address valid. \\
+  \portdef{s00_axi_arready} & out & 1 & axi & 0 & One-cycle pulse after ARVALID. \\
+  \portdef{s00_axi_rdata} & out & [31:0] & axi & 0 & Registered read data. Unimplemented slots read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}). \\
+  \portdef{s00_axi_rresp} & out & [1:0] & axi & 0 & Always OKAY. \\*
+  \portdef{s00_axi_rvalid} & out & 1 & axi & 0 & Held until RREADY. \\
+  \portdef{s00_axi_rready} & in & 1 & axi & n/a & Read data ready. \\
+  \bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.08}L{0.08}L{0.45}@{}}
+  \caption{AXI4-Stream slave ports.}\label{tab:txi-ports-axis}\\
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Clock & Reset & Description \\
+  \midrule
+  \endhead
+  \portdef{s00_axis_aclk} & in & 1 & n/a & n/a & aclk, the frame-path clock. \\
+  \portdef{s00_axis_aresetn} & in & 1 & axis & n/a & Synchronous active-low frame-path reset. \\
+  \portdef{s00_axis_tvalid} & in & 1 & axis & n/a & A beat is valid. TVALID high in \state{IDLE} starts a transfer. \\
+  \portdef{s00_axis_tdata} & in & [63:0] & axis & n/a & One frame word, byte 0 in [7:0]. \\
+  \portdef{s00_axis_tstrb} & in & [7:0] & axis & n/a & No load. \\
+  \portdef{s00_axis_tlast} & in & 1 & axis & n/a & Ends the transfer in any cycle in which it is high, with or without TVALID (\hwsrc{ip/tx_intf/src/tx_intf_s_axis.v}{148}). Interrupt source 0. \\*
+  \portdef{s00_axis_tready} & out & 1 & axis & 0, comb. & High in \state{WRITE_FIFO} until the beat count of \regf{8}{12:0} is reached, while the queue FIFO of \regf{8}{19:18} is not full (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{94}{98}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Parameters}
+\label{sec:txi-params}
+
+{\small
+\begin{longtable}{@{}L{0.33}L{0.10}L{0.57}@{}}
+  \caption[Parameters of \sigfmt{tx_intf}]{Parameters of \sigfmt{tx_intf} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{16}{37}).}\label{tab:txi-params}\\
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Parameter & Default & Effect and limits \\
+  \midrule
+  \endhead
+  \sig{DAC_PACK_DATA_WIDTH} & 64 & Four IQ lanes at the DAC. The antenna mux hard-codes two 32-bit lanes. \\
+  \sig{IQ_DATA_WIDTH} & 16 & Width of each I or Q lane. The gain slice [22:7] assumes 16. \\
+  \sig{CSI_FUZZER_WIDTH} & 7 & Width of the two fuzzer gains in \reg{5}. \\
+  \sig{WIFI_TX_BRAM_DATA_WIDTH} & 64 & Port widths of the frame buffer. The XPM memory hard-codes 64 bits and 10 address bits, so a change breaks the design. \\
+  \sig{WIFI_TX_BRAM_ADDR_WIDTH} & 10 & Same. \\
+  \sig{WIFI_TX_BRAM_WEN_WIDTH} & 8 & No load. \\
+  \sig{C_S00_AXI_DATA_WIDTH} & 32 & AXI4-Lite data width. \\
+  \sig{C_S00_AXI_ADDR_WIDTH} & 7 & AXI4-Lite byte-address width, 32 register slots. \\
+  \sig{C_S00_AXIS_TDATA_WIDTH} & 64 & DMA beat and frame word width. \\
+  \sig{C_M00_AXIS_TDATA_WIDTH} & 64 & No load. \\
+  \sig{WAIT_COUNT_BITS} & 5 & No load. \\*
+  \sig{MAX_NUM_DMA_SYMBOL} & 8192 & Depth of each queue FIFO, 4096 with \vdef{SMALL_FPGA}. Its count width is 14, or 13. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Macros}
+\label{sec:txi-macros}
+
+{\small
+\begin{longtable}{@{}L{0.32}L{0.24}L{0.44}@{}}
+  \caption{Verilog macros used by \sigfmt{tx_intf}.}\label{tab:txi-macros}\\
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Defined in & Effect \\
+  \midrule
+  \endhead
+  \vdef{TX_INTF_ENABLE_DBG} & \file{tx_intf_pre_def.v}, from a script argument & Adds debug attributes to the controller state, the handshakes with \module{xpu}, and the DAC interface (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{9}{13}). \\
+  \vdef{TX_INTF_DISCONNECT_LED} & \file{tx_intf_pre_def.v} & Removes the two LED toggles. The LED ports are then undriven (\hwsrcr{ip/tx_intf/src/tx_intf.v}{277}{291}). \\
+  \sigfmt{<board name>} & \file{tx_intf_pre_def.v} & Defined by the scripts. Not tested in the RTL. \\
+  \vdef{NUM_CLK_PER_US} & \file{clock_speed.v} & aclk cycles per microsecond, 100 from every board flow. Sets the 20\,\textmu s fill time of a CTS-to-self (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{15}). \\
+  \vdef{SMALL_FPGA} & \file{clock_speed.v} & Written for boards with \sigfmt{fpga_size_flag} 0, all but \texttt{zcu102\_fmcs2}, \texttt{zc706\_fmcs2}, and \texttt{adrv9361z7035}. Halves the queue FIFOs (\hwsrcr{ip/tx_intf/tx_intf.tcl}{98}{104}). \\
+  \vdef{COUNT_SCALE} & \hwfile{ip/board_def.v} & aclk cycles per 0.1\,\textmu s, the unit of \reg{6} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{346}). \\
+  \vdef{TX_BB_CLK_GEN_FROM_RF} & \file{tx_intf.v}, \file{dac_intf.v} & Defined and never tested. \\*
+  \vdef{NUM_CLK_PER_SAMPLE} & \hwfile{ip/board_def.v} & Used only in a macro of \file{dac_intf.v} that nothing uses. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Frame words}
+\label{sec:txi-words}
+
+The frame buffer holds 1024 words of 64 bits. For a queued frame, the core writes the L-SIG word to address 0, the HT-SIG word of an HT frame to address 1, and the PSDU from the queue FIFO from address 2, in the byte order of the DMA buffer (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{620}{662}). \Cref{sec:otx-words} gives how \module{openofdm_tx} reads them. \Cref{tab:txi-sigwords} gives the fields that this core writes.
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.21}L{0.65}@{}}
+  \caption[Header words written by the core]{Header words written by the core (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{230}{231}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{612}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{623}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{640}).}\label{tab:txi-sigwords}\\
+  \toprule
+  Word, bits & Field & Value \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Word, bits & Field & Value \\
+  \midrule
+  \endhead
+  0, [3:0] & RATE & Legacy: the code of \regf{17}{19:16} from \cref{tab:txi-rates}. HT: 1011, 6\,Mb/s. \\
+  0, [16:5] & LENGTH & Legacy: \regf{17}{12:0} plus 4. HT: $3\,(4 + N) - 3$, with $N$ the data symbols, or $\lceil 0.9\,N \rceil$ with short GI (\cref{sec:txi-stage-hdr}). \\
+  0, [17] & Parity & Even parity of bits [16:0]. \\
+  0, [24] & HT flag & \regf{17}{15}. \\
+  0, other & & 0. \\
+  1, [3:0] & MCS & \regf{17}{19:16}. Bits [6:4] are 0. \\
+  1, [7] & CBW & 0, 20\,MHz. \\
+  1, [23:8] & HT Length & \regf{17}{12:0} plus 4, or the sum of the subframe lengths of an A-MPDU. \\
+  1, [26:24] & Smoothing, Not Sounding, Reserved & 111. \\
+  1, [27] & Aggregation & \regf{17}{13}. \\
+  1, [31] & Short GI & \regf{17}{14}. \\
+  1, [41:34] & CRC & CRC-8 of bits [33:0], C7 in bit 34. The simulation matches a CRC computed from \std{19.3.9.4.4}. \\*
+  1, other & & 0: STBC, FEC, ESS, tail, and bits [63:48]. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Strobe and valid conventions}
+\label{sec:txi-conventions}
+
+\begin{itemize}
+  \item \textbf{DMA:} A beat moves when TVALID and TREADY are high. TLAST ends the transfer in any cycle in which it is high, and so does the beat count of \regf{8}{12:0}, even when the last beat has not moved (\cref{sec:txi-stage-dma}).
+  \item \textbf{Frame settings:} Registers 4, 8, and 17 are copied into the configuration FIFOs of the queue of \regf{8}{19:18} with the values they hold 3 cycles after the last beat (\cref{sec:txi-stage-cfg}).
+  \item \textbf{Start:} \port*{phy_tx_start} lasts 6 cycles when the write address passes the threshold in one cycle. It lasts longer when the address waits at the threshold (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{729}{734}).
+  \item \textbf{Samples:} A sample moves in each cycle with \port*{rf_iq_valid_from_acc} high and \port*{tx_hold} low, the transfer convention of \module{openofdm_tx}. The FIFO write follows one cycle later (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{120}).
+  \item \textbf{Strobes:} \port*{high_trigger}, \port*{reset_backoff}, and \port*{quit_retrans} are one-cycle pulses. \port*{tx_itrpt} lasts as long as its source.
+  \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{rx_intf}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:rxi-conventions}).
+\end{itemize}
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.30}L{0.46}@{}}
+  \caption{How a frame ends on the ports.}\label{tab:txi-outcomes}\\
+  \toprule
+  Condition & Recognition & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Condition & Recognition & Result \\
+  \midrule
+  \endhead
+  Normal end & \port*{tx_end_from_acc} in \state{DO_TX} & The controller returns to \state{WAIT_TO_TRIG}. The IQ FIFO still holds about 420 samples. \port*{tx_iq_fifo_empty} rises about 2108 cycles later (\cref{sec:txi-end}). \\
+  Frame finished by \module{xpu} & \port*{tx_try_complete} & One status entry, written one cycle later. No new start for 4 cycles. \\
+  Frame of queue 0 during a retransmission & \port*{retrans_in_progress} and a waiting frame in queue 0 & \port*{quit_retrans} for one cycle, then \state{WAIT_TX_COMP} until \port*{tx_try_complete} (\cref{sec:txi-fsm}). \\
+  Slice lost before the backoff ends & \port*{slice_en} of the queue falls in \state{WAIT_CHANCE} & \port*{reset_backoff} for one cycle and back to \state{WAIT_TO_TRIG}. The frame stays in its queue. \\
+  Response & \port*{ack_tx_flag} and \port*{start_tx_ack} & \port*{phy_tx_start} from the next cycle. The frame comes from \port*{dina_from_xpu}, the frame buffer is not written. \\
+  CTS-to-self & \regf{4}{31} of the frame & CTS, SIFS, then the broken frame of \cref{sec:txi-stage-cts}. \\
+  Soft reset & \regf{0}{6} or \regf{0}{2} written 1 & The cleared part loses its frames. Samples already in the IQ FIFO are still sent. \\*
+  Underrun & IQ FIFO empty during a frame & The DAC sends zeros (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{88}). \port*{tx_iq_fifo_empty} rises within the frame. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Change impact on neighboring cores}
+\label{sec:txi-impact}
+
+{\small
+\begin{longtable}{@{}L{0.23}L{0.16}L{0.61}@{}}
+  \caption{What consumers assume about the outputs.}\label{tab:txi-impact}\\
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Output & Consumer & Assumption \\
+  \midrule
+  \endhead
+  \port*{phy_tx_start} & \module{openofdm_tx} & A level that contains a cycle with \port{tx_hold} low, and is low again before the frame ends (\cref{sec:otx-conventions}). The 6 cycles start in the cycle after word 2 is written. \module{openofdm_tx} needs word 2 no earlier than 38 cycles after it takes the start. \\
+  \port*{phy_tx_start} & \module{xpu}, \module{side_ch} & Start of a frame for \sig[xpu]{tx_core_is_ongoing} and for IQ capture triggers. \\
+  \port*{data_to_acc} & \module{openofdm_tx} & Read latency 1 from \port{bram_addr}, and words 0, 1, and 2 on of \cref{sec:txi-words}. \\
+  \port*{tx_hold} & \module{openofdm_tx} & Backpressure, checked in every cycle except the cycle of \port[otx]{phy_tx_done} (\cref{sec:otx-end}). \\
+  \port*{tx_iq_fifo_empty} & \module{xpu} & Its edges mark the start and end of the baseband IQ of a frame (\hwsrcr{ip/xpu/src/tx_on_detection.v}{123}{126}). It rises about 2108 cycles after \port[otx]{phy_tx_done}. \\
+  \port*{high_trigger}, \port*{reset_backoff}, \port*{quit_retrans} & \module{xpu} & One-cycle pulses that start, reset, and restart the backoff (\cref{tab:xpu-ports-txin}). \\
+  \port*{tx_pkt_need_ack}, \port*{tx_pkt_retrans_limit}, \port*{use_ht_aggr} & \module{xpu} & Values of the frame that \module{openofdm_tx} sends, valid at its \port[otx]{phy_tx_done}. \\
+  \port*{tx_queue_idx_to_xpu} & \module{xpu} & Queue of the frame in the backoff. \\
+  \port*{cts_toself_bb_is_ongoing}, \port*{cts_toself_rf_is_ongoing} & \module{xpu} & \port{cts_toself_bb_is_ongoing} keeps the \port[otx]{phy_tx_done} of the CTS-to-self from starting an ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{356}). \port{cts_toself_rf_is_ongoing} mutes the receiver and holds the channel busy until the protected frame ends (\hwsrc{ip/xpu/src/xpu.v}{348}, \hwsrc{ip/xpu/src/cca.v}{61}). \\
+  \port*{douta}, \port*{bram_addr_to_xpu} & \module{xpu} & Port A data one cycle after \port[xpu]{addra}, and the port B address of the response words. \\
+  \port*{iq0_for_check}, \port*{iq_valid_for_check} & \module{rx_intf} & Loopback samples with I in [15:0], one valid per sample (\cref{sec:rxi-stage-iq}). \\
+  \port*{iq0_for_check}, \port*{iq_valid_for_check}, \port*{tx_pkt_iq_to_dac_ongoing} & \module{side_ch} & Capture source 2 and IQ trigger 3, the rising edge of \port{tx_pkt_iq_to_dac_ongoing} (\hwsrc{ip/side_ch/src/side_ch_control.v}{300}, \hwsrc{ip/side_ch/src/side_ch_control.v}{327}, \hwsrc{ip/side_ch/src/side_ch_control.v}{587}). \\
+  \port*{dac_data}, \port*{dac_valid} & \sigfmt{util_ad9361_dac_upack} & One word in every \port{dac_clk} cycle, with zeros between the samples. The core ignores \port{dac_ready}. \\
+  DMA buffer layout & Linux \file{sdr.c} & The MPDU without FCS, padded to 8 bytes, or the A-MPDU subframe with delimiter, CRC, and padding to 8 bytes (\drvsrcr{sdr.c}{1304}{1374}). \\*
+  Status entries & Linux \file{sdr.c} & Layout of \cref{reg:txi-22}, one entry per \port{tx_try_complete}, read with all four registers in order (\drvsrcr{sdr.c}{696}{715}). \\
+  \bottomrule
+\end{longtable}
+}
+
+\Cref{tab:otx-impact} and \cref{tab:xpu-impact} list what this core assumes about the outputs of the transmitter and the low MAC.

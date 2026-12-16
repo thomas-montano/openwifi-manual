@@ -1,0 +1,32 @@
+% Start of a queued legacy frame, captured from the simulation of tb_txi.v
+% (6 Mb/s, 100 bytes, first frame after reset). B is the first cycle with
+% backoff_done high. Each cycle is labeled with the edge that starts it.
+{\raggedright
+\textbf{(a) Backoff done to the PHY header}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                 & HLHLHLHLHLHLHL \\
+  cycle                & 2D{$B{-}1$} 2D{$B$} 2D{$B{+}1$} 2D{$B{+}2$} 2D{$B{+}3$} 2D{$B{+}4$} 2D{$B{+}5$} \\
+  backoff\_done        & 2L 12H \\
+  high\_tx\_ctl\_state & 4D{1} 2D{2} 2D{3} 2D{6} 2D{7} 2D{8} \\
+  wea                  & 14L \\
+  addra                & 14D{0} \\
+  phy\_tx\_start       & 14L \\
+  result\_iq\_valid    & 14L \\
+  phy\_tx\_started     & 14U \\
+  tx\_iq\_fifo\_empty  & 14H \\
+  tx\_bb\_is\_ongoing  & 14L \\
+\end{tikztimingtable}\par\medskip
+\textbf{(b) Frame buffer writes to the first sample}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                 & HLHLHLHLHLHLHL \\
+  cycle                & 2D{$B{+}6$} 2D{$B{+}7$} 2D{$B{+}8$} 2D{$B{+}9$} 2D{$B{+}10$} 2D{$B{+}11$} 2D{$B{+}12$} \\
+  backoff\_done        & 14H \\
+  high\_tx\_ctl\_state & 14D{10} \\
+  wea                  & 14H \\
+  addra                & 2D{0} 2D{2} 2D{3} 2D{4} 2D{5} 2D{6} 2D{7} \\
+  phy\_tx\_start       & 4L 10H \\
+  result\_iq\_valid    & 6L 8H \\
+  phy\_tx\_started     & 8U 2H 4L \\
+  tx\_iq\_fifo\_empty  & 10H 4L \\
+  tx\_bb\_is\_ongoing  & 12L 2H \\
+\end{tikztimingtable}\par}

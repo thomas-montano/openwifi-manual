@@ -185,8 +185,9 @@ The output line counts come from running the unchanged testbench and core in Ica
   One \sigfmt{hw_init} after power-up & Pilot seed 0 in the first packet, the right pilots in the second. \\
   Start with hold high for the whole pulse & FSM3 stays in \state{S3_WAIT_PKT}, the same samples repeat, no \port{phy_tx_done}. A soft reset recovers. \\
   Start 3, 5 to 24 cycles after \port{phy_tx_done} & Missed after 3 cycles. Taken, late or at once, from 5 cycles on. \\
-  Soft reset 300 cycles into a packet & Output stops. The next packet is correct. \\*
-  LENGTH 4, LENGTH 0 with aggregation & The packet does not end within 200000 cycles. \\
+  Soft reset 300 cycles into a packet & Output stops. The next packet is correct. \\
+  LENGTH 4, LENGTH 0 with aggregation & The packet does not end within 200000 cycles. \\*
+  Long packets, in the testbench of \cref{sec:txi-tb} & 6\,Mb/s with 1018 to 1030 data symbols: correct up to 1019, wrong guard intervals from symbol 1019 with 1020 to 1022, no end from 1023. HT MCS 0, long GI, 1015 to 1024: correct up to 1015, wrong from symbol 1015 with 1016 to 1018, no end from 1019. Short GI at 1019 and 1024: ends, wrong from symbol 1015. Symbols counted from 0. \\
   \bottomrule
 \end{longtable}
 }

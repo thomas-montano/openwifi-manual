@@ -1,0 +1,32 @@
+% tx_intf and its neighbors, from boards/*/src/system.bd. Used by the quick
+% reference (uncaptioned) and the overview (captioned).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=3pt,minimum height=9mm,minimum width=23mm},
+  me/.style={blk,fill=owfillb,thick,minimum height=52mm,minimum width=26mm},
+  ext/.style={blk,fill=white,dashed},
+  arr/.style={-{Stealth[length=1.5mm]},semithick},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=0.8pt},
+]
+\node[me]  (txi) at (7.5,0)     {\texttt{tx\_intf}\\[2pt]\tiny queues, frame buffer,\\ \tiny IQ FIFO, DAC};
+\node[ext] (dma) at (2.0,2.0)   {AXI DMA\\\tiny\texttt{axi\_dma\_0} MM2S};
+\node[blk] (orx) at (2.0,0.1)   {\texttt{openofdm\_rx}};
+\node[blk,minimum height=12mm] (xpu) at (2.0,-1.9) {\texttt{xpu}\\\tiny slices, backoff,\\ \tiny responses, results};
+\node[blk,minimum height=12mm] (otx) at (13.2,1.9) {\texttt{openofdm\_tx}};
+\node[ext] (dac) at (13.2,0)    {AD9361 DAC\\\tiny\texttt{util\_ad9361\_dac\_upack}};
+\node[blk] (chk) at (13.2,-1.9) {\texttt{rx\_intf}, \texttt{side\_ch}};
+\node[ext] (ps)  at (7.5,4.1)   {Linux driver\\\texttt{tx\_intf.ko}, \texttt{sdr.ko}, \texttt{sdrctl}};
+
+% sources on the left
+\draw[arr] (dma.east) -- node[lab,above=1pt]{frames, 64-bit beats} (txi.west |- dma.east);
+\draw[arr] (orx.east) -- node[lab,above=1pt]{FCS strobe} (txi.west |- orx.east);
+\draw[arr] ([yshift=2.5mm]xpu.east) -- node[lab,above=1pt]{grants, responses, results} (txi.west |- 0,-1.65);
+\draw[arr] (txi.west |- 0,-2.15) -- node[lab,below=1pt]{trigger, queue, FIFO empty} ([yshift=-2.5mm]xpu.east);
+% transmitter and DAC on the right
+\draw[arr] (txi.east |- 0,2.25) -- node[lab,above=1pt]{words, start, hold} (otx.west |- 0,2.25);
+\draw[arr] (otx.west |- 0,1.55) -- node[lab,below=1pt]{samples, address, done} (txi.east |- 0,1.55);
+\draw[arr] (txi.east |- dac.west) -- node[lab,above=1pt]{20\,Msps, zero between} (dac.west);
+\draw[arr] (txi.east |- chk.west) -- node[lab,above=1pt]{check samples} (chk.west);
+% processor
+\draw[arr] ([xshift=-5mm]ps.south) -- node[lab,left=1pt]{AXI4-Lite} ([xshift=-5mm]txi.north);
+\draw[arr] ([xshift=5mm]txi.north) -- node[lab,right=1pt]{\texttt{tx\_itrpt}} ([xshift=5mm]ps.south);
+\end{tikzpicture}
