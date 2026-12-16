@@ -4,7 +4,7 @@ Guidance for AI agents working on the openwifi FPGA Reference Manual. `CLAUDE.md
 
 ## What this project is
 
-This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core. Each chapter combines the external view of a vendor IP product guide (AMD/Xilinx PG, Arm TRM) with the internal view of a micro-architecture specification. Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, chapter 2 covers `xpu`, the real-time MAC, chapter 3 covers `rx_intf`, the receive sample and DMA interface, and chapter 4 covers `openofdm_tx`, the 802.11a/g/n OFDM transmitter. Later chapters will cover the other cores in `openwifi-hw/ip/`: `tx_intf` and `side_ch`. The output is `main.pdf`, built from `main.tex`.
+This folder is a LaTeX reference manual for the IP cores of the openwifi FPGA design. It has one chapter per core. Each chapter combines the external view of a vendor IP product guide (AMD/Xilinx PG, Arm TRM) with the internal view of a micro-architecture specification. Chapter 1 covers `openofdm_rx`, the 802.11a/g/n OFDM receiver, chapter 2 covers `xpu`, the real-time MAC, chapter 3 covers `rx_intf`, the receive sample and DMA interface, chapter 4 covers `openofdm_tx`, the 802.11a/g/n OFDM transmitter, and chapter 5 covers `tx_intf`, the transmit frame and DAC interface. A later chapter will cover the last core in `openwifi-hw/ip/`, `side_ch`. The output is `main.pdf`, built from `main.tex`.
 
 - **This folder is a git repository:** Its remote `origin` is `https://github.com/thomas-montano/openwifi-manual`, with the default branch `main`. Commit, push, upload, or share only when the user asks.
 
@@ -360,7 +360,7 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), as in the openwifi wiki.
 
 - **Subject:** `<type>(<optional scope>): <subject>`, as in `docs(openofdm_rx): name mv_avg_dual_ch in the chapter`. The subject is in the imperative mood and lowercase after the colon. It has no trailing period and at most 72 characters.
-- **Scope:** The core folder for a change inside one chapter (`openofdm_rx`, `xpu`, `rx_intf`, `openofdm_tx`). For any other change, the part of the manual it touches, such as `index`, `layout`, `macros`, `gate`, or `ci`. Leave the scope out when a change spans several cores.
+- **Scope:** The core folder for a change inside one chapter (`openofdm_rx`, `xpu`, `rx_intf`, `openofdm_tx`, `tx_intf`). For any other change, the part of the manual it touches, such as `index`, `layout`, `macros`, `gate`, or `ci`. Leave the scope out when a change spans several cores.
 - **Body:** Add a body when the change needs a reason. It says what changed and why. The writing rules apply to it in full, so each paragraph or list item is one line.
 - **Pull requests:** The title has the format of a commit subject.
 
