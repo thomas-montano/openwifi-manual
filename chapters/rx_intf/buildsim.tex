@@ -20,12 +20,11 @@ Paths are relative to \file{ip/rx_intf} of openwifi-hw.
   \endhead
   \file{src/rx_intf.v} & Top level and all instances. \\
   \file{src/rx_intf_s_axi.v} & AXI4-Lite register file. \\
-  \file{src/adc_intf.v}, \file{src/rx_iq_intf.v} & ADC clock transfer and active combinational IQ delivery. \\
+  \file{src/adc_intf.v}, \file{src/rx_iq_intf.v} & ADC clock transfer and combinational IQ delivery. \\
   \file{src/gpio_status_rf_to_bb.v}, \file{src/mv_avg_dual_ch.v} & AGC asynchronous FIFO and moving average. \\
   \file{src/byte_to_word_fcs_sn_insert.v} & Frame byte packing and final-byte replacement. \\
   \file{src/rx_intf_pl_to_m_axis.v}, \file{src/rx_intf_m_axis.v} & Metadata and filter controller, AXI4-Stream master, and DMA FIFO. \\
   \file{src/edge_to_flip.v} & FCS LED toggle \module{edge_to_flip}. \\
-  \file{src/mv_avg.v} & Not instantiated and not in the project source list. Only the dual-channel helper is used (\hwsrcr{ip/rx_intf/rx_intf.tcl}{234}{245}). \\
   \hwfile{ip/rx_intf/rx_intf.tcl} & Standalone project creation and generated include files. \\
   \file{unit_test/adc_intf/} & ADC-interface unit test and project script (\cref{sec:rxi-tb}). \\*
   \hwfile{ip/board_def.v}, \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board macros, board list, and project wrapper. \\
@@ -45,9 +44,8 @@ Paths are relative to \file{ip/rx_intf} of openwifi-hw.
   \midrule
   \endhead
   \file{rx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/rx_intf/rx_intf.tcl}{57}). One \texttt{\textasciigrave define RX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/rx_intf/rx_intf.tcl}{58}{84}). \\
-  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/rx_intf/rx_intf.tcl}{98}{101}). \\
-  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/rx_intf/rx_intf.tcl}{102}). \\*
-  \file{openwifi_hw_git_rev.v}, \file{spi_command.v}, \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Copied into every non-openofdm core by the board flow, but not included by \sigfmt{rx_intf} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \\
+  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/rx_intf/rx_intf.tcl}{98}{101}). \\*
+  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/rx_intf/rx_intf.tcl}{102}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -85,7 +83,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passe
   1 & \texttt{XILINX\_DIR} & Required. \\
   2 & Tcl file & Required: \file{rx_intf.tcl}. \\
   3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/rx_intf/rx_intf.tcl}{42}{46}). Valid names are parsed by \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Used by interrupt-delay scaling and the inactive rate-adapter calculations. \\*
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Used by interrupt-delay scaling. \\*
   5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define RX\_INTF\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
   \bottomrule
 \end{longtable}
@@ -153,7 +151,7 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
   Top and device & \module{adc_intf_tb}, hard-coded \texttt{xczu9eg-ffvb1156-2-e}. & \hwsrc{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.tcl}{90} \\
   Clocks & \port{adc_clk} 40\,MHz. Raw aclk 100\,MHz with a 3.3\,ns delay. & \hwsrcr{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.v}{42}{49} \\
   Stimulus & Reset sequence, continuously incrementing \port{adc_data}, \port{adc_valid} tied to 1, baseband gain 0. & \hwsrcr{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.v}{22}{39}, \hwsrcr{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.v}{51}{70} \\
-  Output & Waveform only. VCD dump statements are commented out, and there is no comparison or pass criterion. & \hwsrcr{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.v}{22}{24} \\
+  Output & Waveform only. No dump file, comparison, or pass criterion. & \hwfile{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.v} \\
   Tool flow & Vivado 2018 synthesis and implementation names, independent of the current standalone script's release detection. & \hwsrc{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.tcl}{310}, \hwsrc{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.tcl}{376} \\*
   Project creation & Testbench is simulation top. The Tcl creates the project but does not launch simulation. & \hwsrc{ip/rx_intf/unit_test/adc_intf/adc_intf_tb.tcl}{265} \\
   \bottomrule

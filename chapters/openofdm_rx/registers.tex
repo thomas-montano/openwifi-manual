@@ -105,14 +105,14 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[10:0] & \sig{rx_sensitivity_th}, then \sig{power_thres} of \module{dot11} (\src{openofdm_rx.v}{148}, \src{openofdm_rx.v}{217}) & 0 & Signed, in \port{rssi_half_db} units. The receiver leaves \state{S_WAIT_POWER_TRIGGER} when \port{rssi_half_db} $\ge$ this value (\src{dot11.v}{292}). Both are registered first (\srcr{dot11.v}{617}{618}). Used only when \port{trigger_mode_setting_en} is 0. \\*
+  {}[10:0] & \sig{rx_sensitivity_th}, then \sig{power_thres} of \module{dot11} (\src{openofdm_rx.v}{148}, \src{openofdm_rx.v}{217}) & 0 & Signed, in \port{rssi_half_db} units. The receiver leaves \state{S_WAIT_POWER_TRIGGER} when \port{rssi_half_db} $\ge$ this value (\src{dot11.v}{292}). Both are registered first (\srcr{dot11.v}{617}{618}). \\*
   {}[23:16] & \sig{dc_running_sum_th} (\src{openofdm_rx.v}{187}) & 0 & Watchdog event 2. Compared as a signed 8-bit number with $|\sum \mathrm{sign}(I)|$ and $|\sum \mathrm{sign}(Q)|$ over the last 64 samples (\srcr{signal_watchdog.v}{104}{110}). The event fires when either sum reaches the value. 64 fires only when all 64 signs are equal, which flags a DC or slowly changing input. Small values fire on normal signals. 65 to 127 disable the event. 0 and 128 to 255 always fire and hold the receiver in reset. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} The driver writes $(64 \ll 16) \,|\, \mathit{th}$ with $\mathit{th} = 2\,(c + d)$, where $d$ is the threshold in dBm and $c$ is the RSSI correction, 153 in the 2.4 GHz band and 145 in the 5 GHz band (\drvsrcr{sdr.c}{188}{190}, \drvsrcr{sdr.c}{203}{222}). $d$ defaults to $-95$ dBm (\drvsrc{hw_def.h}{253}). The write happens after every RF tuning (\drvsrc{sdr.c}{263}) and when driver register \texttt{drv\_rx 0} is set (\drvsrcr{sdrctl_intf.c}{316}{317}). The default gives 0x00400064 at 5 GHz and 0x00400074 at 2.4 GHz. \sigfmt{hw_init} does not write this register (\drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{103}{104}).
+\paragraph{Driver use:} The driver writes $(64 \ll 16) \,|\, \mathit{th}$ with $\mathit{th} = 2\,(c + d)$, where $d$ is the threshold in dBm and $c$ is the RSSI correction, 153 in the 2.4 GHz band and 145 in the 5 GHz band (\drvsrcr{sdr.c}{188}{190}, \drvsrcr{sdr.c}{203}{222}). $d$ defaults to $-95$ dBm (\drvsrc{hw_def.h}{253}). The write happens after every RF tuning (\drvsrc{sdr.c}{263}) and when driver register \texttt{drv\_rx 0} is set (\drvsrcr{sdrctl_intf.c}{316}{317}). The default gives 0x00400064 at 5 GHz and 0x00400074 at 2.4 GHz. \sigfmt{hw_init} does not write this register.
 
 \begin{lstlisting}[style=shell]
 # make the receiver ignore signals below -85 dBm (driver register drv_rx 0)
@@ -150,7 +150,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   \midrule
   \endhead
   {}[0] & \sig{soft_decoding} (\src{openofdm_rx.v}{226}) & 0 & 1 sends 3-bit soft values to the Viterbi decoder, 0 sends hard decisions as 0 or 7 (\srcr{deinterleave.v}{64}{113}). \\
-  {}[4] & \sig{soft_bits_method} (\src{openofdm_rx.v}{227}) & 0 & 0 selects the LLR method. 1 selects the hard-partition method, which exists only when \vdef{HAS_OLD_SOFT_BITS_METHOD} is defined. Without it, 1 makes every soft value 0 and decoding fails (\srcr{demodulate.v}{1272}{1283}). \\
+  {}[4] & \sig{soft_bits_method} (\src{openofdm_rx.v}{227}) & 0 & 0 selects the LLR method. 1 selects a hard-partition method, built only with \vdef{HAS_OLD_SOFT_BITS_METHOD}, and otherwise zeros every soft value (\srcr{demodulate.v}{1272}{1283}). \\
   {}[15:12] & \sig{min_signal_len_th} (\src{openofdm_rx.v}{185}) & 0 & Watchdog event 3 when \port{pkt_len} is below this value. Zero-extended, so at most 15. \\*
   {}[31:16] & \sig{max_signal_len_th} (\src{openofdm_rx.v}{186}) & 0 & Watchdog event 4 when \port{pkt_len} is above this value. \\
   \bottomrule

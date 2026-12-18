@@ -35,7 +35,7 @@
   FFT bins & 16-bit signed I and Q. The FFT input is 16 bits, the unscaled 23-bit output is cut to bits [22:7]. & \src{sync_long.v}{234} \\
   Channel estimate $H$, \port{csi} & 16-bit signed I and Q, same scale as the FFT bins. & \srcr{equalizer.v}{497}{536} \\
   Equalizer output, \port{equalizer} & 16-bit signed I and Q. The intended unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. Confirming this scale depends on the complex-product question below. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
-  Soft bit & 3 bits, offset binary. The LLR and hard-partition methods use 0 for a confident 1 and 7 for a confident 0. With \regf{4}{0} = 0, hard decisions use 0 for bit 0 and 7 for bit 1. & \srcr{demodulate.v}{354}{362}, \srcr{demodulate.v}{532}{547}, \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
+  Soft bit & 3 bits, offset binary. Soft values use 0 for a confident 1 and 7 for a confident 0. With \regf{4}{0} = 0, hard decisions use 0 for bit 0 and 7 for bit 1. & \srcr{demodulate.v}{354}{362}, \srcr{demodulate.v}{532}{547}, \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
   LLR weight & 34-bit unsigned $\lfloor 4\,|H|^2 / \max(1, \lfloor \sigma^2/128 \rfloor) \rfloor$. & \srcr{ofdm_decoder.v}{93}{101} \\*
   \port{rssi_half_db} & 11-bit signed, 0.5 dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
   \bottomrule
@@ -63,9 +63,9 @@ In Vivado 2022.2 simulations of the \texttt{zynq} and \texttt{zynquplus} Complex
 
 \stagefield{Purpose} Start the receiver only when the input power is above a threshold.
 
-\stagefield{Algorithm} $\mathit{power\_trigger} = (\mathit{rssi\_half\_db} \ge \mathit{power\_thres})$, with both operands registered once (\srcr{dot11.v}{617}{618}, \src{dot11.v}{292}). In \state{S_WAIT_POWER_TRIGGER} a high \sig{power_trigger} starts the short preamble search. In \state{S_SYNC_SHORT} a low one aborts it (\srcr{dot11.v}{641}{656}). Later states ignore it (\srcr{dot11.v}{683}{687}).
+\stagefield{Algorithm} $\mathit{power\_trigger} = (\mathit{rssi\_half\_db} \ge \mathit{power\_thres})$, with both operands registered once (\srcr{dot11.v}{617}{618}, \src{dot11.v}{292}). In \state{S_WAIT_POWER_TRIGGER} a high \sig{power_trigger} starts the short preamble search. In \state{S_SYNC_SHORT} a low one aborts it (\srcr{dot11.v}{641}{656}). Later states do not test it.
 
-\stagefield{Inputs} \port*{rssi_half_db}, \regf{2}{10:0}, or the latched \port*{para_rx_sensitivity_th} (\src{openofdm_rx.v}{148}).
+\stagefield{Inputs} \port*{rssi_half_db}, \regf{2}{10:0}.
 
 \stagefield{Outputs} Internal \sig{power_trigger} to the state machine and to the watchdog gate.
 
@@ -75,7 +75,7 @@ In Vivado 2022.2 simulations of the \texttt{zynq} and \texttt{zynquplus} Complex
 
 \stagefield{Throughput} A comparison every cycle. No limit of its own.
 
-\stagefield{Configuration} \regf{2}{10:0}, \port{trigger_mode_setting_en}, \port{para_valid}, \port{para_rx_sensitivity_th}.
+\stagefield{Configuration} \regf{2}{10:0}. With \port{trigger_mode_setting_en} at 1, which openwifi never sets, \port{para_rx_sensitivity_th} latched on \port{para_valid} replaces it (\src{openofdm_rx.v}{148}).
 
 \stagefield{Source} \srcr{dot11.v}{289}{292}, \srcr{dot11.v}{612}{648}, \srcf{dot11_setting_agent.v}.
 
@@ -277,7 +277,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \begin{equation*}
   w[k] = \frac{4\,|H[k]|^2}{\max\bigl(1, \lfloor \sigma^2/128 \rfloor\bigr)}.
 \end{equation*}
-\module{demodulate} computes a piecewise-linear LLR per bit from the I or Q component, multiplies it by $w[k]$, and keeps bits [62:16] of the product. The result is quantized to 3 bits with thresholds at $\pm T, \pm 2T, \pm 3T$, and 0, where $T$ is 413 for legacy and 550 for HT (\srcr{demodulate.v}{145}{161}, \srcr{demodulate.v}{509}{632}). The weights are read back in subcarrier order, wrapping after 48 or 52 (\srcr{demodulate.v}{510}{514}). Hard bits come from the sign and from the decision levels 648 for 16-QAM and 316, 632, and 948 for 64-QAM. These are the constellation boundaries 2 (16-QAM) and 2, 4, and 6 (64-QAM) times $K_\mathrm{MOD}$ of \std{Table 17-14}, $1/\sqrt{10}$ and $1/\sqrt{42}$, at 1024 per unit amplitude (\srcr{demodulate.v}{26}{30}, \srcr{demodulate.v}{354}{430}). With \regf{4}{4} set and \vdef{HAS_OLD_SOFT_BITS_METHOD} defined, the soft values come instead from a fixed partition of the constellation (\srcr{demodulate.v}{672}{1270}).
+\module{demodulate} computes a piecewise-linear LLR per bit from the I or Q component, multiplies it by $w[k]$, and keeps bits [62:16] of the product. The result is quantized to 3 bits with thresholds at $\pm T, \pm 2T, \pm 3T$, and 0, where $T$ is 413 for legacy and 550 for HT (\srcr{demodulate.v}{145}{161}, \srcr{demodulate.v}{509}{632}). The weights are read back in subcarrier order, wrapping after 48 or 52 (\srcr{demodulate.v}{510}{514}). Hard bits come from the sign and from the decision levels 648 for 16-QAM and 316, 632, and 948 for 64-QAM. These are the constellation boundaries 2 (16-QAM) and 2, 4, and 6 (64-QAM) times $K_\mathrm{MOD}$ of \std{Table 17-14}, $1/\sqrt{10}$ and $1/\sqrt{42}$, at 1024 per unit amplitude (\srcr{demodulate.v}{26}{30}, \srcr{demodulate.v}{354}{430}).
 
 \stagefield{Inputs} Equalized points through \module{ofdm_decoder}, \port*{pkt_rate}, \port*{csi}, the noise estimate.
 

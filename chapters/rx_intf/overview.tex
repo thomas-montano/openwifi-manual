@@ -11,10 +11,8 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
 
 \begin{itemize}
   \item \textbf{Normal packet DMA:} \regf{5}{2:0} = 5 selects the internal packet controller. A valid, supported header with an accepted length creates two metadata words. A pass decision from \module{xpu} starts the AXI transfer, whose length comes from \port{pkt_len} when \regf{5}{5} is 1 (\cref{sec:rxi-stage-dma}).
-  \item \textbf{Direct-start DMA:} Start modes 0, 1, and 2 start on a correct FCS, a valid header, or \regf{6}{0}, respectively. Outside internal mode, \regf{7}{0} selects packed bytes or the raw-IQ loopback bus. \reg{9} gives the transfer length when automatic length is off (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{146}).
-  \item \textbf{Endless DMA:} \regf{5}{9} removes the transfer-count limit and TLAST. Data transfer still requires a start pulse and a nonempty FIFO (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{66}{67}).
+  \item \textbf{Other DMA modes:} \reg{5} also selects start modes 0 to 2, endless mode, and a manual DMA length, which the driver does not use (\cref{reg:rxi-5}).
   \item \textbf{Transmit IQ loopback:} \regf{3}{8} replaces the ADC-interface output with \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf}, and their valid. This is a source selection into the receiver, independent of the DMA start mode (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}).
-  \item \textbf{Driver loopback sequence:} The driver writes start mode 7 and \regf{5}{12}, but mode 7 never starts a transfer and bit 12 has no load in the current RTL. The sequence does not establish a working loopback at this commit (\drvsrcr[driver/rx_intf/]{rx_intf.c}{193}{224}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{115}{146}).
   \item \textbf{AGC and interrupts:} The core supplies raw and averaged AGC status. It can delay the AXI DMA S2MM interrupt, forward an FCS event instead, or force the receive interrupt from a register (\cref{sec:rxi-stage-agc}, \cref{sec:rxi-stage-intr}).
 \end{itemize}
 
@@ -23,9 +21,6 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
 
 \begin{itemize}
   \item \textbf{One decoded receive stream:} \port{sample0} feeds \module{openofdm_rx}. \port{sample1} goes only to \module{side_ch} in the board designs. Antenna selection swaps the two input pairs before this split.
-  \item \textbf{No current mixer or DDC:} \reg{1} drives only debug outputs. The driver retains mixer mode names and values, but its mixer write is commented out (\drvsrc[driver/rx_intf/]{rx_intf.c}{273}).
-  \item \textbf{No active rate adaptation:} \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} is defined in \file{rx_iq_intf.v}. The FIFO and pacing logic in the other preprocessor branch are not compiled (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{8}{10}, \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}).
-  \item \textbf{Zero raw-IQ DMA data:} The active bypass ties \sig{rf_iq} to 0. Selecting it with \regf{7}{0} gives \port{sample_strobe} as data valid but zero data (\hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}).
   \item \textbf{No producer backpressure:} The DMA FIFO full and overflow flags do not reach the byte packer or metadata controller. AXI TREADY stalls only the read side (\cref{sec:rxi-stage-axis}).
   \item \textbf{FCS byte replacement:} The core replaces the last byte of the received FCS with the FCS result and sequence number. It does not preserve that byte in the DMA buffer (\hwsrc{ip/rx_intf/src/byte_to_word_fcs_sn_insert.v}{35}).
   \item \textbf{No top-level testbench:} Only \module{adc_intf} has a unit test, with no pass criterion (\cref{sec:rxi-tb}).
@@ -41,9 +36,7 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
   \midrule
   \endhead
   Clocks & \port{s00_axi_aclk} and \port{m00_axis_aclk} must be one clock. Register fields reach aclk logic without synchronizers. & \cref{sec:rxi-reset} \\
-  Configuration & Use start mode 5 for normal packet DMA. Other modes bypass the metadata words at the output mux. & \cref{sec:rxi-stage-dma} \\
   Configuration & Reset values do not pass frames. Write at least \reg{5}, \reg{6}, and \reg{12}, and \reg{11} for the driver's signal level. & \cref{sec:rxi-init} \\
-  Configuration & Register 4 and parts of registers 3 and 5 belong to bypassed or removed logic. The loopback branch of the driver still writes them. & \cref{sec:rxi-regs} \\
   Antenna, mute & \regf{16}{0} and \port{mute_adc_out_to_bb} cross into \port{adc_clk}. The mute zeros the selected low pair after the antenna swap, not both antennas. & \cref{sec:rxi-stage-adc} \\
   ADC gain & \regf{11}{2:0} shifts without saturation. Code 7 uses a different coding style from codes 0 to 6 and shifts by 4. & \cref{sec:rxi-stage-adc} \\
   IQ lanes & Both input sources carry I in [15:0]. \port{sample0} and \port{sample1} carry I in [31:16], for ADC and loopback samples alike. & \cref{sec:rxi-stage-iq} \\
@@ -51,7 +44,6 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
   AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. & \cref{sec:rxi-stage-agc} \\
   AGC & Raw and filtered status have different reset sources and latency. Four boards connect the filtered status rather than the raw one to \module{side_ch}. & \cref{sec:rxi-chain} \\
   Packet filter & \module{rx_intf} and \module{xpu} each apply their own maximum-length register. Keep both consistent with the receiver and the DMA buffer. & \cref{sec:rxi-conventions} \\
-  DMA source & \regf{7}{0} = 1 outside start mode 5 selects \sig{rf_iq}, which the active IQ bypass ties to 0. The DMA then carries zero data, with \port{sample_strobe} as valid. It is not a raw-IQ capture path. & \cref{reg:rxi-7} \\
   DMA format & TSTRB is all ones on every beat, including a zero-padded final beat. Use \port{pkt_len}, not TSTRB, to find the frame length. & \cref{sec:rxi-packet} \\
   DMA format & TLAST is gated by TREADY. It is high only in the cycle that transfers the final beat, not while TVALID waits. & \cref{tab:rxi-ports-axis} \\
   DMA recovery & The automatic TLAST of a timeout has no TVALID, so an AXI4-Stream slave may never take it. & \cref{sec:rxi-timeout} \\

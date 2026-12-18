@@ -42,8 +42,7 @@ Paths are relative to \file{ip/xpu} of openwifi-hw.
   \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/xpu/xpu.tcl}{98}{101}). \\
   \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/xpu/xpu.tcl}{102}). \\
   \file{openwifi_hw_git_rev.v} & Rewritten with \vdef{OPENWIFI_HW_GIT_REV} (\hwsrcr{ip/xpu/xpu.tcl}{105}{110}). \\
-  \file{spi_command.v} & Rewritten with \vdef{SPI_HIGH} and \vdef{SPI_LOW}. \sigfmt{grounded_rf_port} = 0 selects the TX LO words (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}). \\*
-  \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Board flow only, copied by \file{ip_repo_gen.tcl} (\hwsrcr{boards/ip_repo_gen.tcl}{86}{87}). Not used by \texttt{xpu}. \\
+  \file{spi_command.v} & Rewritten with \vdef{SPI_HIGH} and \vdef{SPI_LOW}. \sigfmt{grounded_rf_port} = 0 selects the TX LO words (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

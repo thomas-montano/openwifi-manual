@@ -20,7 +20,7 @@ Every reset in the core is synchronous and active high inside \module{dot11}, ex
   Source & Clears & Does not clear \\
   \midrule
   \endhead
-  \port*{s00_axi_aresetn} low & Everything: all AXI registers to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}), the receiver (\srcr{openofdm_rx.v}{214}{215}), the watchdog counters (\srcr{signal_watchdog.v}{127}{131}), the threshold latch (\src{dot11_setting_agent.v}{25}). & Nothing. After this reset the driver must program the registers again. \\
+  \port*{s00_axi_aresetn} low & Everything: all AXI registers to 0 (\srcr{openofdm_rx_s_axi.v}{296}{321}), the receiver (\srcr{openofdm_rx.v}{214}{215}), and the watchdog counters (\srcr{signal_watchdog.v}{127}{131}). & Nothing. After this reset the driver must program the registers again. \\
   \regf{0}{0} set & The receiver: \module{dot11} with its state machine and datapath, \reg{20}, and \module{phy_len_calculation}. The reset holds while the bit is 1. & AXI registers, watchdog counters. \\
   Watchdog \sig{receiver_rst} & \module{dot11} through its \sig{reset} input (\src{openofdm_rx.v}{214}). & \reg{20} and \module{phy_len_calculation}, which use \sig{reset_without_watchdog} (\src{dot11.v}{162}, \src{dot11.v}{531}). AXI registers, watchdog counters. \\
   \port*{long_preamble_detected} & \module{phy_len_calculation} (\src{dot11.v}{531}). & Everything else. \\*
@@ -194,7 +194,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \midrule
   \endhead
   \vdef{OPENOFDM_RX_ENABLE_DBG} & pre\_def, from a script argument (\srcr[]{openofdm_rx.tcl}{86}{105}) & Adds \texttt{mark\_debug} and \texttt{DONT\_TOUCH} attributes to selected nets for ILA debugging (\srcr{openofdm_rx.v}{7}{11}). Any argument \texttt{NAME} becomes \texttt{OPENOFDM\_RX\_NAME}. \\
-  \vdef{HAS_OLD_SOFT_BITS_METHOD} & pre\_def, when \texttt{fpga\_size\_flag} is 1 (\srcr[]{openofdm_rx.tcl}{74}{76}) & Builds the hard-partition soft-bit method selected by \regf{4}{4} (\src{demodulate.v}{678}). Without it that method outputs zeros. \\
+  \vdef{HAS_OLD_SOFT_BITS_METHOD} & pre\_def, when \texttt{fpga\_size\_flag} is 1 (\srcr[]{openofdm_rx.tcl}{74}{76}) & Builds the soft-bit method that \regf{4}{4} = 1 selects (\src{demodulate.v}{678}). \\
   \vdef{CLK_SPEED_100M}, \texttt{\_200M}, \texttt{\_240M}, \texttt{\_400M} & pre\_def (\srcr[]{openofdm_rx.tcl}{57}{67}) & Testbench clock only (\srcr{dot11_tb.v}{257}{285}). \\
   \vdef{BETTER_SENSITIVITY} & pre\_def (\src[]{openofdm_rx.tcl}{69}) & Testbench only. Sets the detection threshold scale of \module{dot11_tb} to 1 (\srcr{dot11_tb.v}{9}{13}). \\
   \vdef{SAMPLE_FILE} & pre\_def (\srcr[]{openofdm_rx.tcl}{78}{85}) & Testbench IQ input file. \\
@@ -275,7 +275,7 @@ The cores that read the outputs of \sigfmt{openofdm_rx} depend on more than the 
   & \module{side_ch} & Its rising edge starts a packet and empties the CSI FIFO, also during a capture (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}, \cref{sec:sch-fail}). \\
   \port*{csi}, \port*{csi_valid} & \module{side_ch} & The 64 bins come in consecutive cycles. The capture switches from CSI to equalizer output at the first falling edge of \port{csi_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{480}{482}). The HT estimate must follow the header strobe of its frame. In an A-MPDU it comes before the first MPDU strobe and is lost (\cref{sec:sch-fail}). \\
   \port*{equalizer}, \port*{equalizer_valid}, \port*{ofdm_symbol_eq_out_pulse} & \module{side_ch} & One \port{ofdm_symbol_eq_out_pulse} per equalized symbol. The count ignores the first pulse after the packet start, the SIGNAL symbol of a legacy frame, and adds $N_\mathrm{DBPS}$ for each later pulse. After the HT header strobe it restarts at $N_\mathrm{DBPS}$ with the next pulse (\hwsrcr{ip/side_ch/src/side_ch_control.v}{440}{458}). 48 equalizer strobes per legacy symbol and 52 per HT symbol (\cref{tab:sch-csiformat}). \\*
-  \port*{short_preamble_detected}, \port*{long_preamble_detected} & \module{side_ch} & Event counters and IQ capture triggers (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{94}, \hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{102}, \hwsrc{ip/side_ch/src/side_ch_control.v}{592}). \port{long_preamble_detected} also clears the FCS flag of IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{558}). \\
+  \port*{short_preamble_detected}, \port*{long_preamble_detected} & \module{side_ch} & IQ capture triggers (\hwsrc{ip/side_ch/src/side_ch_control.v}{592}). \port{long_preamble_detected} also clears the FCS flag of IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{558}). \\
   \bottomrule
 \end{longtable}
 }

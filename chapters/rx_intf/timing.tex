@@ -23,7 +23,7 @@ Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \
   Decimation & One-bit count toggles on each high \port{adc_valid}. Every second valid event returns the decimation level to high. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{109}{118} \\
   ADC data crossing & Two aclk registers. Absolute latency varies with clock phase. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{120}{134} \\
   ADC valid crossing & Two aclk registers and a delayed copy. Output valid pulses on a synchronized rising level. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{29}{36} \\
-  Sample output & Combinational source selection and active rate-adapter bypass. No further register. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59} \\
+  Sample output & Combinational source selection. No further register. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{51}{55} \\
   Raw AGC & Asynchronous FIFO with two CDC stages and read latency 1. & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{42}{88} \\*
   Filtered AGC & Raw status followed by a 32-sample moving average and its write-count detection pipeline. & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{90}{101} \\
   \bottomrule
@@ -104,8 +104,6 @@ Normal operation uses start mode 5, automatic length, and automatic AXI reset. L
   \caption[Start of a normal packet DMA transfer]{Start of a normal packet DMA transfer, derived from the RTL. $P$ is the edge that samples the pass decision. The waveform assumes a nonempty FIFO and TREADY high. A later TREADY stall postpones data acceptance without changing the start sequence.}
   \label{fig:rxi-wave-dma}
 \end{figure}
-
-Direct start modes bypass the metadata output mux. Their start event replaces $P$, but the same edge detector, \state{INIT_COUNTER} and \state{SEND_STREAM} sequence applies. Automatic length still comes from the internal controller when \regf{5}{5}=1, even though its data output is not selected. A direct mode therefore needs a deliberate length configuration if its start event does not correspond to the internal packet sequence.
 
 \subsection{Filter drop and recovery}
 \label{sec:rxi-drop}

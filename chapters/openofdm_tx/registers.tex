@@ -114,7 +114,7 @@ The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this 
 \subsection{Initialization sequence}
 \label{sec:otx-init}
 
-\sigfmt{hw_init} writes the same values in both driver modes, in this order (\drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{63}{96}). It runs at probe of the module and again in \sigfmt{openwifi_start} and \sigfmt{openwifi_dev_probe} of \file{sdr.c}, with mode \sigfmt{OPENOFDM_TX_NORMAL} (\drvsrc[driver/openofdm_tx/]{openofdm_tx.c}{141}, \drvsrc{sdr.c}{1647}, \drvsrc{sdr.c}{2479}, \drvsrc{sdr.c}{2390}).
+\sigfmt{hw_init} writes the following values, in this order (\drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{63}{96}). It runs at probe of the module and again in \sigfmt{openwifi_start} of \file{sdr.c} (\drvsrc[driver/openofdm_tx/]{openofdm_tx.c}{141}, \drvsrc{sdr.c}{1647}).
 
 \Needspace{12\baselineskip}% keep the initialization table together
 {\small

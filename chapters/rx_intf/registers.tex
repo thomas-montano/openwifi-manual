@@ -7,7 +7,7 @@ The register file is \hwfile{ip/rx_intf/src/rx_intf_s_axi.v}, generated from the
 Writable registers reset to 0 on \port{s00_axi_aresetn} and read back what was written (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{293}{317}). Register 31 copies its input every cycle. Unimplemented slots read 0 and ignore writes (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{686}{720}). Byte strobes apply to every writable register.
 
 \begin{warnbox}
-Reset values do not give normal receive DMA. Start mode 0 bypasses the internal metadata path, and a zero maximum length rejects every valid header in internal mode. A timeout of 0 ends every filter wait and every transfer within about 1\,\textmu s. \regf{5}{5} = 0 takes the DMA length from \reg{9}, whose reset value underflows when the top level subtracts one. A system without the openwifi driver needs the working values of \cref{sec:rxi-init} before releasing \regf{0}{4}.
+Reset values do not give normal receive DMA. Start mode 0 skips the packet controller, a zero maximum length rejects every valid header in start mode 5, and a timeout of 0 ends every filter wait and every transfer within about 1\,\textmu s. A system without the openwifi driver needs the working values of \cref{sec:rxi-init} before releasing \regf{0}{4}.
 \end{warnbox}
 
 \leadin
@@ -34,13 +34,13 @@ Reset values do not give normal receive DMA. Start mode 0 bypasses the internal 
   \midrule
   \endhead
   0 & 0x00 & \sigfmt{MULTI_RST} & RW & Submodule resets (\cref{reg:rxi-0}) \\
-  1 & 0x04 & \sigfmt{MIXER_CFG} & RW & Debug triggers, no mixer (\cref{reg:rxi-1}) \\
+  1 & 0x04 & \sigfmt{MIXER_CFG} & RW & Debug triggers (\cref{reg:rxi-1}) \\
   2 & 0x08 & \sigfmt{INTERRUPT_TEST} & RW & Receive interrupt source and override (\cref{reg:rxi-2}) \\
-  3 & 0x0C & \sigfmt{IQ_SRC_SEL} & RW & TX IQ loopback and inactive valid delay (\cref{reg:rxi-3}) \\
-  4 & 0x10 & \sigfmt{IQ_CTRL} & RW & Inactive rate-adapter controls (\cref{reg:rxi-4}) \\
+  3 & 0x0C & \sigfmt{IQ_SRC_SEL} & RW & TX IQ loopback (\cref{reg:rxi-3}) \\
+  4 & 0x10 & \sigfmt{IQ_CTRL} & RW & Stored, no effect (\cref{reg:rxi-4}) \\
   5 & 0x14 & \sigfmt{START_TRANS_TO_PS_MODE} & RW & Start mode, DMA length, and recovery (\cref{reg:rxi-5}) \\
   6 & 0x18 & \sigfmt{START_TRANS_TO_PS} & RW & External start and maximum frame length (\cref{reg:rxi-6}) \\
-  7 & 0x1C & \sigfmt{START_TRANS_TO_PS_SRC_SEL} & RW & Packet or raw-IQ DMA source (\cref{reg:rxi-7}) \\
+  7 & 0x1C & \sigfmt{START_TRANS_TO_PS_SRC_SEL} & RW & Data of start modes 0 to 2 (\cref{reg:rxi-7}) \\
   8 & 0x20 & \sigfmt{NUM_DMA_SYMBOL_TO_PL} & RW & Stored, no load (\cref{reg:rxi-8}) \\
   9 & 0x24 & \sigfmt{NUM_DMA_SYMBOL_TO_PS} & RW & Manual DMA beat count (\cref{reg:rxi-8}) \\
   10 & 0x28 & \sigfmt{CFG_DATA_TO_ANT} & RW & Stored, no load (\cref{reg:rxi-10}) \\
@@ -67,7 +67,6 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[3] & \module{rx_iq_intf} reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{403}) & 0 & 1 asserts reset. The active IQ bypass has no state to clear. \\
   {}[4] & \module{rx_intf_m_axis} reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{509}) & 0 & 1 holds the AXI4-Stream master and FIFO in reset. \\
   {}[5] & \module{adc_intf} receiving reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{331}) & 0 & 1 clears the aclk-side ADC data and valid registers. \\
   {}[7] & Byte packer and sequence resets (\hwsrcr{ip/rx_intf/src/rx_intf.v}{425}{426}) & 0 & 1 clears the byte pipeline, packing output, and 7-bit sequence. \\*
@@ -77,7 +76,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times, and 0 eight times, then holds bit 4 while DMA is prepared (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{189}). The normal sequence later pulses bits 2 and 4, although bit 2 has no effect, and holds bit 4 again (\drvsrcr[driver/rx_intf/]{rx_intf.c}{333}{335}). The accessor \sigfmt{RX_INTF_REG_M_AXIS_RST_write} preserves other bits while changing bit 4 (\drvsrcr[driver/rx_intf/]{rx_intf.c}{93}{105}).
+\paragraph{Driver use:} \sigfmt{hw_init} writes 0 eight times, 0xFFFFFFFF 32 times, and 0 eight times, then holds bit 4 while DMA is prepared (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{189}). It later writes 0x14 and 0, which pulses bit 4, and holds bit 4 again (\drvsrcr[driver/rx_intf/]{rx_intf.c}{333}{335}). The accessor \sigfmt{RX_INTF_REG_M_AXIS_RST_write} preserves other bits while changing bit 4 (\drvsrcr[driver/rx_intf/]{rx_intf.c}{93}{105}).
 
 % ------------------------------------------------------------------ reg 1
 \subsection{Register 1 (0x04): debug triggers}
@@ -95,7 +94,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} Not written by the driver. The macro keeps the name \sigfmt{MIXER_CFG}, but no mixer exists in this source tree and the mixer write is commented out (\drvsrc[driver/rx_intf/]{rx_intf.c}{273}).
+\paragraph{Driver use:} Not written by the driver.
 
 % ------------------------------------------------------------------ reg 2
 \subsection{Register 2 (0x08): receive interrupt source and override}
@@ -118,7 +117,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \paragraph{Driver use:} 0x100 while the interface is stopped or DMA is being set up, then 0 to enable the delayed S2MM interrupt (\drvsrc{sdr.c}{1657}, \drvsrc{sdr.c}{1720}, \drvsrc{sdr.c}{1773}).
 
 % ------------------------------------------------------------------ reg 3
-\subsection{Register 3 (0x0C): IQ source and inactive valid delay}
+\subsection{Register 3 (0x0C): transmit IQ loopback}
 \regdef{3}
 
 {\small
@@ -127,17 +126,16 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[4] & \sig{rf_iq_valid_delay_sel} & 0 & Connected to \module{rx_iq_intf}, but used only in the bypassed rate-adapter branch. No current effect. \\*
   {}[8] & Loopback source select & 0 & 0 selects the ADC-interface output. 1 selects \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf}, and their valid (\hwsrcr{ip/rx_intf/src/rx_intf.v}{262}{266}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} Not written in normal mode. The loopback branch writes 0x15, which sets bits 0, 2, and 4, not the active loopback bit 8 (\drvsrc[driver/rx_intf/]{rx_intf.c}{196}). That write therefore does not select TX IQ in the current top level.
+\paragraph{Driver use:} Not written by the driver.
 
 % ------------------------------------------------------------------ reg 4
-\subsection{Register 4 (0x10): inactive rate-adapter controls}
+\subsection{Register 4 (0x10): stored value without an effect}
 \regdef{4}
 
 {\small
@@ -146,15 +144,13 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[1] & \sig{fifo_in_en} of \module{rx_iq_intf}, inverted (\hwsrc{ip/rx_intf/src/rx_intf.v}{410}) & 0 & No effect. The active \vdef{RX_IQ_RATE_ADAPTATION_BYPASS} branch ignores it (\hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59}). \\
-  {}[2] & \sig{fifo_out_en}, inverted (\hwsrc{ip/rx_intf/src/rx_intf.v}{411}) & 0 & No effect, as bit 1. \\*
-  {}[3] & \sig{bb_20M_en} (\hwsrc{ip/rx_intf/src/rx_intf.v}{412}) & 0 & No effect, as bit 1. \\
+  {}[31:0] & Bits [3:1] reach inputs of \module{rx_iq_intf} that it does not use (\hwsrcr{ip/rx_intf/src/rx_intf.v}{410}{412}) & 0 & Stored and read back. No effect. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 0 in normal mode (\drvsrc[driver/rx_intf/]{rx_intf.c}{299}). The loopback branch sets bit 3 (\drvsrcr[driver/rx_intf/]{rx_intf.c}{203}{206}).
+\paragraph{Driver use:} 0 (\drvsrc[driver/rx_intf/]{rx_intf.c}{299}).
 
 % ------------------------------------------------------------------ reg 5
 \subsection{Register 5 (0x14): DMA start mode and control}
@@ -166,7 +162,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[2:0] & \sig{start_1trans_mode} & 0 & Start event and output-mux selection (\cref{tab:rxi-startmodes}). \\
+  {}[2:0] & \sig{start_1trans_mode} & 0 & 5: the packet controller starts each transfer after a filter pass and adds the metadata. 0, 1, and 2 start on a correct FCS, a valid header, or \regf{6}{0}, without metadata. Other values never start a transfer (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{146}). \\
   {}[3] & \sig{fcs_valid_internal} select & 0 & 0 selects correct-FCS events. 1 selects every FCS strobe. This affects only the alternative interrupt source (\hwsrc{ip/rx_intf/src/rx_intf.v}{249}). \\
   {}[5] & Automatic DMA length & 0 & 1 uses the length observed by the internal controller. 0 uses \reg{9} (\hwsrc{ip/rx_intf/src/rx_intf.v}{254}). \\
   {}[9] & \sig{endless_mode} & 0 & 1 removes the beat-count limit and TLAST (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{66}{67}). \\*
@@ -176,28 +172,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-{\small
-\begin{longtable}{@{}L{0.10}L{0.27}L{0.63}@{}}
-  \caption{DMA start modes in register 5[2:0].}\label{tab:rxi-startmodes}\\
-  \toprule
-  Mode & Start event & Data path \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Mode & Start event & Data path \\
-  \midrule
-  \endhead
-  0 & Correct FCS & Outside internal mode: byte packer if \regf{7}{0}=0, raw-IQ bus if 1. No metadata insertion at the output mux. \\
-  1 & Valid header & Same direct source selection. \\
-  2 & \regf{6}{0} & Same direct source selection. The register level is used directly, so a held high value produces only the initial rising edge at the AXI master. \\
-  3, 4, 6, 7 & Never & No start pulse, regardless of external events. \\
-  5 & Internal \sig{start_m_axis} after filter pass & Metadata controller output. \regf{7}{0} is ignored in this mode. \\*
-  All & & Output selection is combinational from the mode and source bit (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{146}). \\
-  \bottomrule
-\end{longtable}
-}
-
-\paragraph{Driver use:} 0x00010025 in normal mode: internal start mode 5, automatic length, and automatic AXI reset enabled (\drvsrc[driver/rx_intf/]{rx_intf.c}{300}). The loopback branch writes 0x37 and then 0x1037. Their mode field is 7, which has no start event, and bit 12 has no load in the RTL (\drvsrcr[driver/rx_intf/]{rx_intf.c}{198}{209}).
+\paragraph{Driver use:} 0x00010025: internal start mode 5, automatic length, and automatic AXI reset enabled (\drvsrc[driver/rx_intf/]{rx_intf.c}{300}).
 
 % ------------------------------------------------------------------ reg 6
 \subsection{Register 6 (0x18): external start and maximum frame length}
@@ -209,17 +184,17 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[0] & \sig{start_1trans_ext_trigger} & 0 & Starts direct mode 2 while high. The AXI master detects a rising edge of the resulting start signal. \\*
+  {}[0] & \sig{start_1trans_ext_trigger} & 0 & Start event of start mode 2. \\*
   {}[31:16] & \sig{max_signal_len_th} & 0 & Longest \port{pkt_len} accepted by the internal packet controller. The minimum is fixed at 14 (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 1700 in [31:16] and 0 in bit 0, giving 0x06A40000 (\drvsrc[driver/rx_intf/]{rx_intf.c}{321}, \drvsrc{hw_def.h}{260}). The loopback branch pulses bit 0 but leaves start mode 7 selected, so the pulse has no effect on the current AXI master.
+\paragraph{Driver use:} 1700 in [31:16] and 0 in bit 0, giving 0x06A40000 (\drvsrc[driver/rx_intf/]{rx_intf.c}{321}, \drvsrc{hw_def.h}{260}).
 
 % ------------------------------------------------------------------ reg 7
-\subsection{Register 7 (0x1C): direct DMA source}
+\subsection{Register 7 (0x1C): data of start modes 0 to 2}
 \regdef{7}
 
 {\small
@@ -228,13 +203,13 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[0] & \sig{src_sel} of \module{rx_intf_pl_to_m_axis} (\hwsrc{ip/rx_intf/src/rx_intf.v}{477}) & 0 & DMA source outside start mode 5. 0 selects packed frame bytes. 1 selects \sig{rf_iq} with \port{sample_strobe}, and the active IQ bypass ties \sig{rf_iq} to 0 (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}, \hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}). Ignored in start mode 5. \\
+  {}[0] & \sig{src_sel} of \module{rx_intf_pl_to_m_axis} (\hwsrc{ip/rx_intf/src/rx_intf.v}{477}) & 0 & Data of start modes 0 to 2: packed frame bytes when 0, zeros when 1 (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{110}{111}, \hwsrc{ip/rx_intf/src/rx_iq_intf.v}{57}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 0 in normal mode and 1 in the loopback branch (\drvsrc[driver/rx_intf/]{rx_intf.c}{322}, \drvsrc[driver/rx_intf/]{rx_intf.c}{197}).
+\paragraph{Driver use:} 0 (\drvsrc[driver/rx_intf/]{rx_intf.c}{322}).
 
 % ------------------------------------------------------------------ reg 8, 9
 \subsection{Registers 8 and 9 (0x20, 0x24): manual DMA lengths}
@@ -247,13 +222,13 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   \midrule
   \endhead
   \reg{8} [31:0] & none & 0 & Stored and read back. \\*
-  \reg{9} [13:0] & \sig{num_dma_symbol_to_ps} when \regf{5}{5} is 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{254}) & 0 & Total number of DMA beats. The top level subtracts one because \module{rx_intf_m_axis} compares its zero-based read pointer inclusively (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{66}{67}). The reset value 0 underflows to 0x3FFF. \\
+  \reg{9} [13:0] & \sig{num_dma_symbol_to_ps} when \regf{5}{5} is 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{254}) & 0 & Number of DMA beats. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} Both registers receive the \sigfmt{hw_init} argument, 8 in the normal and probe calls. Normal mode selects automatic length, so only the write to register 9 matters if software later disables automatic length (\drvsrcr[driver/rx_intf/]{rx_intf.c}{325}{326}, \drvsrc[driver/rx_intf/]{rx_intf.c}{420}).
+\paragraph{Driver use:} 8 each, which has no effect with automatic length (\drvsrcr[driver/rx_intf/]{rx_intf.c}{325}{326}, \drvsrc[driver/rx_intf/]{rx_intf.c}{420}).
 
 % ------------------------------------------------------------------ reg 10
 \subsection{Register 10 (0x28): stored configuration without a load}
@@ -271,7 +246,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 0x100 in normal initialization and 0x10 in the driver's bypass mode (\drvsrc[driver/rx_intf/]{rx_intf.c}{327}, \drvsrcr[driver/rx_intf/]{rx_intf.c}{338}{340}). Neither value changes the datapath.
+\paragraph{Driver use:} 0x100, which has no effect (\drvsrc[driver/rx_intf/]{rx_intf.c}{327}).
 
 % ------------------------------------------------------------------ reg 11
 \subsection{Register 11 (0x2C): ADC baseband gain}
@@ -344,7 +319,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} \texttt{mac80211} RX antenna numbers 1 and 2 map to register values 0 and 1. The driver writes and reads back this register whenever the antenna changes (\drvsrc{sdr.c}{1520}, \drvsrcr{sdr.c}{1559}{1565}). The write in \sigfmt{hw_init} is commented out, so initialization leaves the register unchanged (\drvsrcr[driver/rx_intf/]{rx_intf.c}{330}{331}).
+\paragraph{Driver use:} \texttt{mac80211} RX antenna numbers 1 and 2 map to register values 0 and 1. The driver writes and reads back this register whenever the antenna changes (\drvsrc{sdr.c}{1520}, \drvsrcr{sdr.c}{1559}{1565}). \sigfmt{hw_init} does not write it, so initialization leaves the register unchanged.
 
 % ------------------------------------------------------------------ reg 31
 \subsection{Register 31 (0x7C): partially driven read-only slot}
@@ -356,7 +331,7 @@ The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment f
 \subsection{Initialization sequence}
 \label{sec:rxi-init}
 
-The normal openwifi driver writes the following values, in this order (\drvsrcr[driver/rx_intf/]{rx_intf.c}{173}{344}). \sigfmt{hw_init} runs at component probe and again whenever the interface starts (\drvsrc[driver/rx_intf/]{rx_intf.c}{420}, \drvsrc{sdr.c}{1645}).
+The driver writes the following values, in this order (\drvsrcr[driver/rx_intf/]{rx_intf.c}{173}{344}). \sigfmt{hw_init} runs at component probe and again whenever the interface starts (\drvsrc[driver/rx_intf/]{rx_intf.c}{420}, \drvsrc{sdr.c}{1645}).
 
 {\small
 \begin{longtable}{@{}L{0.07}L{0.18}L{0.22}L{0.32}L{0.21}@{}}
@@ -372,17 +347,17 @@ The normal openwifi driver writes the following values, in this order (\drvsrcr[
   1 & \reg{12} & 7000 & Filter and TLAST timeout. & \drvsrc[driver/rx_intf/]{rx_intf.c}{179} \\
   2 & \reg{0} & 0 eight times, 0xFFFFFFFF 32 times, 0 eight times & Pulses every reset bit, including stored-only bits. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{181}{187} \\
   3 & \regf{0}{4} & 1 & Holds the AXI master in reset. & \drvsrc[driver/rx_intf/]{rx_intf.c}{189} \\
-  4 & \reg{0}, then bit 4 & 0, then hold bit 4 & Repeats reset release and DMA hold in the non-loopback branch. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{289}{290} \\
+  4 & \reg{0}, then bit 4 & 0, then hold bit 4 & Repeats reset release and DMA hold. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{289}{290} \\
   5 & \reg{2} & 0x100 & Forces receive interrupt low. & \drvsrc[driver/rx_intf/]{rx_intf.c}{293} \\
   6 & \reg{13} & 300 & Delayed S2MM interrupt by 30\,\textmu s. & \drvsrc[driver/rx_intf/]{rx_intf.c}{297} \\
-  7 & \reg{4} & 0 & No effect with the active bypass. & \drvsrc[driver/rx_intf/]{rx_intf.c}{299} \\
+  7 & \reg{4} & 0 & No effect. & \drvsrc[driver/rx_intf/]{rx_intf.c}{299} \\
   8 & \reg{5} & 0x00010025 & Internal packet mode, automatic length, and automatic reset. & \drvsrc[driver/rx_intf/]{rx_intf.c}{300} \\
   9 & \reg{6} & 0x06A40000 & Maximum accepted frame length 1700. & \drvsrc[driver/rx_intf/]{rx_intf.c}{321} \\
-  10 & \reg{7} & 0 & Packed-byte source outside internal mode. & \drvsrc[driver/rx_intf/]{rx_intf.c}{322} \\
-  11 & \reg{8}, \reg{9} & 8, 8 & Stored or manual lengths, unused in automatic mode. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{325}{326} \\
+  10 & \reg{7} & 0 & No effect in start mode 5. & \drvsrc[driver/rx_intf/]{rx_intf.c}{322} \\
+  11 & \reg{8}, \reg{9} & 8, 8 & No effect with automatic length. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{325}{326} \\
   12 & \reg{10} & 0x00000100 & No effect, no load. & \drvsrc[driver/rx_intf/]{rx_intf.c}{327} \\
   13 & \reg{11} & 4 & ADC left shift by four bits. & \drvsrc[driver/rx_intf/]{rx_intf.c}{328} \\
-  14 & \reg{0} & 0x14, then 0 & Pulses bit 4 and stored-only bit 2. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{333}{334} \\*
+  14 & \reg{0} & 0x14, then 0 & Pulses bit 4. & \drvsrcr[driver/rx_intf/]{rx_intf.c}{333}{334} \\*
   15 & \regf{0}{4} & 1 & Holds the AXI master until DMA setup completes. & \drvsrc[driver/rx_intf/]{rx_intf.c}{335} \\
   \bottomrule
 \end{longtable}

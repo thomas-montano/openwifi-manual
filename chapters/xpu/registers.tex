@@ -305,7 +305,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} Not written by the driver (\drvsrc[driver/xpu/]{xpu.c}{336}).
+\paragraph{Driver use:} Not written by the driver.
 
 % ------------------------------------------------------------------ reg 12
 \subsection{Register 12 (0x30): Block ACK history and TID}
@@ -443,8 +443,7 @@ The three values are copied into the queue named by their own bits [21:20] after
   \midrule
   \endhead
   {}[15:0] & \sig{duration_extra} (\hwsrc{ip/xpu/src/xpu.v}{571}) & 0 & Microseconds added to the Duration field of every ACK, CTS, and Block ACK (\hwsrc{ip/xpu/src/tx_control.v}{421}, \hwsrc{ip/xpu/src/tx_control.v}{449}, \hwsrc{ip/xpu/src/tx_control.v}{451}). \\
-  {}[19:16] & \sig{cts_torts_rate}[3:0] (\hwsrc{ip/xpu/src/xpu.v}{570}) & 0 & L-SIG RATE code of every response (\hwsrc{ip/xpu/src/tx_control.v}{259}), as in \cref{tab:orx-rates}. 0 is not a valid rate. \\
-  {}[20] & \sig{cts_torts_rate}[4] & 0 & No effect. The code that used it is commented out (\hwsrc{ip/xpu/src/tx_control.v}{257}). \\*
+  {}[19:16] & \sig{cts_torts_rate}[3:0] (\hwsrc{ip/xpu/src/xpu.v}{570}) & 0 & L-SIG RATE code of every response (\hwsrc{ip/xpu/src/tx_control.v}{259}), as in \cref{tab:orx-rates}. 0 is not a valid rate. \\*
   {}[31] & \sig{cts_torts_disable} (\hwsrc{ip/xpu/src/xpu.v}{569}) & 0 & 1: no CTS is sent in answer to an RTS (\hwsrc{ip/xpu/src/tx_control.v}{336}). \\
   \bottomrule
 \end{longtable}

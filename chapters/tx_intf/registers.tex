@@ -252,8 +252,7 @@ Bits [31:0] are stored per frame in the configuration entry of the queue. Bits [
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[0] & Queue FIFO read, inverted (\hwsrc{ip/tx_intf/src/tx_intf.v}{437}) & 0 & 1 stops the reads of the queue FIFOs. The frame controller still writes the frame buffer, so the frame repeats the head word, and the DMA words stay for the next frame. \\*
-  {}[1] & \sig{data_valid_from_acc}, inverted (\hwsrc{ip/tx_intf/src/tx_intf.v}{312}) & 0 & No effect. \module{dac_intf} does not use the input. \\
+  {}[0] & Queue FIFO read, inverted (\hwsrc{ip/tx_intf/src/tx_intf.v}{437}) & 0 & 1 stops the reads of the queue FIFOs. The frame controller still writes the frame buffer, so the frame repeats the head word, and the DMA words stay for the next frame. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -345,9 +344,8 @@ Bits [31:0] are stored per frame in the configuration entry of the queue. Bits [
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[15:0] & \sig{max_tx_bytes} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{235}) & 0 & Largest sum of subframe lengths in one A-MPDU. \\
-  {}[21:16] & \sig{buf_size} & 0 & Largest number of subframes in one A-MPDU. \\*
-  {}[24:22] & \sig{ampdu_density} & 0 & Decoded, no load. \\
+  {}[15:0] & \sig{max_tx_bytes} (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{235}) & 0 & Largest sum of subframe lengths in one A-MPDU. \\*
+  {}[21:16] & \sig{buf_size} & 0 & Largest number of subframes in one A-MPDU. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -355,7 +353,7 @@ Bits [31:0] are stored per frame in the configuration entry of the queue. Bits [
 
 With \sig{buf_size} 0, the reset value, a subframe never joins an A-MPDU. The controller sends frames built from the stored settings of an earlier subframe, again and again, and never the subframe itself. The simulation shows this loop (\cref{sec:txi-stage-aggr}).
 
-\paragraph{Driver use:} Written when mac80211 makes a Block ACK session operational: \sigfmt{buf_size} 4, \sigfmt{max_tx_bytes} $2^{13+f}-1$ with the A-MPDU length exponent $f$ of the peer, and its density in bits [26:24], where the RTL does not read it (\drvsrcr{sdr.c}{2148}{2153}).
+\paragraph{Driver use:} Written when mac80211 makes a Block ACK session operational: \sigfmt{buf_size} 4, \sigfmt{max_tx_bytes} $2^{13+f}-1$ with the A-MPDU length exponent $f$ of the peer, and its density in bits [26:24], which have no effect (\drvsrcr{sdr.c}{2148}{2153}).
 
 % ------------------------------------------------------------------ reg 16
 \subsection{Register 16 (0x40): antennas}
@@ -374,7 +372,7 @@ With \sig{buf_size} 0, the reset value, a subframe never joins an A-MPDU. The co
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} The transmit antenna mask of mac80211: 1 writes 1, 2 writes 2, and 3 writes 19, so both antennas send with a delay of one sample, 50\,ns, on antenna 1 (\drvsrc{sdr.c}{1519}, \drvsrc{sdr.c}{1550}). The driver reads the value back and fails when it differs (\drvsrcr{sdr.c}{1551}{1554}). \sigfmt{hw_init} does not write it (\drvsrcr[driver/tx_intf/]{tx_intf.c}{350}{351}). The simulation confirms the lanes for 1, 2, 19, and 0x20.
+\paragraph{Driver use:} The transmit antenna mask of mac80211: 1 writes 1, 2 writes 2, and 3 writes 19, so both antennas send with a delay of one sample, 50\,ns, on antenna 1 (\drvsrc{sdr.c}{1519}, \drvsrc{sdr.c}{1550}). The driver reads the value back and fails when it differs (\drvsrcr{sdr.c}{1551}{1554}). \sigfmt{hw_init} does not write it. The simulation confirms the lanes for 1, 2, 19, and 0x20.
 
 % ------------------------------------------------------------------ reg 17
 \subsection{Register 17 (0x44): PHY header of the next frame}
@@ -467,7 +465,7 @@ Read registers 22, 23, 24, and 25 once each for every entry. A missing read leav
 \subsection{Initialization sequence}
 \label{sec:txi-init}
 
-\sigfmt{hw_init} writes the following values, in this order (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}). It runs at probe of the module, at probe of the driver, and whenever the interface starts (\drvsrc[driver/tx_intf/]{tx_intf.c}{454}, \drvsrc{sdr.c}{2478}, \drvsrc{sdr.c}{1646}). The mode argument only selects values of a mixer and an antenna that are never written. The loopback mode skips steps 5 to 14.
+\sigfmt{hw_init} writes the following values, in this order (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}). It runs at probe of the module and whenever the interface starts (\drvsrc[driver/tx_intf/]{tx_intf.c}{454}, \drvsrc{sdr.c}{1646}). The values do not depend on the mode argument.
 
 \Needspace{24\baselineskip}% keep the initialization table together
 {\small

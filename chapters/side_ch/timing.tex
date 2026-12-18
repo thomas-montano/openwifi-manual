@@ -150,9 +150,8 @@ A cycle with TREADY low, or with the FIFO empty, delays every later beat by one 
   Last symbol pulse, last word of a CSI capture & $72 + 52E$ cycles, 488 for $E = 8$. & \cref{tab:sch-csi-timing} \\
   Trigger condition, \sig{iq_trigger} & 1 cycle, 2 for the edge triggers. & \cref{sec:sch-stage-trig} \\
   Trigger condition, TSF word & 4 cycles. & \cref{tab:sch-iq-timing} \\
-  Sample strobe, sample word & 1 cycle. & \cref{tab:sch-iq-timing} \\
-  Write of \reg{2}, first beat & 4 cycles. & \cref{tab:sch-dma-timing} \\*
-  Event, counter register & 2 cycles. & \cref{sec:sch-stage-cnt} \\
+  Sample strobe, sample word & 1 cycle. & \cref{tab:sch-iq-timing} \\*
+  Write of \reg{2}, first beat & 4 cycles. & \cref{tab:sch-dma-timing} \\
   \bottomrule
 \end{longtable}
 }

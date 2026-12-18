@@ -16,7 +16,7 @@
   \midrule
   \endhead
   Function & Brings two antennas of AD9361 IQ to the receive baseband, selects the antenna and loopback source, and transports AGC status. Packs decoded bytes into 64-bit words, adds receive metadata, waits for the \module{xpu} filter decision, and sends accepted frames to AXI DMA. \\
-  Sample path & Two 32-bit outputs, each I in [31:16] and Q in [15:0], with one \port{sample_strobe}. \module{openofdm_rx} consumes \port{sample0}. The active RTL bypasses the old rate-adaptation FIFO. \\
+  Sample path & Two 32-bit outputs, each I in [31:16] and Q in [15:0], with one \port{sample_strobe}. \module{openofdm_rx} consumes \port{sample0}. \\
   DMA buffer & Two metadata words, then \port{pkt_len} frame bytes, then zero padding to a 64-bit boundary. The last frame byte carries FCS result in bit 7 and a 7-bit sequence number. $\lceil\mathit{pkt\_len}/8\rceil+2$ beats (\cref{sec:rxi-packet}). \\
   Clocks, resets & \port{adc_clk} with active-high \port{adc_rst}. \port{m00_axis_aclk} and \port{s00_axi_aclk}, which must be the same 100\,MHz clock, with separate active-low resets. Five register-controlled submodule resets (\cref{sec:rxi-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 32 slots. Registers 0 to 13 and 16 are writable, register 31 is read only (\cref{sec:rxi-regs}). Device tree compatible string \texttt{sdr,rx\_intf}. Base 0x83C20000 on Zynq-7000 boards, 0xA0040000 on \texttt{zcu102\_fmcs2}. \\
@@ -50,13 +50,13 @@
   \midrule
   \endhead
   \reg{0} & 0x00 & RW & [8], [7], [5], [4], [3] submodule resets & pulsed at init, [4] holds DMA \\
-  \reg{1} & 0x04 & RW & [7:0] debug triggers, no mixer in this RTL & not written \\
+  \reg{1} & 0x04 & RW & [7:0] debug triggers & not written \\
   \reg{2} & 0x08 & RW & Receive interrupt source and override & 0 running, 0x100 stopped \\
-  \reg{3} & 0x0C & RW & [8] TX IQ loopback source, [4] inactive & not written in normal mode \\
-  \reg{4} & 0x10 & RW & Old rate-adapter controls, inactive & 0 \\
+  \reg{3} & 0x0C & RW & [8] TX IQ loopback source & not written \\
+  \reg{4} & 0x10 & RW & No effect & 0 \\
   \reg{5} & 0x14 & RW & Start mode, automatic length, endless mode, reset enable & 0x00010025 \\
   \reg{6} & 0x18 & RW & External start, maximum frame length & 0x06A40000 \\
-  \reg{7} & 0x1C & RW & [0] packet or raw-IQ source outside internal mode & 0 \\
+  \reg{7} & 0x1C & RW & [0] data of start modes 0 to 2 & 0 \\
   \reg{8}, \reg{9} & 0x20, 0x24 & RW & Manual DMA lengths. \reg{8} has no load & 8, 8, automatic length used \\
   \reg{10} & 0x28 & RW & Stored, no load & 0x00000100 \\
   \reg{11} & 0x2C & RW & [2:0] ADC left shift & 4 \\

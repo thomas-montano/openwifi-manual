@@ -5,7 +5,7 @@
 \subsection{Source tree}
 \label{sec:sch-tree}
 
-Paths are relative to \file{ip/side_ch} of openwifi-hw. The project uses seven of the eight RTL files and leaves out \file{side_ch_s_axis.v} (\hwsrcr{ip/side_ch/side_ch.tcl}{227}{238}).
+Paths are relative to \file{ip/side_ch} of openwifi-hw.
 
 {\small
 \begin{longtable}{@{}L{0.36}L{0.64}@{}}
@@ -24,7 +24,6 @@ Paths are relative to \file{ip/side_ch} of openwifi-hw. The project uses seven o
   \file{src/side_ch_s_axi.v} & AXI4-Lite register file \module{side_ch_s_axi}. \\
   \file{src/side_ch_counter_event_cfg.v}, \file{src/side_ch_counter.v} & Event selection \module{side_ch_counter_event_cfg} and counters \module{side_ch_counter}. \\
   \file{src/dpram.v} & Memory \module{dpram} of the history buffer, the same file as in \sigfmt{openofdm_rx} and \sigfmt{openofdm_tx}. \\
-  \file{src/side_ch_s_axis.v} & Stream slave \module{side_ch_s_axis}, not in the project, and its instance is in a comment. \\
   \hwfile{ip/side_ch/side_ch.tcl} & Standalone project creation and generated include files. \\*
   \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board list and project wrapper. \\
   \bottomrule
@@ -43,9 +42,8 @@ Paths are relative to \file{ip/side_ch} of openwifi-hw. The project uses seven o
   \midrule
   \endhead
   \file{side_ch_pre_def.v} & Opened in append mode (\hwsrc{ip/side_ch/side_ch.tcl}{42}). One \texttt{\textasciigrave define SIDE\_CH\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/side_ch/side_ch.tcl}{41}{69}). \file{side_ch.v}, \file{side_ch_control.v}, and the two counter files include it (\hwsrc{ip/side_ch/src/side_ch_control.v}{4}). \\
-  \file{fpga_scale.v} & Rewritten with \vdef{SIDE_CH_LESS_BRAM} when the board has \sigfmt{fpga_size_flag} 0, otherwise empty (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). Included by \file{side_ch.v} only (\hwsrc{ip/side_ch/src/side_ch.v}{3}). \\
-  \file{has_side_ch_flag.v} & Rewritten with \vdef{HAS_SIDE_CH} on every run (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \\*
-  \file{openwifi_hw_git_rev.v}, \file{board_def.v}, \file{clock_speed.v}, \file{spi_command.v} & Copied into every core except \sigfmt{openofdm_rx} by the board flow, but not included by the \sigfmt{side_ch} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \\
+  \file{fpga_scale.v} & Rewritten with \vdef{SIDE_CH_LESS_BRAM} when the board has \sigfmt{fpga_size_flag} 0, otherwise empty (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). Included by \file{side_ch.v} only (\hwsrc{ip/side_ch/src/side_ch.v}{3}). \\*
+  \file{has_side_ch_flag.v} & Rewritten with \vdef{HAS_SIDE_CH} on every run (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -162,9 +160,8 @@ The repository has no testbench or unit test for \sigfmt{side_ch}. The standalon
   IQ window, source 0 & First sample $W-p$ for \sigfmt{pre_trigger_len} $p$ of 1, 2, and 50. With $p = 0$, 3 of 5 trigger phases give the first sample after the trigger and 2 give samples 8192 strobes old. 8190 acts as 4094 in the small build. TSF of $C+1$. A second trigger 3 cycles later gives no capture. \\
   IQ source 1 & One word per cycle of \port{openofdm_tx_iq_valid}. Held samples repeat. In each run of consecutive strobes the second word repeats the first and the last sample is lost. $2+L$ words with a strobe right after the last one. \\
   IQ word layouts & Every field of \cref{tab:sch-iqword} for \regf{3}{5:4} of 00, 01, 10, and 11. \\
-  Room check & 8 free-running captures of 1001 words fill 8008 words, then every trigger is lost. \\
-  DMA & First beat in $W+4$, TLAST on beat $N$, TVALID low while the FIFO is empty, no TLAST in endless mode. \\*
-  Counters & Every source of \cref{tab:sch-events} with both selects. A write of any value clears. \\
+  Room check & 8 free-running captures of 1001 words fill 8008 words, then every trigger is lost. \\*
+  DMA & First beat in $W+4$, TLAST on beat $N$, TVALID low while the FIFO is empty, no TLAST in endless mode. \\
   \bottomrule
 \end{longtable}
 }

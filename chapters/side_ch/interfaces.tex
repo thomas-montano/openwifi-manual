@@ -31,7 +31,7 @@ Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The re
 \end{longtable}
 }
 
-Every reset is synchronous and active low. \Cref{tab:sch-resets} lists what each reset clears. No reset clears the event counters, the contents of the history buffer, or the packet tracker.
+Every reset is synchronous and active low. \Cref{tab:sch-resets} lists what each reset clears. No reset clears the contents of the history buffer or the packet tracker.
 
 {\small
 \begin{longtable}{@{}L{0.23}L{0.49}L{0.28}@{}}
@@ -48,9 +48,8 @@ Every reset is synchronous and active low. \Cref{tab:sch-resets} lists what each
   \port*{m00_axis_aresetn} low & Capture state machines, IQ trigger and address registers, the registered status flags of IQ words, and the output FIFO and stream master (\hwsrc{ip/side_ch/src/side_ch.v}{306}, \hwsrc{ip/side_ch/src/side_ch.v}{430}). & Packet tracker, CSI FIFO, counters. \\
   \regf{0}{0} & Output FIFO, its read pointer, and the stream master (\hwsrc{ip/side_ch/src/side_ch.v}{430}). & Captures being written. \\
   \regf{0}{2} & Everything \port*{m00_axis_aresetn} clears in \module{side_ch_control}: both capture state machines, the history buffer pointers and read register, and the IQ flags (\hwsrc{ip/side_ch/src/side_ch.v}{306}). & Output FIFO, packet tracker, CSI FIFO. \\
-  Rising edge of \port*{demod_is_ongoing} & Packet tracker, the source flag of the CSI FIFO, and the CSI FIFO (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}, \hwsrc{ip/side_ch/src/side_ch_control.v}{704}). & CSI state machine. \\
-  \regf{3}{0} = 1 & CSI FIFO, held empty in IQ mode (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). & \\*
-  Write of \reg{26} to \reg{31} & The counter of that register (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{65}{82}). & Other counters. \\
+  Rising edge of \port*{demod_is_ongoing} & Packet tracker, the source flag of the CSI FIFO, and the CSI FIFO (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}, \hwsrc{ip/side_ch/src/side_ch_control.v}{704}). & CSI state machine. \\*
+  \regf{3}{0} = 1 & CSI FIFO, held empty in IQ mode (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). & \\
   \bottomrule
 \end{longtable}
 }
@@ -78,14 +77,14 @@ The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side
   \portdef{ofdm_symbol_eq_out_pulse} & in & 1 & axis & n/a & One pulse per OFDM symbol. Counts the symbols of the packet tracker (\hwsrc{ip/side_ch/src/side_ch_control.v}{441}, \hwsrc{ip/side_ch/src/side_ch_control.v}{457}). \\
   \portdef{phase_offset_taken} & in & [31:0] signed & axis & n/a & CFO estimate. Word 1 of a CSI capture, and [8:0] in IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{790}, \hwsrc{ip/side_ch/src/side_ch_control.v}{307}). \\
   \portdef{demod_is_ongoing} & in & 1 & axis & n/a & Its rising edge starts a packet (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}). Bit 63 of IQ words. Its falling edge clears the header flag of IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{552}). \\
-  \portdef{short_preamble_detected} & in & 1 & axis & n/a & Trigger 9 and counter event 0. \\
-  \portdef{long_preamble_detected} & in & 1 & axis & n/a & Trigger 8 and counter event 1. Clears the FCS flag of IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{558}). \\
+  \portdef{short_preamble_detected} & in & 1 & axis & n/a & Trigger 9. \\
+  \portdef{long_preamble_detected} & in & 1 & axis & n/a & Trigger 8. Clears the FCS flag of IQ words (\hwsrc{ip/side_ch/src/side_ch_control.v}{558}). \\
   \portdef{pkt_header_valid} & in & 1 & axis & n/a & Header accepted, valid with the strobe. \\
-  \portdef{pkt_header_valid_strobe} & in & 1 & axis & n/a & Latches the TSF of a CSI capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{731}{732}). With valid 0 it ends the packet tracker, and with the HT flag it restarts it (\hwsrcr{ip/side_ch/src/side_ch_control.v}{447}{454}). Triggers 4 to 7, counter events 2 and 3. \\
+  \portdef{pkt_header_valid_strobe} & in & 1 & axis & n/a & Latches the TSF of a CSI capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{731}{732}). With valid 0 it ends the packet tracker, and with the HT flag it restarts it (\hwsrcr{ip/side_ch/src/side_ch_control.v}{447}{454}). Triggers 4 to 7. \\
   \portdef{pkt_rate} & in & [7:0] & axis & n/a & [7] HT flag, [3:0] RATE or MCS. Selects $N_\mathrm{DBPS}$ of the packet tracker (\hwsrcr{ip/side_ch/src/side_ch_control.v}{329}{350}). \\
   \portdef{pkt_len} & in & [15:0] & axis & n/a & PSDU or MPDU bytes with FCS. The tracker counts $22 + 8\cdot$\port{pkt_len} bits (\hwsrc{ip/side_ch/src/side_ch_control.v}{296}). CSI capture needs 14 or more (\hwsrc{ip/side_ch/src/side_ch_control.v}{751}). \\
   \portdef{ht_unsupport} & in & 1 & axis & n/a & Tested only together with the header strobe (\hwsrc{ip/side_ch/src/side_ch_control.v}{447}). \module{openofdm_rx} never pulses both, so it has no effect (\cref{tab:orx-hdr-outcomes}). \\
-  \portdef{fcs_in_strobe} & in & 1 & axis & n/a & \port[orx]{fcs_out_strobe}. Triggers 0 to 2, counter events 4 and 5. Latches \port{phy_type} for trigger 24 (\hwsrc{ip/side_ch/src/side_ch_control.v}{548}). \\
+  \portdef{fcs_in_strobe} & in & 1 & axis & n/a & \port[orx]{fcs_out_strobe}. Triggers 0 to 2. Latches \port{phy_type} for trigger 24 (\hwsrc{ip/side_ch/src/side_ch_control.v}{548}). \\
   \portdef{fcs_ok} & in & 1 & axis & n/a & FCS correct, valid with \port{fcs_in_strobe}. Sets the FCS flag of IQ words (\hwsrcr{ip/side_ch/src/side_ch_control.v}{556}{557}). \\*
   \portdef{phy_type} & in & [1:0] & axis & n/a & 0 legacy, 1 HT, from \port[orx]{pkt_rate}[7] (\cref{tab:sch-bdnets}). Triggers 24 and 25. \\
   \bottomrule
@@ -101,19 +100,19 @@ The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side
   Port & Dir & Width & Clock & Reset & Description \\
   \midrule
   \endhead
-  \portdef{FC_DI} & in & [31:0] & axis & n/a & [15:0] frame control, compared with \regf{5}{15:0} (\hwsrc{ip/side_ch/src/side_ch_control.v}{750}). [3:2] = 10 marks a data frame for counter events 4 and 5 (\hwsrcr{ip/side_ch/src/side_ch.v}{217}{218}). [7:2] in IQ words. \\
+  \portdef{FC_DI} & in & [31:0] & axis & n/a & [15:0] frame control, compared with \regf{5}{15:0} (\hwsrc{ip/side_ch/src/side_ch_control.v}{750}). [7:2] in IQ words. \\
   \portdef{FC_DI_valid} & in & 1 & axis & n/a & Its rising edge starts the CSI conditions (\hwsrc{ip/side_ch/src/side_ch_control.v}{750}). \\
   \portdef{addr1} & in & [47:0] & axis & n/a & Bytes 2 to 5 compared with \reg{6} (\hwsrc{ip/side_ch/src/side_ch_control.v}{759}). \\
   \portdef{addr1_valid} & in & 1 & axis & n/a & Rising edge for the address 1 condition. \\
-  \portdef{addr2} & in & [47:0] & axis & n/a & Bytes 2 to 5 compared with \reg{7} (\hwsrc{ip/side_ch/src/side_ch_control.v}{769}, \hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{81}). \\
+  \portdef{addr2} & in & [47:0] & axis & n/a & Bytes 2 to 5 compared with \reg{7} (\hwsrc{ip/side_ch/src/side_ch_control.v}{769}). \\
   \portdef{addr2_valid} & in & 1 & axis & n/a & Rising edge for the address 2 condition and trigger 25. \\
   \portdef{addr3} & in & [47:0] & n/a & n/a & No load. \\
   \portdef{addr3_valid} & in & 1 & n/a & n/a & No load. \\
-  \portdef{pkt_for_me} & in & 1 & axis & n/a & Address 1 is the own address. Counter events 4 and 5 (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{126}). \\
+  \portdef{pkt_for_me} & in & 1 & axis & n/a & Address 1 is the own address. Used only by the event counters (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{126}). \\
   \portdef{block_rx_dma_to_ps} & in & 1 & n/a & n/a & No load. \\
   \portdef{block_rx_dma_to_ps_valid} & in & 1 & n/a & n/a & No load. \\
   \portdef{ch_idle_final} & in & 1 & axis & n/a & Bit 47 of IQ words. \\
-  \portdef{rssi_half_db} & in & [10:0] signed & axis & n/a & [58:48] of IQ words. Triggers 10 and 11 against \regf{9}{10:0} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{569}{570}), and counter event 2. \\
+  \portdef{rssi_half_db} & in & [10:0] signed & axis & n/a & [58:48] of IQ words. Triggers 10 and 11 against \regf{9}{10:0} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{569}{570}). \\
   \portdef{tsf_runtime_val} & in & [63:0] & axis & n/a & Header word of every capture (\hwsrc{ip/side_ch/src/side_ch_control.v}{626}, \hwsrc{ip/side_ch/src/side_ch_control.v}{732}). \\
   \portdef{tx_control_state} & in & [3:0] & axis & n/a & State of \module{tx_control} (\cref{tab:xpu-txstates}). A change to \regf{5}{7:4} is triggers 16 and 24 (\hwsrc{ip/side_ch/src/side_ch_control.v}{324}). \\
   \portdef{tx_bb_is_ongoing} & in & 1 & axis & n/a & Triggers 18, 19, and 28. \\
@@ -135,17 +134,17 @@ The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side
   \portdef{sample0_in} & in & [31:0] & axis & n/a & Receive stream 0, I in [31:16]. The core swaps the lanes, so I is in [15:0] of the captured word (\hwsrc{ip/side_ch/src/side_ch.v}{318}). Source 0. \\
   \portdef{sample1_in} & in & [31:0] & axis & n/a & Receive stream 1, swapped the same way (\hwsrc{ip/side_ch/src/side_ch.v}{319}). Second antenna of source 0. Its I is compared with \regf{9}{15:0} for triggers 28 to 31 (\hwsrc{ip/side_ch/src/side_ch_control.v}{322}). \\
   \portdef{sample_in_strobe} & in & 1 & axis & n/a & Sample strobe of source 0. \\
-  \portdef{gpio_status} & in & [7:0] & axis & n/a & AGC status of \module{rx_intf}, [7] lock and [6:0] gain (\cref{sec:rxi-stage-agc}). [39:32] of IQ words, triggers 12 to 15 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{571}{574}), counter events 3 and 4. \\
+  \portdef{gpio_status} & in & [7:0] & axis & n/a & AGC status of \module{rx_intf}, [7] lock and [6:0] gain (\cref{sec:rxi-stage-agc}). [39:32] of IQ words, triggers 12 to 15 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{571}{574}). \\
   \portdef{tx_intf_iq0} & in & [31:0] & axis & n/a & Sample sent to the DAC, I in [15:0]. Sources 2 and 3 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{300}{302}). \\
   \portdef{tx_intf_iq1} & in & [31:0] & axis & n/a & Second antenna of sources 2 and 3. Always 0 from \module{tx_intf}. \\
   \portdef{tx_intf_iq_valid} & in & 1 & axis & n/a & Sample strobe of sources 2 and 3, one per 5 cycles. \\
   \portdef{openofdm_tx_iq0} & in & [31:0] & axis & n/a & Transmitter output, I in [15:0]. Source 1. \\
   \portdef{openofdm_tx_iq1} & in & [31:0] & axis & n/a & Second antenna of source 1. Open in every board design. \\
   \portdef{openofdm_tx_iq_valid} & in & 1 & axis & n/a & Sample strobe of source 1, \port[otx]{result_iq_valid} without the hold of \module{tx_intf}. \\
-  \portdef{phy_tx_start} & in & 1 & axis & n/a & Triggers 30 and 31, counter event 0. \\
-  \portdef{tx_pkt_need_ack} & in & 1 & axis & n/a & The frame sent needs an ACK. Triggers 3, 22, 23, 26, 27, and 31 with \regf{4}{4}, counter event 5. \\
+  \portdef{phy_tx_start} & in & 1 & axis & n/a & Triggers 30 and 31. \\
+  \portdef{tx_pkt_need_ack} & in & 1 & axis & n/a & The frame sent needs an ACK. Triggers 3, 22, 23, 26, 27, and 31 with \regf{4}{4}. \\
   \portdef{phy_tx_started} & in & 1 & axis & n/a & Trigger 22. \\
-  \portdef{phy_tx_done} & in & 1 & axis & n/a & Triggers 17 and 23, counter event 1. \\*
+  \portdef{phy_tx_done} & in & 1 & axis & n/a & Triggers 17 and 23. \\*
   \portdef{tx_pkt_iq_to_dac_ongoing} & in & 1 & axis & n/a & Its rising edge is trigger 3 (\hwsrc{ip/side_ch/src/side_ch_control.v}{327}). \\
   \bottomrule
 \end{longtable}
@@ -260,10 +259,8 @@ Without \vdef{HAS_SIDE_CH} the core ties every output to 0, the AXI4-Lite ready 
   \midrule
   \endhead
   \vdef{HAS_SIDE_CH} & \file{has_side_ch_flag.v} & Includes the core. Without it every output is 0 (\hwsrc{ip/side_ch/src/side_ch.v}{144}, \hwsrcr{ip/side_ch/src/side_ch.v}{523}{537}). \file{side_ch.tcl} always defines it (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \\
-  \vdef{NO_SIDE_CH} & \file{has_side_ch_flag.v} of the board flow & Written by \file{ip_repo_gen.tcl} with \sigfmt{has_side_ch} 0 and overwritten by \file{side_ch.tcl} (\cref{sec:sch-package}). Not tested in the RTL. \\
-  \vdef{SIDE_CH_LESS_BRAM} & \file{fpga_scale.v} & Written for boards with \sigfmt{fpga_size_flag} 0, all but \texttt{zcu102\_fmcs2}, \texttt{zc706\_fmcs2}, and \texttt{adrv9361z7035}. Halves the output FIFO and the history buffer (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). \\
-  \vdef{SIDE_CH_ENABLE_DBG} & \file{side_ch_pre_def.v}, from a script argument & Adds debug attributes to the stream outputs, the capture inputs, and the state of the capture logic (\hwsrcr{ip/side_ch/src/side_ch.v}{9}{13}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{6}{10}). \\*
-  \sigfmt{<board name>} & \file{side_ch_pre_def.v} & Defined by the scripts. Not tested in the RTL. \\
+  \vdef{SIDE_CH_LESS_BRAM} & \file{fpga_scale.v} & Written for boards with \sigfmt{fpga_size_flag} 0, all but \texttt{zcu102\_fmcs2}, \texttt{zc706\_fmcs2}, and \texttt{adrv9361z7035}. Halves the output FIFO and the history buffer (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). \\*
+  \vdef{SIDE_CH_ENABLE_DBG} & \file{side_ch_pre_def.v}, from a script argument & Adds debug attributes to the stream outputs, the capture inputs, and the state of the capture logic (\hwsrcr{ip/side_ch/src/side_ch.v}{9}{13}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{6}{10}). \\
   \bottomrule
 \end{longtable}
 }
@@ -325,7 +322,6 @@ Word 0 of an IQ capture is \port{tsf_runtime_val} at the trigger (\hwsrc{ip/side
   \item \textbf{Edges:} The core acts on rising edges of \port*{demod_is_ongoing}, \port*{FC_DI_valid}, \port*{addr1_valid}, \port*{addr2_valid}, and \port*{tx_pkt_iq_to_dac_ongoing}, and on the first falling edge of \port*{csi_valid}. A level that stays high acts once.
   \item \textbf{Sample strobes:} Every cycle with the strobe of the selected source high writes one sample into the history buffer and, during a capture, one sample word into the output FIFO. Back-to-back strobes repeat and delay samples (\cref{sec:sch-stage-iqsrc}).
   \item \textbf{Triggers:} A trigger condition is registered once, so a capture starts 1 cycle after it (\cref{tab:sch-iq-timing}). A condition during a capture is lost.
-  \item \textbf{Counters:} Each counter counts rising edges of its event, so an event of several cycles counts once.
   \item \textbf{DMA:} A beat moves when TVALID and TREADY are high. TLAST marks the last of the \regf{2}{13:0} beats of a transfer (\cref{sec:sch-stage-out}).
   \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{rx_intf} and \module{tx_intf}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:rxi-conventions}).
 \end{itemize}

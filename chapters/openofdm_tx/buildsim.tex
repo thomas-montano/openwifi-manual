@@ -22,9 +22,8 @@ Paths are relative to \file{ip/openofdm_tx} of openwifi-hw. The project adds eve
   \file{src/openofdm_tx_s_axi.v} & AXI4-Lite register file. \\
   \file{src/dot11_tx.v} & The datapath and its three state machines. \\
   \file{src/crc32_tx.v}, \file{src/convenc.v}, \file{src/modulation.v}, \file{src/ram_simo.v}, \file{src/punc_interlv_lut.v} & FCS, encoder, mapping, interleaver memory, and the table of stage 5. \\
-  \file{src/l_stf_rom.v}, \file{src/l_ltf_rom.v}, \file{src/ht_stf_rom.v}, \file{src/ht_ltf_rom.v} & Preamble ROMs. The HT ROMs keep an older set of values in comments. \\
+  \file{src/l_stf_rom.v}, \file{src/l_ltf_rom.v}, \file{src/ht_stf_rom.v}, \file{src/ht_ltf_rom.v} & Preamble ROMs. \\
   \file{src/ifftmain.v}, \file{src/ifftstage.v}, \file{src/qtrstage.v}, \file{src/laststage.v}, \file{src/hwbfly.v}, \file{src/bitreverse.v}, \file{src/convround.v}, \file{src/icmem_8.mem} to \file{src/icmem_64.mem} & Generated 64-point IFFT and its coefficients, under the LGPL v3 header of Gisselquist Technology. \file{ifftstage.v} holds module \module{fftstage}. \\
-  \file{src/butterfly.v}, \file{src/longbimpy.v}, \file{src/bimpy.v} & Generated soft-multiply butterfly. Only the branch with \sigfmt{OPT_HWMPY} = 0 uses it, so it is not elaborated (\hwsrcr{ip/openofdm_tx/src/ifftstage.v}{210}{228}). \\
   \file{src/axi_fifo_bram.v}, \file{src/dpram.v} & FIFO of Ettus Research under LGPL-3.0, and its memory. \file{dpram.v} is the same file as in \sigfmt{openofdm_rx} and \sigfmt{side_ch}. \\
   \file{src/dot11_tx_tb.v} & Testbench of \module{dot11_tx} (\cref{sec:otx-tb}). \\
   \hwfile{ip/openofdm_tx/openofdm_tx.tcl} & Standalone project creation and the generated include file. \\
@@ -43,8 +42,7 @@ Paths are relative to \file{ip/openofdm_tx} of openwifi-hw. The project adds eve
   File & How it is written \\
   \midrule
   \endhead
-  \file{src/openofdm_tx_pre_def.v} & Opened in append mode by \file{openofdm_tx.tcl} (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{55}). One \texttt{\textasciigrave define OPENOFDM\_TX\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{56}{81}). The repository does not track it. \\*
-  \file{openwifi_hw_git_rev.v}, \file{board_def.v}, \file{clock_speed.v}, \file{spi_command.v}, \file{fpga_scale.v}, \file{has_side_ch_flag.v} & Copied into \file{src/} by the board flow, but not included by the \sigfmt{openofdm_tx} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}). \\
+  \file{src/openofdm_tx_pre_def.v} & Opened in append mode by \file{openofdm_tx.tcl} (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{55}). One \texttt{\textasciigrave define OPENOFDM\_TX\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{56}{81}). The repository does not track it. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -123,7 +121,7 @@ No synthesis or implementation results are recorded. The standalone project has 
   Clock & 200\,MHz, twice the clock of the board designs. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{41}{43} \\
   Reset and start & Reset for 20\,ns, then \port{phy_tx_start} for 25\,ns. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{32}{38} \\
   Frame buffer & 1024 words, read latency 1. & \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{21}, \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{52} \\
-  Vector & \file{ht_tx_intf_mem_mcs7_gi1_aggr0_byte8176.mem}. The two others are in comments. The path is relative to the Vivado simulation directory, five levels below the core. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{26}{28} \\
+  Vector & \file{ht_tx_intf_mem_mcs7_gi1_aggr0_byte8176.mem}. The path is relative to the Vivado simulation directory, five levels below the core. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{26}{28} \\
   Scrambler seeds & 0x7F for pilots and data. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{69}{70} \\
   Backpressure & None, ready tied to 1. & \hwsrc{ip/openofdm_tx/src/dot11_tx_tb.v}{75} \\*
   Output & \file{dot11_tx.txt} with I and Q as decimal numbers, one sample per line, and \file{dot11_tx.vcd} with all signals. The simulation stops at \port{phy_tx_done}. & \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{23}{30}, \hwsrcr{ip/openofdm_tx/src/dot11_tx_tb.v}{49}{56} \\

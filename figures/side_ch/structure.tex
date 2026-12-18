@@ -1,7 +1,7 @@
 % Internal structure of side_ch (side_ch.v:220-436, side_ch_control.v). Numbers
 % match the stage subsections of the architecture section. Sources of a stage
-% are on its left or above it, destinations on its right, so openofdm_rx and
-% the event sources appear more than once.
+% are on its left or above it, destinations on its right, so openofdm_rx
+% appears twice. The event counters are not drawn.
 \begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
   stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt,minimum height=10mm,text width=19mm},
   ext/.style={stg,fill=white,dashed,text width=17mm},
@@ -25,10 +25,6 @@
 \node[stg] (s6)   at (7.8,0.6)  {\textbf{6} IQ capture};
 \node[ext] (evta) at (0.9,-1.2) {receiver, MAC,\\transmitter};
 \node[stg] (s5)   at (4.3,-1.2) {\textbf{5} IQ trigger};
-% counters
-\node[ext] (evtb) at (0.9,-3.0) {receiver, MAC,\\transmitter};
-\node[stg] (s8)   at (4.3,-3.0) {\textbf{8} Event\\counters};
-\node[dst] (ps)   at (7.8,-3.0) {Processor};
 
 % CSI path
 \draw[arr] (orxa) -- node[lab,above=1pt]{symbols,\\header} (s1);
@@ -45,7 +41,4 @@
 \draw[arr] (s5.east) -| node[lab,pos=0.3,above=1pt]{trigger} (s6.south);
 \draw[arr] (s6.east) -| node[lab,pos=0.3,below=1pt]{IQ capture} ([xshift=-5mm]s7.south);
 \draw[arr] (s7) -- node[lab,above=1pt]{64-bit words} (dma);
-% counters
-\draw[arr] (evtb) -- node[lab,above=1pt]{events} (s8);
-\draw[arr] (s8) -- node[lab,above=1pt]{registers\\26 to 31} (ps);
 \end{tikzpicture}

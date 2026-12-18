@@ -122,25 +122,7 @@ The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr
 \subsection{Macros}
 \label{sec:otx-macros}
 
-{\small
-\begin{longtable}{@{}L{0.32}L{0.24}L{0.44}@{}}
-  \caption{Verilog macros used by \sigfmt{openofdm_tx}.}\label{tab:otx-macros}\\
-  \toprule
-  Macro & Defined in & Effect \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Macro & Defined in & Effect \\
-  \midrule
-  \endhead
-  \sigfmt{OPENOFDM_TX_<ARG>} & \file{openofdm_tx_pre_def.v}, from script arguments 3 to 7 & Defined by the scripts. Not tested in the \sigfmt{openofdm_tx} RTL (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). \\
-  \sigfmt{<board name>} & \file{openofdm_tx_pre_def.v} & Defined by the scripts. Not tested in the RTL. \\*
-  \vdef{FORMAL} and the stage names \sigfmt{BITREVERSE}, \sigfmt{LASTSTAGE}, \sigfmt{QTRSTAGE}, \sigfmt{LONGBIMPY} & Not defined by any script & Guard the formal-verification code of the generated FFT files. \\
-  \bottomrule
-\end{longtable}
-}
-
-Every RTL file includes \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation. The core includes none of the files that the board flow copies into \file{src/} (\cref{sec:otx-generated}).
+No macro changes the \sigfmt{openofdm_tx} RTL. Script arguments 3 to 7 and the board name become macros in \file{openofdm_tx_pre_def.v} that no RTL file tests (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). Every RTL file includes \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation.
 
 \subsection{Frame buffer words}
 \label{sec:otx-words}

@@ -33,7 +33,7 @@
   RSSI & Signed 11 bits, 0.5\,dB steps. & \hwsrc{ip/side_ch/src/side_ch.v}{44} \\
   AGC status & 8 bits, lock flag in [7], gain in [6:0]. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{571}{574} \\
   Symbol count & 20-bit count of decoded data bits against $22 + 8\cdot$\port{pkt_len}. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{193}{194} \\*
-  Counts & Output FIFO words 14 bits, or 13. Event counters 16 bits, wrapping. & \hwsrc{ip/side_ch/src/side_ch_m_axis.v}{190} \\
+  Counts & Output FIFO words 14 bits, or 13. & \hwsrc{ip/side_ch/src/side_ch_m_axis.v}{190} \\
   \bottomrule
 \end{longtable}
 }
@@ -48,7 +48,7 @@
   \item \textbf{FIFOs:} Both FIFOs are \sigfmt{xpm_fifo_sync} in first-word fall-through mode with read latency 0. No logic checks a full flag. The room checks of stages 3 and 6 keep the output FIFO from overflowing, and a write to the full CSI FIFO is lost.
   \item \textbf{Memory:} The history buffer is \module{dpram}, an inferred memory with a registered read port and no reset of its contents.
   \item \textbf{Edges:} A rising edge is the signal high with its copy of the cycle before low. Several of these copies update only in one mode.
-  \item \textbf{Unused logic:} The stream slave is out of the project, a block of debug logic is in a comment, and several ports, parameters, and register bits have no load (\hwsrcr{ip/side_ch/src/side_ch_control.v}{352}{425}, \cref{tab:sch-ports-xpu,tab:sch-params,reg:sch-4}).
+  \item \textbf{Unused logic:} Several ports and parameters have no load (\cref{tab:sch-ports-xpu,tab:sch-ports-axis,tab:sch-params}).
   \item \textbf{Debug:} \vdef{SIDE_CH_ENABLE_DBG} marks the stream outputs, the capture inputs, and the state of both capture state machines for an ILA.
 \end{itemize}
 
@@ -235,28 +235,6 @@ The first sample is the one written \regf{11}{13:0} strobes before the write add
 \stagefield{Configuration} \regf{1}{1:0}, \regf{1}{4}, \reg{2}, \regf{0}{0}.
 
 \stagefield{Source} \hwfile{ip/side_ch/src/side_ch_m_axis.v}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{840}{883}.
-
-% ---------------------------------------------------------------- stage 8
-\subsection{Stage 8: event counters}
-\label{sec:sch-stage-cnt}
-
-\stagefield{Purpose} Count events of the receiver, the MAC, and the transmitter, independent of the capture mode.
-
-\stagefield{Algorithm} \module{side_ch_counter_event_cfg} selects one of two events per counter with \reg{19} (\cref{tab:sch-events}). \module{side_ch_counter} increments a counter in each cycle in which its event is high and was low in the cycle before. A write of the register of a counter clears it and its edge register (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{65}{137}).
-
-\stagefield{Inputs} The events of \cref{tab:sch-events}, the delayed write strobe and address of the register file.
-
-\stagefield{Outputs} Registers 26 to 31.
-
-\stagefield{Fixed point} 16-bit counters, wrapping after 65\,535.
-
-\stagefield{Latency} The count changes at the end of the cycle of the rising edge, and its register copy one cycle later.
-
-\stagefield{Throughput} One count per rising edge, so an event must be low for a cycle between counts.
-
-\stagefield{Configuration} \reg{19}, \reg{7}, \regf{9}{10:0}.
-
-\stagefield{Source} \hwfile{ip/side_ch/src/side_ch_counter_event_cfg.v}, \hwfile{ip/side_ch/src/side_ch_counter.v}.
 
 % ---------------------------------------------------------------- FSMs
 \subsection{Packet tracker state machine}

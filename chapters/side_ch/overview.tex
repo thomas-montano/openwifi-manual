@@ -2,7 +2,7 @@
 \section{Overview}
 \label{sec:sch-overview}
 
-\sigfmt{side_ch} collects side information of the receiver and samples of the radio for user space. \regf{3}{0} selects one of two capture modes. In CSI mode the core captures, for each received frame that meets the conditions of \reg{1}, the TSF at the header, the CFO estimate, the 56 channel estimates of \module{openofdm_rx}, and the equalizer output of the first OFDM symbols (\cref{sec:sch-stage-csi}). In IQ mode it keeps the last 8192 samples, 4096 on small FPGAs, of the receiver, the transmitter, or the transmit loopback in a history buffer. One of 32 trigger events copies a window of that history, with AGC, RSSI, and status bits in every word (\cref{sec:sch-stage-iqcap}). Both modes write whole captures into a FIFO of 64-bit words. A write of the word count into \reg{2} sends them to processor memory through the S2MM channel of \sigfmt{axi_dma_0} (\cref{sec:sch-stage-out}). Six event counters run in both modes (\cref{sec:sch-stage-cnt}).
+\sigfmt{side_ch} collects side information of the receiver and samples of the radio for user space. \regf{3}{0} selects one of two capture modes. In CSI mode the core captures, for each received frame that meets the conditions of \reg{1}, the TSF at the header, the CFO estimate, the 56 channel estimates of \module{openofdm_rx}, and the equalizer output of the first OFDM symbols (\cref{sec:sch-stage-csi}). In IQ mode it keeps the last 8192 samples, 4096 on small FPGAs, of the receiver, the transmitter, or the transmit loopback in a history buffer. One of 32 trigger events copies a window of that history, with AGC, RSSI, and status bits in every word (\cref{sec:sch-stage-iqcap}). Both modes write whole captures into a FIFO of 64-bit words. A write of the word count into \reg{2} sends them to processor memory through the S2MM channel of \sigfmt{axi_dma_0} (\cref{sec:sch-stage-out}).
 
 No output of the core reaches another openwifi core. The core only observes, so a change inside it cannot change the behavior of the receiver, the transmitter, or the MAC. The Linux driver \file{side_ch.ko} is a separate module, and \sigfmt{side_ch_ctl} reads and writes its registers and forwards each capture to a host over UDP (\cref{sec:sch-regs}).
 
@@ -14,7 +14,7 @@ No output of the core reaches another openwifi core. The core only observes, so 
   \item \textbf{Capture conditions:} \regf{1}{14:12} enables a match of the frame control field with \reg{5}, of address 1 with \reg{6}, and of address 2 with \reg{7} (\cref{sec:sch-stage-csi}).
   \item \textbf{IQ capture:} \regf{11}{13:0} samples before the trigger and \regf{12}{13:0} samples in total, from one of three sources, with one or two antennas per word (\cref{sec:sch-stage-iqsrc}).
   \item \textbf{IQ triggers:} 32 events of the receiver, the MAC, and the transmitter, selected by \regf{8}{4:0}, or a free run (\cref{tab:sch-triggers}).
-  \item \textbf{Event counters:} Six 16-bit counters of receiver, MAC, and transmitter events, in \reg{26} to \reg{31} (\cref{tab:sch-events}).
+  \item \textbf{Event counters:} Six 16-bit event counters in \reg{26} to \reg{31}, which the driver does not use (\cref{reg:sch-26}).
   \item \textbf{Readout:} A capture waits in the output FIFO until the driver starts a DMA transfer of whole captures through \reg{2}. An endless mode streams without TLAST (\cref{sec:sch-stage-out}).
 \end{itemize}
 
@@ -22,8 +22,8 @@ No output of the core reaches another openwifi core. The core only observes, so 
 \label{sec:sch-limits}
 
 \begin{itemize}
-  \item \textbf{One start mode works:} Only \regf{1}{1:0} = 1 sends captures. Mode 0 would loop back the stream slave, which is not in the project. Mode 2 waits for a start input that nothing connects, and mode 3 sends nothing (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}).
-  \item \textbf{No stream slave:} \port{s00_axis_tready} is undriven, and the slave data has no load (\hwsrcr{ip/side_ch/src/side_ch.v}{438}{460}).
+  \item \textbf{One start mode works:} Only \regf{1}{1:0} = 1 sends captures (\cref{reg:sch-1}).
+  \item \textbf{No stream slave:} \port{s00_axis_tready} is undriven, and the slave data has no load (\cref{tab:sch-ports-axis}).
   \item \textbf{A-MPDU:} The first MPDU header strobe empties the CSI FIFO after the HT channel estimate has entered it, so the capture of an A-MPDU carries no CSI and no equalizer output (\cref{sec:sch-fail}).
   \item \textbf{Conditions over several frames:} The frame control, address 1, and address 2 tests can each pass on a different frame (\cref{sec:sch-stage-csi}).
   \item \textbf{Equalizer depth:} The CSI FIFO holds 512 words, the CSI and the first 8 HT or 9 legacy symbols. Equalizer words beyond them read as 0 (\cref{sec:sch-stage-fifo}).
@@ -53,7 +53,6 @@ No output of the core reaches another openwifi core. The core only observes, so 
   A-MPDU & CSI captures of an A-MPDU hold no channel data. & \cref{sec:sch-fail} \\
   Host script & \file{side_info_display.py} takes [15:0] of a CSI or equalizer word as the real part. The RTL puts the real part in [31:16]. & \cref{tab:sch-csiformat} \\
   Readout & A write of \reg{2} starts a transfer of that many words even when the FIFO holds fewer. TVALID waits for new captures, and the driver gives up after 100\,ms. & \cref{sec:sch-stage-out} \\
-  Counters & No reset clears \reg{26} to \reg{31}. A write of any value to a counter register clears it. & \cref{reg:sch-26} \\
   Clocks & \port{s00_axi_aclk} and \port{m00_axis_aclk} must be the same clock. Register write strobes reach the capture logic without a synchronizer. & \cref{sec:sch-reset} \\
   Macro & Without \vdef{HAS_SIDE_CH} the AXI4-Lite slave never answers, so a register access does not complete. The board flow option \sigfmt{has_side_ch 0} has no effect on this core. & \cref{sec:sch-package} \\*
   Build & Delete \file{src/side_ch_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:sch-standalone} \\

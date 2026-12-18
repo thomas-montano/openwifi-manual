@@ -48,7 +48,7 @@
   \item \textbf{FIFOs:} Every FIFO is an \sigfmt{xpm_fifo_sync} in first-word fall-through mode with read latency 0. No logic checks a full flag except the TREADY of the queue FIFOs. A write to another full FIFO is lost (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{741}{1091}).
   \item \textbf{Frame buffer:} One \sigfmt{xpm_memory_tdpram} of 1024 by 64 bits, read latency 1 on both ports. Port A belongs to the frame controller, or to \module{xpu} during a retransmission, and port B to \module{openofdm_tx} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{1093}{1162}).
   \item \textbf{Strobes:} \port{phy_tx_start} comes from a 6-stage delay line, so it lasts 6 cycles. \port{tx_try_complete} and \port{fcs_in_strobe} are stretched to 4 and 3 cycles before they block a start (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{239}{242}).
-  \item \textbf{Unused logic:} Several ports, parameters, and register bits have no load (\cref{tab:txi-ports-dac,tab:txi-params,reg:txi-10}). Some signal names, such as \sig{tx_queue_idx}, are 3 bits wide in \module{tx_bit_intf} and 2 bits wide in the top level.
+  \item \textbf{Unused logic:} Several ports, parameters, and registers have no load (\cref{tab:txi-ports-dac,tab:txi-params,reg:txi-9}). Some signal names, such as \sig{tx_queue_idx}, are 3 bits wide in \module{tx_bit_intf} and 2 bits wide in the top level.
   \item \textbf{Debug:} \vdef{TX_INTF_ENABLE_DBG} marks the controller state, the handshakes, and the DAC interface for an ILA.
 \end{itemize}
 
