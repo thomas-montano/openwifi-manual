@@ -152,7 +152,7 @@ The first beat moves 4 cycles after the write, and TLAST marks the last beat. TV
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[3:0] & \sig{num_eq} (\hwsrc{ip/side_ch/src/side_ch.v}{384}) & 0 & Equalizer blocks $E$ of a CSI capture, 0 to 15. Values above 8 give zero words for HT frames, because the CSI FIFO holds 512 words (\cref{sec:sch-stage-fifo}). \\*
+  {}[3:0] & \sig{num_eq} (\hwsrc{ip/side_ch/src/side_ch.v}{384}) & 0 & Equalizer blocks $E$ of a CSI capture, 0 to 15. Values above 8 give zero words for HT frames, because the CSI FIFO holds 514 words (\cref{sec:sch-stage-fifo}). \\*
   {}[4] & \sig{disable_tx_pkt_need_ack_check} (\hwsrc{ip/side_ch/src/side_ch.v}{372}) & 0 & Triggers 22, 23, 26, 27, and 31: 0 requires \port{tx_pkt_need_ack}, 1 does not. Trigger 3: 1 requires it, 0 does not (\cref{tab:sch-triggers}). \\
   \bottomrule
 \end{longtable}
@@ -343,7 +343,7 @@ Both fields are [12:0] with \vdef{SIDE_CH_LESS_BRAM}. A capture with $L$ larger 
   \endhead
   \reg{20} [13:0] & \sig{m_axis_data_count} (\hwsrc{ip/side_ch/src/side_ch.v}{215}) & 0 & Words in the output FIFO, [12:0] on small FPGAs. A capture being written counts with the words it has so far. \\
   \reg{21} [31:0] & Constant (\hwsrc{ip/side_ch/src/side_ch_control.v}{287}) & 0 & 8188, or 4096 with \vdef{SIDE_CH_LESS_BRAM}: the room limit of both capture state machines. \\*
-  \reg{22} [31:0] & Constant (\hwsrc{ip/side_ch/src/side_ch_control.v}{288}) & 0 & 8192, or 4096: the depth of the output FIFO. \\
+  \reg{22} [31:0] & Constant (\hwsrc{ip/side_ch/src/side_ch_control.v}{288}) & 0 & 8192, or 4096: the write depth of the output FIFO. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -370,7 +370,7 @@ Both fields are [12:0] with \vdef{SIDE_CH_LESS_BRAM}. A capture with $L$ larger 
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The counters have no reset input (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). The simulation shows them unknown until the first write and the undriven bits as high impedance. \todo{The value of the undriven bits [31:16] of registers 26 to 31 on a board, and of the counters before their first write. The RTL connects only [15:0] and has no reset for the counters (\hwsrcr{ip/side_ch/src/side_ch.v}{287}{292}, \hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). Read the registers with \texttt{side\_ch\_ctl} after the module is loaded and check the synthesis warnings of the packaged core.}
+The counters have no reset input (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). The simulation shows them unknown until the first write and the undriven bits as high impedance. In the routed board designs the counter flip-flops have the initial value 0, so the counters start at 0 when the bitstream is loaded, and bits [31:16] read 0 (\cref{sec:orx-regread}).
 
 \paragraph{Driver use:} Not read or written by the driver.
 

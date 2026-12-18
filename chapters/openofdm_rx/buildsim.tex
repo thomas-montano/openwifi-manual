@@ -176,7 +176,30 @@ The AMD product guides describe the handshakes, latency, and configuration of th
 \subsection{Resource use and timing slack}
 \label{sec:orx-resources}
 
-No synthesis or implementation results are recorded for the two device families. \todo{Measure resource use and worst negative slack for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, achieved frequency, and worst negative slack. These facts are not established by the source files.}
+\Cref{tab:orx-resources} gives the resource use and timing slack of the core in two board designs, \texttt{zed\_fmcs2} for \texttt{zynq} and \texttt{zcu102\_fmcs2} for \texttt{zynquplus}. Both were built with Vivado 2022.2 from openwifi-hw \texttt{\HwCommitShort}, with \sigfmt{openofdm_rx} at \texttt{\OfdmCommitShort} and no macros on the command line of \file{create_ip_repo.sh}. \file{ip_repo_gen.tcl} packages the cores and sources \hwfile{boards/openwifi.tcl} (\hwsrc{boards/ip_repo_gen.tcl}{105}), which applies the strategies of the board and runs implementation to the bitstream (\hwsrcr{boards/openwifi.tcl}{311}{318}). \texttt{zed\_fmcs2} uses \sigfmt{Flow_PerfOptimized_high} for synthesis (\hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{25}) and \sigfmt{Performance_ExploreWithRemap} for implementation (\hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{97}). \texttt{zcu102\_fmcs2} uses the Vivado defaults (\hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{25}, \hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{96}).
+
+The counts of LUTs, flip-flops (FFs), block RAMs, and DSPs are those of the core instance in the hierarchical utilization report of the routed design. The slack is the worst over all timing paths that start or end at a sequential cell of the core, so a path between two cores counts for both. For \texttt{zed\_fmcs2} the figures are those of the design after the physical optimization that its strategy runs after routing, which is the design that \texttt{write\_bitstream} reads. The whole \texttt{zed\_fmcs2} design uses 45\,284 of the 53\,200 LUTs (85.12\,\%), 59\,314 FFs, 109.5 of the 140 block RAM tiles, and 164 of the 220 DSPs of the xc7z020clg484-1. It meets timing with a worst setup slack of 0.055\,ns and a worst hold slack of 0.041\,ns. The \texttt{zcu102\_fmcs2} design uses 16.02\,\% of the LUTs of the xczu9eg-ffvb1156-2-e and meets timing with 0.312\,ns and 0.010\,ns.
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
+  \caption{Resource use and timing slack in the routed board designs.}\label{tab:orx-resources}\\
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endhead
+  \texttt{zed\_fmcs2} & 19\,584 & 25\,274 & 10 & 10 & 119 & 0.256\,ns & 0.041\,ns \\*
+  \texttt{zcu102\_fmcs2} & 18\,167 & 24\,186 & 8 & 4 & 109 & 2.164\,ns & 0.011\,ns \\
+  \bottomrule
+\end{longtable}
+}
+
+On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig{pkt_rate} of \module{dot11} to the NAV logic of \module[xpu]{csma_ca}. The worst path that ends in the core has 0.353\,ns. In the utilization report of the core instance alone, the largest modules are \module{ofdm_decoder} with 6055 LUTs and 44 DSPs, \module{sync_long} with 3887 LUTs and 46 DSPs, \module{equalizer} with 3313 LUTs and 16 DSPs, and \module{rot_after_fft} with 3191 LUTs and 7 DSPs.
+
+\paragraph{Register reads:}\phantomsection\label{sec:orx-regread} A testbench of the manual reads registers 0 to 31 of each openwifi core in XSim, through the AXI slave of the functional netlist that Vivado writes of the core instance in the routed \texttt{zed\_fmcs2} design. It reads each register once after a reset and once after a write of 0xFFFFFFFF to it. Every register that a register map lists as writable reads back 0xFFFFFFFF, and \reg{31} reads the git revision. Every register bit without a driver in the RTL reads 0. The netlists of both board designs have no flip-flop for these bits.
 
 \Needspace{14\baselineskip}% keep heading, three-line lead-in, and first rows together
 \subsection{Testbenches}
@@ -251,7 +274,7 @@ For the default vector, \file{fcs_out.txt} must hold exactly one line that ends 
 8b 01 02 07 0e 00 86 f0 01 00 01 02 03 04 05 06 07 08 09 46 d7 6c 45
 \end{lstlisting}
 
-The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file{fcs_out.txt} for a passing run (\wiki{FPGA-Simulation}{FPGA Simulation}). With the bit positions of \cref{tab:orx-sigfields}, the bytes decode as follows and pass every check of the RTL:
+A run at \texttt{\OfdmCommitShort} writes this byte stream and the line \texttt{1072 1} to \file{fcs_out.txt} (\cref{sec:orx-simruns}). The openwifi wiki records the same byte stream with the line \texttt{1056 1} (\wiki{FPGA-Simulation}{FPGA Simulation}). With the bit positions of \cref{tab:orx-sigfields}, the bytes decode as follows and pass every check of the RTL:
 
 \begin{itemize}
   \item \texttt{8b 01 02} is the L-SIG: RATE 1011 (6 Mb/s), reserved 0, LENGTH 12, parity 1 with an even count over bits 0 to 17, tail 0.
@@ -260,7 +283,72 @@ The openwifi wiki records this byte stream and the line \texttt{1056 1} in \file
   \item \texttt{00} to \texttt{09} is the 10-byte payload and \texttt{46 d7 6c 45} its FCS. The CRC-32 of bytes 0x00 to 0x09 is 0x456CD746.
 \end{itemize}
 
-\todo{Re-run the default vector at commit \texttt{\OfdmCommitShort} and confirm the sample index 1056 in \file{fcs_out.txt}. The value is taken from the openwifi wiki, not from a run made for this manual.}
+\subsection{Simulation runs}
+\label{sec:orx-simruns}
+
+\leadin[16]
+The measured values of this chapter come from runs of \module{dot11_tb} in XSim of Vivado 2022.2, in the project of \cref{sec:orx-standalone} for \texttt{zed\_fmcs2} at 100\,MHz, with the unchanged sources at \texttt{\OfdmCommitShort}. A vector without a metadata line gets the line of the default vector in front, so \sigfmt{Fc_in_MHz} is 5220 (\cref{sec:orx-vectors}). Each run ends at the \texttt{\$finish} of the testbench. The simulated vectors hold the frame from sample 101 to the 201st sample from the end. The latency counts the cycles from the strobe of the last sample of the frame to \port{fcs_out_strobe}:
+
+{\small
+\begin{longtable}{@{}L{0.40}L{0.12}L{0.10}L{0.18}L{0.20}@{}}
+  \caption[Runs of \sigfmt{dot11_tb} on simulated vectors]{Runs of \sigfmt{dot11_tb} on simulated vectors. Names without \sigfmt{_pre100_post200_openwifi.txt}.}\label{tab:orx-simruns}\\
+  \toprule
+  Vector & LENGTH & $n$ & \file{fcs_out.txt} & Latency (cycles) \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Vector & LENGTH & $n$ & \file{fcs_out.txt} & Latency (cycles) \\
+  \midrule
+  \endhead
+  \file{ht_mcs7_gi1_aggr0_len14}, default & 14 & 134 & \texttt{1072 1} & 902 \\
+  \file{ht_mcs7_gi1_aggr0_len4000} & 4000 & 42 & \texttt{9910 1} & 810 \\
+  \file{ht_mcs7_gi0_aggr0_len4000} & 4000 & 42 & \texttt{10902 1} & 810 \\
+  \file{ht_mcs0_gi1_aggr0_len14} & 14 & 4 & \texttt{1406 1} & 772 \\
+  \file{ht_mcs0_gi0_aggr0_len14} & 14 & 4 & \texttt{1454 1} & 772 \\
+  \file{ag_54M_len14} & 14 & 134 & \texttt{760 1} & 902 \\
+  \file{ag_54M_len4000} & 4000 & 54 & \texttt{12584 1} & 822 \\
+  \file{ag_6M_len14} & 14 & 14 & \texttt{1136 1} & 782 \\*
+  \file{ag_6M_len1537} & 1537 & 6 & \texttt{41774 1} & 774 \\
+  \bottomrule
+\end{longtable}
+}
+
+Every run writes the SIGNAL and HT-SIG bytes and all LENGTH bytes of the PSDU to \file{byte_out.txt}, and every latency is $768 + n$. Two captures also pass: \file{conducted/dot11n_52mbps_*_openwifi.txt} gives 21 lines in \file{fcs_out.txt} and \file{radiated/dot11n_19.5mbps_openwifi.txt} gives 10, all ending in 1. In the project for \texttt{zcu102\_fmcs2}, with the \texttt{zynquplus} sub-IP, the default vector gives the same \texttt{1072 1} and 902 cycles.
+
+\leadin
+Variants of \module{dot11_tb} run the default vector and some others:
+
+\begin{itemize}
+  \item \textbf{FFT window shift:} \sigfmt{fft_win_shift} 6 or 7 instead of 4 (\src{dot11_tb.v}{741}). Both pass, with \texttt{1070 1} and \texttt{1069 1} in \file{fcs_out.txt} and a latency of 892 and 887 cycles.
+  \item \textbf{Strobe spacing:} The two tests of \sig{clk_count} that read a sample and raise \port{sample_in_strobe} (\src{dot11_tb.v}{278}, \src{dot11_tb.v}{312}) use another gap, fixed, in a pattern, or drawn at random for each sample. One more variant defines \vdef{CLK_SPEED_200M} in place of \vdef{CLK_SPEED_100M}, as the argument 200 of \file{openofdm_rx.tcl} does, for a 200\,MHz clock and a strobe every 10 cycles (\srcr{dot11_tb.v}{257}{285}). \Cref{tab:orx-spacing} lists the results.
+\end{itemize}
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.11}L{0.22}L{0.43}@{}}
+  \caption[Runs with other strobe spacings]{Runs with other strobe spacings. $W_5 - W_4$ is the number of cycles from the first FFT input of window 4 to that of window 5 (\cref{sec:orx-align}).}\label{tab:orx-spacing}\\
+  \toprule
+  Gaps (cycles) & $W_5 - W_4$ & Default vector & Other vectors \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Gaps (cycles) & $W_5 - W_4$ & Default vector & Other vectors \\
+  \midrule
+  \endhead
+  4 before every 100th sample, 5 otherwise & 399 & \texttt{1071 1}. The windows start 1 sample earlier. & Capture: all 21 frames pass, 10 of them with the windows 1 sample earlier. \\
+  5, as in \file{dot11_tb.v} & 400 & \texttt{1072 1} & Capture: all 21 frames pass (\cref{sec:orx-simruns}). \\
+  6 before every 100th sample, 5 otherwise & 401 & \texttt{1072 1}. The frame has the values of even gaps in every dump. & -- \\
+  6 before every 3rd sample, 5 otherwise & 427 & \texttt{1062 1}. The frame has the values of even gaps in every dump. & Capture: all 21 frames pass, with the bytes of even gaps. \\
+  5 or 6 at random & 435 & \texttt{1057 0} & Capture: 1 of 9 HT frames passes, the one with $W_5 - W_4 = 432$. The other 8 have 438 to 446. All 12 legacy frames pass. \\
+  6 before every 2nd sample, 5 otherwise & 440 & \texttt{1057 0} & -- \\
+  6 & 480 & \texttt{1045 0} & -- \\
+  5 to 9 at random & 558 & \texttt{953 0} & Capture: no HT frame passes, with 560 to 582. All 12 legacy frames pass. \file{ag_6M_len14} passes with the FFT inputs, equalizer outputs, and bytes of even gaps. \\
+  7 & 560 & \texttt{954 0} & -- \\*
+  10, or \vdef{CLK_SPEED_200M} & 800 & \texttt{930 0}, through \state{S_HT_STS}. Both runs give the same values. & \file{ag_54M_len14} and \file{ag_6M_len14} at \vdef{CLK_SPEED_200M} pass with the bytes of even gaps. Their windows start 1 sample earlier. \\
+  \bottomrule
+\end{longtable}
+}
+
+In every run of the default vector, \file{ag_54M_len14}, and \file{ag_6M_len14}, the dumps of stage 2 (\file{mag_sq.txt}, \file{mag_sq_avg.txt}, \file{prod.txt}, \file{prod_avg.txt}, and \file{delay_prod_avg_mag.txt}) hold the values of even gaps up to the L-LTF, with one more zero value first for gaps of 10 cycles. The short preamble is detected at the same sample. The L-LTF correlation of stage 3 (\file{sum.txt}, \file{metric.txt}) has the values of even gaps when every gap is 5 or 6 cycles. Gaps of 4, 7, or 10 cycles change some of its values.
 
 \subsection{Dump files}
 \label{sec:orx-dumps}

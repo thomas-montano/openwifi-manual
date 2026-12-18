@@ -129,7 +129,24 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:rxi-resources}
 
-No synthesis or implementation results are recorded. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}), so board-level results are also needed to judge clock-domain constraints. \todo{Measure resource use and worst negative slack of \sigfmt{rx_intf} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, with the board clock and CDC constraints. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack.}
+\Cref{tab:rxi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}). The board constraints of the ADC crossings follow \cref{tab:rxi-cdc}. On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg{3} to the backoff product of \module[xpu]{csma_ca} (\hwsrc{ip/xpu/src/csma_ca.v}{334}). The ADC crossings meet their limit of 5\,ns with a slack of 0.800\,ns on \texttt{zed\_fmcs2} and 3.731\,ns on \texttt{zcu102\_fmcs2}. The DMA FIFO takes the 16 RAMB36 on \texttt{zed\_fmcs2}.
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
+  \caption{Resource use and timing slack in the routed board designs.}\label{tab:rxi-resources}\\
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endhead
+  \texttt{zed\_fmcs2} & 1090 & 1416 & 16 & 0 & 0 & 0.419\,ns & 0.051\,ns \\*
+  \texttt{zcu102\_fmcs2} & 1075 & 1395 & 14 & 1 & 0 & 3.731\,ns & 0.017\,ns \\
+  \bottomrule
+\end{longtable}
+}
 
 \subsection{Testbenches}
 \label{sec:rxi-tb}
@@ -183,6 +200,29 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
   FCS and forced modes & The pulse is in the cycle of \port{fcs_in_strobe}. With \regf{5}{3} = 0 it needs \port{fcs_ok} 1. \regf{2}{8} = 1 forces the level of \regf{2}{0}. \\
   Reset of the controller by \regf{0}{8} & One pulse 3001 cycles after the first cycle without reset. \\*
   \reg{13} from 300 to 400, then to 100 & One pulse in cycle $W+1002$, then one in $W+29770$, after the counter wraps. \\
+  \bottomrule
+\end{longtable}
+}
+
+\leadin[14]
+\paragraph{ADC and AGC crossings:}\phantomsection\label{sec:rxi-cdcsim} A second testbench of the manual simulates the unchanged \module{adc_intf}, \module{gpio_status_rf_to_bb}, and \module{mv_avg_dual_ch} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. They are connected as in \file{rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{309}{336}), with \regf{3}{8} and \regf{11}{2:0} at 0, aclk at 100\,MHz, and \port{adc_valid} high in every cycle, as in the unit test. In 50 traces \port{adc_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{adc_clk} period. In 2 more traces \port{adc_clk} is 80\,ppm slow or fast. Each time runs from an \port{adc_clk} edge to the aclk edge that starts the output cycle:
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.80}@{}}
+  \caption{ADC and AGC crossings in simulation.}\label{tab:rxi-cdcsim}\\
+  \toprule
+  Path & Result in all traces \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Path & Result in all traces \\
+  \midrule
+  \endhead
+  Sample & \sig{data_to_bb_valid} is high for one cycle, which starts 35 to 45\,ns after the \port{adc_clk} edge at which \sig{adc_data_shift} takes the sample, at the 4th or 5th aclk edge after it. \sig{data_to_bb} does not change in that cycle. Successive strobes carry every second \port{adc_clk} sample, none lost or repeated. \\
+  Strobe spacing & 5 cycles at 40\,MHz. With \port{adc_clk} 80\,ppm slow, one gap of 6 cycles every 2500 samples, and with it 80\,ppm fast, one gap of 4 cycles. Each of these gaps comes when the phase of \port{adc_clk} has moved by one aclk cycle. \\
+  Raw AGC & \port{gpio_status_bb_raw} takes a value 65 to 75\,ns after the \port{adc_clk} edge at which the FIFO writes it, at the 7th or 8th aclk edge. Every value is read once, so a value that lasts one \port{adc_clk} cycle stays on \port{gpio_status_bb_raw} for 2 or 3 cycles. \\
+  Filtered AGC & \port{gpio_status_bb} first changes 3 cycles after the first strobe at which \port{gpio_status_bb_raw} holds the new value, and takes the new average 3 cycles after the 32nd such strobe. A raw value enters the average only if a strobe falls on it. A lock bit of one \port{adc_clk} cycle reached bit 7 in 21 of the 52 traces. \\*
+  After reset & \port{gpio_status_bb_raw} is 0 until 22.8 to 24.0 \port{adc_clk} cycles after \port{adc_rst} falls, so the strobes before then write 0 into the gain average. Bit 7 of \port{gpio_status_bb} clears 3 cycles after the 32nd strobe after \port{m00_axis_aresetn} rises, or after the 33rd when the first strobe comes 2 or 3 cycles after the rise, so that strobe is not counted. \\
   \bottomrule
 \end{longtable}
 }

@@ -26,7 +26,7 @@ No output of the core reaches another openwifi core. The core only observes, so 
   \item \textbf{No stream slave:} \port{s00_axis_tready} is undriven, and the slave data has no load (\cref{tab:sch-ports-axis}).
   \item \textbf{A-MPDU:} The first MPDU header strobe empties the CSI FIFO after the HT channel estimate has entered it, so the capture of an A-MPDU carries no CSI and no equalizer output (\cref{sec:sch-fail}).
   \item \textbf{Conditions over several frames:} The frame control, address 1, and address 2 tests can each pass on a different frame (\cref{sec:sch-stage-csi}).
-  \item \textbf{Equalizer depth:} The CSI FIFO holds 512 words, the CSI and the first 8 HT or 9 legacy symbols. Equalizer words beyond them read as 0 (\cref{sec:sch-stage-fifo}).
+  \item \textbf{Equalizer depth:} The CSI FIFO holds 514 words, the CSI and the first 8 HT or 9 legacy symbols. Equalizer words beyond them read as 0 (\cref{sec:sch-stage-fifo}).
   \item \textbf{Transmitter source:} Source 1 counts every cycle with \port[otx]{result_iq_valid} high as a sample, whether or not \module{tx_intf} holds the transmitter (\cref{sec:sch-stage-iqsrc}).
   \item \textbf{Second antenna:} With two antennas per word, only the receiver source has a second stream. \port{tx_intf_iq1} is always 0 and \port{openofdm_tx_iq1} is open (\cref{tab:sch-bdnets}).
   \item \textbf{PHY type:} The board designs connect only the HT flag of \port[orx]{pkt_rate} to \port{phy_type}, so no value marks an HE frame (\cref{tab:sch-bdnets}).

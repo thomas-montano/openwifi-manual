@@ -310,7 +310,7 @@ Each state change shifts the history, so the states of a failed packet are overw
   \midrule
   \endhead
   {}[21:0] & \sig{event_counter} (\src{openofdm_rx.v}{202}) & 0 & Counter selected by \regf{17}{2:0}. Each counter counts the rising edges of its event (\srcr{signal_watchdog.v}{212}{271}) and wraps at $2^{22}$. \\*
-  {}[31:22] & not driven & & \todo{Bits [31:22] of \sigfmt{slv_reg30} have no driver in \srcf{openofdm_rx.v} (\src{openofdm_rx.v}{126}, \src{openofdm_rx.v}{202}). What a read returns there after synthesis is not established. Read the synthesized netlist or a board.} \\
+  {}[31:22] & not driven & 0 & No driver in \srcf{openofdm_rx.v} (\src{openofdm_rx.v}{126}, \src{openofdm_rx.v}{202}). Read as 0 in the routed board designs (\cref{sec:orx-regread}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

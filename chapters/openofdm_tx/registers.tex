@@ -108,7 +108,7 @@ A new value of \reg{1} takes effect at the next reset of the datapath, not at th
 \subsection{Register 20 (0x50): undriven read-only slot}
 \regdef{20}
 
-The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this slot (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{761}). In \file{openofdm_tx.v}, \sig{slv_reg20} is declared and connected but has no driver (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{76}, \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{159}). The simulation reads high impedance. It has no driver macro. \todo{The value that \reg{20} reads on a board. The RTL leaves \sig{slv_reg20} undriven (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{76}). Read the register with \texttt{sdrctl dev sdr0 get reg tx 20} and check the synthesis warnings of the packaged core.}
+The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this slot (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{761}). In \file{openofdm_tx.v}, \sig{slv_reg20} is declared and connected but has no driver (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{76}, \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{159}). The simulation reads high impedance. Synthesis of the board designs warns that \sig{slv_reg20} has no driver (Synth 8-3848), and the register reads 0 in the routed designs (\cref{sec:orx-regread}). It has no driver macro.
 
 % ------------------------------------------------------------------ init
 \subsection{Initialization sequence}

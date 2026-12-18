@@ -155,12 +155,37 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
   HT-SIG CRC check & 36 & \srcr{dot11.v}{876}{905} \\
   \module{phy_len_calculation} & 1 for one symbol, otherwise $N_\mathrm{SYM} + 1$, from the start cycle & \srcr{phy_len_calculation.v}{94}{112} \\
   \module{viterbi_v7_0} & 189, the core alone & Simulation. PG027 gives only $\approx177$ for the reduced latency option. See \cref{sec:orx-stage-viterbi}. \\*
-  \sigfmt{xfft_v9} & open, see stage 4 & \file{.xci} files \\
+  \sigfmt{xfft_v9} & 212 from the first input to the first output, 149 from the last input & Simulation, both families. See \cref{sec:orx-stage-fft}. \\
   \bottomrule
 \end{longtable}
 }
 
-\todo{End-to-end latency from the last input sample of an OFDM symbol to its last decoded byte, and from the end of a packet at the input to \port{fcs_out_strobe}. The Viterbi latency is measured, so only the FFT latency of stage 4 is still missing. Measure the end-to-end figure in \module{dot11_tb} by comparing the sample index of the last nonzero input line with the index in \file{fcs_out.txt}.}
+\leadin[18]
+End to end, \port*{fcs_out_strobe} comes $T_0 + n$ cycles after the strobe of the last sample of the frame, with $T_0 = 768$ and $n$ from \port{n_bit_in_last_sym} (\cref{sec:orx-timing-ack}). The last byte on \port{byte_out} comes 2 cycles earlier. \Cref{tab:orx-lastsym} follows the last symbol through the stages. Its cycles are the same in the runs of \cref{sec:orx-simruns} for HT MCS 0 and 7 and for 6\,Mb/s, with $n$ = 4, 6, 42, and 134:
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.62}L{0.18}@{}}
+  \caption[Milestones of the last symbol]{Milestones of the last symbol, in cycles after the strobe of the last sample of the frame, from simulation.}\label{tab:orx-lastsym}\\
+  \toprule
+  Cycle & Event & Stage \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Cycle & Event & Stage \\
+  \midrule
+  \endhead
+  116 to 179 & FFT input of the last window, which ends 4 samples before the frame with \regf{5}{3:0} at 4. It starts 1 cycle after the strobe of the 23rd sample after the frame. & \cref{sec:orx-stage-fft} \\
+  328 to 391 & FFT output. \sig{sync_long_out_strobe} follows 1 cycle later. & \cref{sec:orx-stage-fft} \\
+  337 to 400 & Output of \module{rot_after_fft}, into the equalizer. & \cref{sec:orx-stage-rotafft} \\
+  490 to 552 & Equalizer output, 48 or 52 points. & \cref{sec:orx-stage-eq} \\
+  512 to 574 & \sig{demod_out_strobe}, the points into the deinterleaver. & \cref{sec:orx-stage-demod} \\
+  580 to $579 + N_\mathrm{DBPS}$ & Deinterleaver output, one pair per cycle. & \cref{sec:orx-stage-deint} \\
+  From 581 & Decoder input pairs, then flush pairs, one per cycle. & \cref{sec:orx-stage-viterbi} \\*
+  $766 + n$ & Last byte on \port{byte_out}. & \cref{sec:orx-stage-descramble} \\
+  $768 + n$ & \port{fcs_out_strobe}. & \cref{sec:orx-stage-fcs} \\
+  \bottomrule
+\end{longtable}
+}
 
 \subsection{Budgets}
 \label{sec:orx-budgets}
@@ -179,8 +204,9 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   \midrule
   \endhead
   Sample spacing & 5 cycles per sample at 20 Msps (\hwsrc{ip/board_def.v}{11}). & 5 cycles, by the L-LTF correlator (stage 3). & None. \\
+  HT-STF skip & \state{S_CHECK_HT_SIG} between the last bin of window 5 leaving \module{rot_after_fft} and the first bin of window 6 reaching the equalizer (\cref{sec:orx-align}). & \state{S_CHECK_HT_SIG} 717 cycles after the first FFT input of window 4, 33 cycles after the first limit. & The HT-SIG path can be up to 32 cycles faster or up to 303 cycles slower, in simulation. The mean strobe spacing can grow to 5.4 cycles. \\
   FFT input & 400 cycles per symbol, 360 with short GI. & 65 cycles per window (stage 4). & 335 cycles with long GI, 295 with short GI. \\
-  Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & $360 - 64 - 261 = 35$ cycles at MCS 7 with short GI, if symbols reach the equalizer one symbol time apart. \\
+  Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & 33 cycles at MCS 7 with short GI, from the last deinterleaver output of a symbol to the first point of the next, in simulation. \\
   ACK, CTS, and Block ACK & SIFS on the air. \module{xpu} starts the response $10\,(W - r) + 2$ cycles after \port{fcs_out_strobe}, with $W = 51$ in \reg[xpu]{18} (\cref{sec:xpu-timing-resp}). & $T_0 + n$ cycles from the end of the frame at \port{sample_in} to \port{fcs_out_strobe} (\cref{sec:orx-timing-ack}). $W$ was calibrated with it on the air. & 1.9\,\textmu s. $W$ can be lowered to 32 (\cref{tab:xpu-wlimits}). \\*
   PHY length & Until \port{fcs_out_strobe}, when \module{xpu} locks the ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{321}, \hwsrc{ip/xpu/src/tx_control.v}{350}). & 1 cycle after the start cycle for one symbol, otherwise $N_\mathrm{SYM} + 1$ cycles (stage 16). & Almost the whole data field. \\
   \bottomrule
@@ -219,9 +245,9 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
 
 \paragraph{Why the latency grows with $n$:} The decoder handles the last symbol one bit per cycle. The deinterleaver starts its output once the whole symbol is written (stage 10), and from then on each decoder input pair and each decoded bit takes one cycle (stage 11). After the last data pair, \module{ofdm_decoder} feeds one flush pair per cycle (\srcr{ofdm_decoder.v}{279}{283}), so the 189-cycle delay of the Viterbi core stays the same. The last data byte, and \port*{fcs_out_strobe} two cycles after it, therefore come one cycle later for each bit of the PSDU in the last symbol. $n$ also counts the 6 tail bits after the PSDU, which do not delay the strobe. They shift the line by 6 cycles for every frame and leave its slope unchanged, so the latency is $T_0 + n$ with one fixed $T_0$. The pad bits after the tail are not counted and cost nothing. $T_0$ is the constant of this line. Because $n$ is never 0, no frame has the latency $T_0$.
 
-\paragraph{Last symbol without PSDU bits:} When $n \le 6$, the last symbol holds only tail bits, and the PSDU ends in the symbol before it. At 6\,Mb/s, $n$ is 6, 14, or 22, and $n = 6$ for every frame whose LENGTH leaves a remainder of 1 when divided by 3, such as 13. \todo{Latency of \port{fcs_out_strobe} when the last symbol holds only tail bits, $n \le 6$. The last PSDU bits then enter the Viterbi core one symbol before the last tail bits and the flush pairs (\srcr{ofdm_decoder.v}{274}{283}). $T_0 + n$ holds for these frames only if the core gives out a bit after a fixed number of further inputs. If it gives it out after a fixed number of cycles, \port{fcs_out_strobe} comes earlier than $T_0 + n$, and the response of \module{xpu} starts early. The RTL does not establish which. Run \module{dot11_tb} on a 6\,Mb/s frame with LENGTH 13 ($n = 6$) and one with LENGTH 14 ($n = 14$), and compare the cycles from the last input sample to \port{fcs_out_strobe}.}
+\paragraph{Last symbol without PSDU bits:} When $n \le 6$, the last symbol holds only tail bits, and the PSDU ends in the symbol before it. At 6\,Mb/s, $n$ is 6, 14, or 22, and $n = 6$ for every frame whose LENGTH leaves a remainder of 1 when divided by 3, such as 13. The last PSDU bits then enter the Viterbi core one symbol before the last tail bits and the flush pairs (\srcr{ofdm_decoder.v}{274}{283}). The latency is still $T_0 + n$: 774 cycles for a 6\,Mb/s frame with LENGTH 1537 and $n = 6$, and 772 cycles for HT MCS 0 frames with LENGTH 14 and $n = 4$, with long and short GI (\cref{tab:orx-simruns}). The Viterbi core therefore gives out the last PSDU bits only after further input pairs, here the tail and flush pairs at one per cycle, and \module{xpu} needs no other rule for these frames.
 
-\paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port*{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. The value of $T_0$ is the open question of \cref{sec:orx-latency}.
+\paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port*{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. In simulation, $T_0$ is 768 cycles with the driver value 4, and 5 cycles less for each step above it: 758 with 6 and 753 with 7 (\cref{sec:orx-simruns}). \Cref{tab:orx-lastsym} splits it into the stages.
 
 \paragraph{A-MPDU:} \module{xpu} sends the Block ACK of an A-MPDU after the FCS strobe of the MPDU with \port{ht_aggr_last}, also when that FCS is wrong (\cref{tab:xpu-resp-types}), while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port*{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port*{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
 

@@ -99,7 +99,26 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passe
 \subsection{Resource use and timing slack}
 \label{sec:otx-resources}
 
-No synthesis or implementation results are recorded. The standalone project has no constraint file. \todo{Measure resource use and worst negative slack of \sigfmt{openofdm_tx} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family with the 100\,MHz board clock. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack. The case-statement tables of \file{punc_interlv_lut.v} and \file{modulation.v} and the four hardware-multiply IFFT stages are the expected large items.}
+\Cref{tab:otx-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file.
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
+  \caption{Resource use and timing slack in the routed board designs.}\label{tab:otx-resources}\\
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endhead
+  \texttt{zed\_fmcs2} & 3878 & 4223 & 0 & 8 & 12 & 0.055\,ns & 0.050\,ns \\*
+  \texttt{zcu102\_fmcs2} & 3503 & 3703 & 0 & 3 & 12 & 4.726\,ns & 0.013\,ns \\
+  \bottomrule
+\end{longtable}
+}
+
+On \texttt{zed\_fmcs2} the core has the worst setup slack of the whole design, 0.055\,ns, on a path from \sig{ofdm_cnt_FSM2} to the bit buffer \sigfmt{bits_ram}. Before the physical optimization that the strategy runs after routing, the routed design missed timing by up to 0.057\,ns on four endpoints: three on paths from \sig{ofdm_cnt_FSM2} to \sigfmt{bits_ram}, and one from \sig{preamble_addr} to the gain multiplier of \sigfmt{tx_intf}. In the utilization report of the core instance alone, \module{ifftmain} takes 1481 LUTs, all 12 DSPs, and 5 of the 8 RAMB18.
 
 \subsection{Testbenches}
 \label{sec:otx-tb}
@@ -190,4 +209,4 @@ The output line counts come from running the unchanged testbench and core in Ica
 \end{longtable}
 }
 
-\todo{Simulation of \sigfmt{openofdm_tx} with the XPM FIFO model of Vivado in place of the behavioral model, to confirm the underrun limit of 102 symbols and which packets lose their last sample. Run the top-level testbench described above in XSim with \module{tx_iq_intf}, and measure on a board with an IQ capture of a long MCS 7 packet with short GI.}
+\todo{Simulation of \sigfmt{openofdm_tx} with the XPM FIFO model of Vivado in place of the behavioral model, to confirm the underrun limit of 102 symbols and which packets lose their last sample. The XPM model alone has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:txi-xpm-cycles}), but the testbench has not run with it. Run the top-level testbench described above in XSim with \module{tx_iq_intf}, and measure on a board with an IQ capture of a long MCS 7 packet with short GI.}

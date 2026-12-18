@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:txi-timing}
 
-Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. The milestones and the waveforms come from the simulation of \cref{sec:txi-tb}, which runs the unchanged \module{tx_intf} and \module{openofdm_tx} with behavioral models of the XPM macros and of \module{xpu}. Its FIFO model makes a word visible right after its write edge. A slower first word of the real XPM FIFO delays the milestones marked as FIFO-dependent by that latency.
+Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. The milestones and the waveforms come from the simulation of \cref{sec:txi-tb}, which runs the unchanged \module{tx_intf} and \module{openofdm_tx} with behavioral models of the XPM macros and of \module{xpu}. Its FIFO model makes a word visible right after its write edge. The XPM FIFO makes a first word visible 2 cycles later (\cref{tab:txi-xpm-cycles}), so with it the milestones marked as FIFO-dependent come 2 cycles later.
 
 \subsection{Start of a queued frame}
 \label{sec:txi-start}
@@ -86,7 +86,7 @@ A sample that \module{openofdm_tx} transfers in cycle $t$ is written into the IQ
   \label{fig:txi-wave-dac}
 \end{figure}
 
-The first sample of a frame finds the FIFO empty and waits for the next read pulse. It reaches \port*{dac_data} 8 to 12 cycles after it leaves \module{openofdm_tx}: 1 cycle for the FIFO write, 1 to 5 cycles to the next read pulse, and 6 cycles to the DAC. A first-word latency of 2 cycles in the FIFO gives 10 to 14 cycles in the simulation. \todo{The first-word latency and the count latency of the XPM FIFO of the IQ path, \sigfmt{xpm_fifo_sync} with 512 entries in FWFT mode. They set the delay from the first sample of a response to the DAC, which is part of $T_\mathrm{tx}$ of \module{xpu} (\cref{sec:xpu-timing-resp}). Simulate \module{tx_iq_intf} with the XPM simulation models of Vivado 2022.2.}
+The first sample of a frame finds the FIFO empty and waits for the next read pulse. It reaches \port*{dac_data} 10 to 14 cycles after it leaves \module{openofdm_tx}: 1 cycle for the FIFO write, 2 cycles of first-word latency (\cref{tab:txi-xpm-cycles}), 1 to 5 cycles to the next read pulse, and 6 cycles to the DAC. The behavioral FIFO model of the simulation has no first-word latency and gives 8 to 12 cycles. These cycles are part of $T_\mathrm{tx}$ of \module{xpu} (\cref{sec:xpu-timing-resp}).
 
 \subsection{End of a frame}
 \label{sec:txi-end}
@@ -147,7 +147,7 @@ Let $C$ be the first cycle of \state{DO_CTS_TOSELF} and $E$ the first cycle with
 \label{sec:txi-fail}
 
 \paragraph{Full configuration FIFO:}\phantomsection\label{sec:txi-overflow}
-A queue keeps 64 configuration entries. The 65th DMA transfer of a queue that does not send writes its words into the queue FIFO, but its entry is lost. The simulation fills queue 3 with 66 frames. Of these, 64 are sent, and the words of 2 frames remain in the queue FIFO for the frames that follow. The driver stops a Linux queue when 6 or fewer entries are free (\cref{reg:txi-21}).
+A queue keeps 66 configuration entries (\cref{tab:txi-xpm-cycles}). The 67th DMA transfer of a queue that does not send writes its words into the queue FIFO, but its entry is lost. The simulation, with behavioral FIFOs of 64 entries, fills queue 3 with 66 frames. Of these, 64 are sent, and the words of 2 frames remain in the queue FIFO for the frames that follow. The driver stops a Linux queue when 6 or fewer of 64 entries are free (\cref{reg:txi-21}).
 
 \paragraph{PSDU longer than the frame buffer:}\phantomsection\label{sec:txi-fb-wrap}
 The frame buffer holds 1022 PSDU words, 8176 bytes, after the two header words. The write counter of \state{DO_TX} counts on past 1023, but the memory address keeps only its low 10 bits, so PSDU word 1022 goes to address 0 (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{104}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{109}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{246}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{651}). The read address of \module{openofdm_tx} wraps in the same way, so a wrapped word is read where it was written. A single frame has at most 8191 bytes, 1024 words, from \regf{17}{12:0}. An A-MPDU is limited only by \regf{15}{15:0}, which the driver sets to 8191 bytes or more (\cref{reg:txi-15}).
@@ -186,14 +186,14 @@ The DMA receive controller ends a transfer one cycle after the cycle in which it
   From, to & Latency & Source \\
   \midrule
   \endhead
-  Last DMA beat, \port{high_trigger} & 5 cycles, plus the first-word latency of the FIFO. & \cref{tab:txi-start-timing} \\
+  Last DMA beat, \port{high_trigger} & 7 cycles, 5 with the behavioral FIFO model. & \cref{tab:txi-start-timing} \\
   \port{backoff_done}, \port{phy_tx_start} & 8 cycles legacy, 47 cycles HT. & \cref{tab:txi-start-timing} \\
   Each further A-MPDU subframe & 3 cycles. & \cref{sec:txi-stage-aggr} \\
   PHY header, HT & 39 cycles in \state{PREP_PHY_HDR}, long or short GI. & \cref{tab:txi-hdr-timing} \\
   \port{start_tx_ack}, first sample of a response & 2 cycles. & \cref{sec:txi-stage-buf} \\
   Transfer, IQ FIFO write & 1 cycle. & \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{120} \\
   Read pulse, sample on \port{dac_data} & 6 cycles. & \cref{sec:txi-samples} \\
-  First sample of a frame, \port{dac_data} & 8 to 12 cycles, plus the first-word latency of the FIFO. & \cref{sec:txi-samples} \\
+  First sample of a frame, \port{dac_data} & 10 to 14 cycles, 8 to 12 with the behavioral FIFO model. & \cref{sec:txi-samples} \\
   \port[otx]{phy_tx_done}, \port{tx_iq_fifo_empty} & 2108 or 2109 cycles with the driver threshold. & \cref{tab:txi-end-timing} \\
   \port{tx_try_complete}, status entry & 1 cycle. & \hwsrc{ip/tx_intf/src/tx_status_fifo.v}{85} \\*
   CTS-to-self end, protected frame & 1602 cycles from the empty IQ FIFO to \state{DO_TX}. & \cref{tab:txi-cts-timing} \\
@@ -216,12 +216,12 @@ The DMA receive controller ends a transfer one cycle after the cycle in which it
   \midrule
   \endhead
   Sample rate & One read pulse per 5 cycles, 20\,Msps. & One FIFO read per pulse. & \module{openofdm_tx} must keep up, which fails only for short GI at MCS 5 to 7 (\cref{tab:otx-symcycles}). \\
-  IQ FIFO & 512 samples. & At most 422 with the hold at 420, 423 with one cycle of count latency. & 89 samples. \\
+  IQ FIFO & 514 samples (\cref{tab:txi-xpm-cycles}). & At most 423 with the hold at 420 and the count latency of 1 cycle of the XPM FIFO, 422 with the behavioral model. & 91 samples. \\
   Frame buffer & 1024 words. & 2 header words and 1022 PSDU words, 8176 bytes. & Four subframes of 1500-byte IP packets use about 6200 bytes. Nothing limits an A-MPDU to the buffer (\cref{sec:txi-fb-wrap}). \\
-  Queue FIFO & 4096 words, 8192 on large FPGAs. & The driver stops the queue above 3676 or 7772 words. & 420 words, 3360 bytes. \\
-  Configuration FIFO & 64 entries per queue. & The driver stops the queue with 6 or fewer entries free. & 6 entries. \\
-  Status FIFO & 64 entries. & One per frame, read by the interrupt handler. & No margin check in the driver. \\
-  Response on the air & SIFS budget in \cref{sec:xpu-budgets}. & 2 cycles to the first sample, then 8 to 12 cycles to \port{dac_data}, plus the first-word latency of the FIFO. & The rest of $T_\mathrm{tx}$ is in the AD9361 (\cref{sec:xpu-timing-resp}). \\*
+  Queue FIFO & 4098 words, 8194 on large FPGAs. & The driver stops the queue above 3676 or 7772 words. & 422 words, 3376 bytes. \\
+  Configuration FIFO & 66 entries per queue. & The driver stops the queue at 58 or more entries, 6 or fewer of 64 free. & 8 entries. \\
+  Status FIFO & 66 entries. & One per frame, read by the interrupt handler. & No margin check in the driver. \\
+  Response on the air & SIFS budget in \cref{sec:xpu-budgets}. & 2 cycles to the first sample, then 10 to 14 cycles to \port{dac_data}. & The rest of $T_\mathrm{tx}$ is in the AD9361 (\cref{sec:xpu-timing-resp}). \\*
   SIFS after a CTS-to-self & 16\,\textmu s from \reg{6}. & 1601 cycles after the IQ FIFO empties, then the start and the sample path. & The protected frame is broken (\cref{sec:txi-stage-cts}). \\
   \bottomrule
 \end{longtable}

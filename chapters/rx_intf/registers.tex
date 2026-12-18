@@ -325,7 +325,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
 \subsection{Register 31 (0x7C): partially driven read-only slot}
 \regdef{31}
 
-The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment for this slot (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{743}{774}). In \file{rx_intf.v}, only bit 31 is assigned, to 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{268}). Bits [30:0] have no driver in the top level. It has no driver macro. \todo{The synthesized read value of \regf{31}{30:0}. The RTL drives only bit 31, and the standalone project has no testbench or simulation sources. Elaborate and simulate the AXI read, then inspect synthesis treatment of the undriven bits.}
+The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment for this slot (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{743}{774}). In \file{rx_intf.v}, only bit 31 is assigned, to 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{268}). Bits [30:0] have no driver in the top level. The whole register reads 0 in the routed board designs (\cref{sec:orx-regread}). It has no driver macro.
 
 % ------------------------------------------------------------------ init
 \subsection{Initialization sequence}

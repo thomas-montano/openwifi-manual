@@ -99,7 +99,7 @@
 
 \stagefield{Purpose} Keep the channel estimate and the equalizer output of the current packet until the capture.
 
-\stagefield{Algorithm} The CSI FIFO holds 512 words of 32 bits (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}). After a packet start or \sig{ht_rst}, the FIFO is empty and takes \port{csi} in every cycle with \port{csi_valid} high. The first falling edge of \port{csi_valid} switches it to \port{equalizer} with \port{equalizer_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}). From \sig{last_ofdm_symbol_flag} on, it writes 0 in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{310}{311}). A legacy frame fills it with the 64 bins of the L-LTF estimate and 48 words per symbol from the SIGNAL symbol on. An HT frame fills it, after \sig{ht_rst}, with the 64 bins of the HT-LTF estimate and 52 words per HT data symbol. The FIFO holds the CSI and 9 legacy or 8 HT symbols. Later words are lost while it is full, and the capture reads the zeros written after the last symbol in their place. In IQ mode the FIFO is held in reset.
+\stagefield{Algorithm} The CSI FIFO has a write depth of 512 words of 32 bits and holds 514 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}). After a packet start or \sig{ht_rst}, the FIFO is empty and takes \port{csi} in every cycle with \port{csi_valid} high. The first falling edge of \port{csi_valid} switches it to \port{equalizer} with \port{equalizer_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}). From \sig{last_ofdm_symbol_flag} on, it writes 0 in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{310}{311}). A legacy frame fills it with the 64 bins of the L-LTF estimate and 48 words per symbol from the SIGNAL symbol on. An HT frame fills it, after \sig{ht_rst}, with the 64 bins of the HT-LTF estimate and 52 words per HT data symbol. The FIFO holds the CSI and 9 legacy or 8 HT symbols. Later words are lost while it is full, and the capture reads the zeros written after the last symbol in their place. In IQ mode the FIFO is held in reset.
 
 \stagefield{Inputs} \port*{csi}, \port*{csi_valid}, \port*{equalizer}, \port*{equalizer_valid}, and the flags \sig{last_ofdm_symbol_flag} and \sig{ht_rst} of stage 1.
 
@@ -107,7 +107,7 @@
 
 \stagefield{Fixed point} 32-bit words as received.
 
-\stagefield{Latency} A word is readable after its write edge plus the first-word latency of the FIFO.
+\stagefield{Latency} A word that finds the FIFO empty is readable 2 cycles after its write edge, the first-word latency of the FIFO (\cref{tab:txi-xpm-cycles}).
 
 \stagefield{Throughput} One word per cycle in and out.
 
@@ -220,7 +220,7 @@ The first sample is the one written \regf{11}{13:0} strobes before the write add
 
 \stagefield{Purpose} Hold whole captures until the driver moves them to memory.
 
-\stagefield{Algorithm} In start mode 1 the capture words of the active mode enter the output FIFO of 8192 or 4096 words, and the delayed write strobe of \reg{2} starts a transfer (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}). The stream master of \cref{sec:sch-fsm-out} starts at the rising edge of the start, clears its beat count, and offers the FIFO head in \state{SEND_STREAM} while the count has not passed \regf{2}{13:0} minus 1 and the FIFO is not empty. TLAST marks the beat with the last count, and the master returns to \state{IDLE} after it (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{61}{167}). \regf{1}{4} streams without a count and without TLAST.
+\stagefield{Algorithm} In start mode 1 the capture words of the active mode enter the output FIFO of write depth 8192 or 4096, and the delayed write strobe of \reg{2} starts a transfer (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}). The stream master of \cref{sec:sch-fsm-out} starts at the rising edge of the start, clears its beat count, and offers the FIFO head in \state{SEND_STREAM} while the count has not passed \regf{2}{13:0} minus 1 and the FIFO is not empty. TLAST marks the beat with the last count, and the master returns to \state{IDLE} after it (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{61}{167}). \regf{1}{4} streams without a count and without TLAST.
 
 \stagefield{Inputs} Capture words of stages 3 and 6, the write strobe of \reg{2}, \port*{m00_axis_tready}.
 

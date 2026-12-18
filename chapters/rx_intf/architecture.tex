@@ -67,9 +67,9 @@
 
 \stagefield{Fixed point} Four signed 16-bit lanes. The shift keeps the low 16 bits of each shifted lane and has no saturation.
 
-\stagefield{Latency} One \port{adc_clk} register for shifted data, two aclk data registers, and two valid synchronizer registers followed by edge detection. The absolute delay depends on the phase and relative frequencies of the two clocks. The output valid is sparse even when the synchronized decimation level remains high for more than one aclk cycle. \todo{Cycle and time latency from an ADC sample to \sig{data_to_bb_valid}, including its range over clock phase. Simulate \module{adc_intf} with the board clocks and inspect the board CDC constraints, as in \cref{sec:rxi-reset}.}
+\stagefield{Latency} One \port{adc_clk} register for shifted data, two aclk data registers, and two valid synchronizer registers followed by edge detection. The decimation level rises one \port{adc_clk} cycle after the edge that captures a sample. \sig{data_to_bb_valid} therefore starts 35 to 45\,ns after that edge, at the 4th or 5th aclk edge, depending on the phase of the two clocks (\cref{tab:rxi-cdcsim}). The output valid is sparse even when the synchronized decimation level remains high for more than one aclk cycle.
 
-\stagefield{Throughput} One output valid per two \port{adc_valid} events when valid is continuous. At 20\,Msps output and 100\,MHz aclk, 5 aclk cycles are available per sample. Stage 2 adds no cycles.
+\stagefield{Throughput} One output valid per two \port{adc_valid} events when valid is continuous. At 20\,Msps output and 100\,MHz aclk, 5 aclk cycles are available per sample. The strobes are 5 cycles apart, with one gap of 4 or 6 cycles each time the phase of \port{adc_clk} moves by one aclk cycle (\cref{tab:rxi-cdcsim}). The board designs make aclk from \port{adc_clk}, so the phase stays fixed there (\cref{sec:rxi-reset}). Stage 2 adds no cycles.
 
 \stagefield{Configuration} \reg{16}, \reg{11}, \regf{0}{5}, \port{mute_adc_out_to_bb}.
 
@@ -111,7 +111,7 @@
 
 \stagefield{Fixed point} Eight-bit unsigned gain path and two-bit lock path into the moving average. The average truncates the running sum by shifting right 5 bits.
 
-\stagefield{Latency} The asynchronous FIFO has two CDC stages and read latency 1. The moving average fills over 32 sample valids before subtracting old entries, plus its write-count detection pipeline. \todo{End-to-end latency from \port{gpio_status_rf} to raw and filtered outputs, including fill behavior and clock-phase variation. Simulate the asynchronous FIFO and moving average together with representative ADC and aclk ratios.}
+\stagefield{Latency} The asynchronous FIFO has two CDC stages and read latency 1. \port{gpio_status_bb_raw} takes a value 65 to 75\,ns after the \port{adc_clk} edge that writes it. The moving average fills over 32 sample valids before subtracting old entries. \port{gpio_status_bb} first changes 3 cycles after the first strobe that samples a new raw value and takes the new average 3 cycles after the 32nd (\cref{tab:rxi-cdcsim}).
 
 \stagefield{Throughput} One FIFO write per \port{adc_clk} and one read per aclk, subject to XPM full and empty behavior. The average updates once per sample valid.
 
@@ -223,7 +223,7 @@ The output mux passes the data of this controller in start mode 5 only (\hwsrcr{
 
 \stagefield{Algorithm} A rising \sig{start_1trans} moves \state{IDLE} to \state{INIT_COUNTER} and resets the read pointer. Because \sig{START_COUNT_CFG} is tied to 0, the next cycle enters \state{SEND_STREAM} (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{70}{130}). The FWFT FIFO supplies TDATA. TVALID requires \state{SEND_STREAM}, a nonempty FIFO, and either an in-range pointer or endless mode. TREADY and TVALID together read the FIFO and increment the pointer. Counted mode drives TLAST only in the cycle that transfers the final beat, because TLAST includes TREADY. TSTRB is always 0xFF (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{61}{68}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166}). \Cref{sec:rxi-fsm-axis} describes each state.
 
-The FIFO has 8192 64-bit entries. Its write enable is the source data-ready signal without a full qualifier. \sig{FULLN_TO_ACC} and \sig{data_count} leave the submodule at the top-level instance but have no consumer, and the XPM overflow output is open (\hwsrcr{ip/rx_intf/src/rx_intf.v}{194}{195}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{502}{524}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{196}{222}).
+The FIFO has a write depth of 8192 64-bit words and holds 8194 (\cref{tab:txi-xpm-cycles}). Its write enable is the source data-ready signal without a full qualifier. \sig{FULLN_TO_ACC} and \sig{data_count} leave the submodule at the top-level instance but have no consumer, and the XPM overflow output is open (\hwsrcr{ip/rx_intf/src/rx_intf.v}{194}{195}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{502}{524}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{196}{222}).
 
 \stagefield{Inputs} Source data and ready, start event, automatic or manual final beat index, \port*{m00_axis_tready}, \regf{5}{9}, \regf{0}{4}, automatic reset request.
 

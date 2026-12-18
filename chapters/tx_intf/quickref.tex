@@ -15,8 +15,8 @@
   Item & Value \\
   \midrule
   \endhead
-  Function & Takes frames from AXI DMA into four queues with the settings of registers 4, 8, and 17. When \module{xpu} grants a queue, aggregates A-MPDUs, builds L-SIG and HT-SIG, fills a 1024-word frame buffer, and starts \module{openofdm_tx}. Scales its samples into a 512-sample FIFO that holds it back, and sends them to the DAC at 20\,Msps. Returns the result of each frame through status FIFOs and an interrupt. \\
-  Frame path & Queue FIFO of 4096 words, 8192 on large FPGAs. Word 0 L-SIG, word 1 HT-SIG, PSDU from word 2. \port{phy_tx_start} 6 cycles, from the cycle after word 2 is written (\cref{sec:txi-start}). \\
+  Function & Takes frames from AXI DMA into four queues with the settings of registers 4, 8, and 17. When \module{xpu} grants a queue, aggregates A-MPDUs, builds L-SIG and HT-SIG, fills a 1024-word frame buffer, and starts \module{openofdm_tx}. Scales its samples into a FIFO of 514 samples that holds it back, and sends them to the DAC at 20\,Msps. Returns the result of each frame through status FIFOs and an interrupt. \\
+  Frame path & Queue FIFO of write depth 4096 words, 8192 on large FPGAs. Word 0 L-SIG, word 1 HT-SIG, PSDU from word 2. \port{phy_tx_start} 6 cycles, from the cycle after word 2 is written (\cref{sec:txi-start}). \\
   Sample path & Sample times \regf{13}{9:0}/128, I in [15:0] and Q in [31:16]. One read every 5 cycles, then a zero between samples at 40\,Msps on \port{dac_data} (\cref{sec:txi-samples}). \\
   Traps & CTS-to-self breaks the frame after it and its queue. A TVALID gap of 2 cycles before the last DMA beat splits a frame. An A-MPDU above 1022 words wraps the frame buffer. Read status registers 22 to 25 once each per entry (\cref{sec:txi-gotchas}). \\
   Clocks, resets & \port{s00_axi_aclk} and \port{s00_axis_aclk} must be the same 100\,MHz clock. \port{dac_clk}, 40\,MHz, with active-high \port{dac_rst}. Five register-controlled submodule resets (\cref{sec:txi-reset}). \\

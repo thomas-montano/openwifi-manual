@@ -29,10 +29,10 @@
   \item \textbf{One transmit stream:} Both antennas carry the same stream. \port{iq1_for_check} is 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}).
   \item \textbf{No DSSS:} Rate codes 0 to 3 of register 17 are sent as 6\,Mb/s, and codes 12 to 15 give the RATE 0000 (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{257}{275}).
   \item \textbf{L-SIG with short GI:} The 16-bit dividend overflows above 910 data symbols, so the L-SIG LENGTH is wrong for an HT Length of 2955 bytes or more at MCS 0, or 5913 bytes or more at MCS 1 (\cref{sec:txi-stage-hdr}).
-  \item \textbf{Sizes:} The frame buffer holds 1022 data words, 8176 bytes. A longer PSDU wraps the buffer, and nothing limits an A-MPDU to this size (\cref{sec:txi-fb-wrap}). Each queue FIFO holds 4096 words on boards with the macro \vdef{SMALL_FPGA} and 8192 words on the others (\hwsrcr{ip/tx_intf/src/tx_intf.v}{32}{36}).
+  \item \textbf{Sizes:} The frame buffer holds 1022 data words, 8176 bytes. A longer PSDU wraps the buffer, and nothing limits an A-MPDU to this size (\cref{sec:txi-fb-wrap}). Each queue FIFO has a write depth of 4096 words on boards with the macro \vdef{SMALL_FPGA} and 8192 words on the others (\hwsrcr{ip/tx_intf/src/tx_intf.v}{32}{36}), and holds 2 words more (\cref{tab:txi-xpm-cycles}).
   \item \textbf{DMA stream:} A TVALID gap of two cycles or more before the last beat splits the frame into two configuration entries (\cref{sec:txi-stage-dma}).
   \item \textbf{No DAC flow control:} \port{dac_valid} is always 1 and \port{dac_ready} has no load (\hwsrc{ip/tx_intf/src/dac_intf.v}{63}).
-  \item \textbf{Undriven bits:} Registers 21 and 26 read bits that nothing drives (\cref{reg:txi-21}).
+  \item \textbf{Undriven bits:} Registers 21 and 26 read bits that nothing drives. They read 0 in the board designs (\cref{reg:txi-21}).
   \item \textbf{Test:} The repository has no testbench for the core (\cref{sec:txi-tb}).
 \end{itemize}
 
@@ -49,12 +49,12 @@
   CTS-to-self & \regf{4}{31} breaks the protected frame and shifts the data of every later frame of its queue. The driver sets it whenever mac80211 asks for CTS protection. & \cref{sec:txi-stage-cts} \\
   DMA & Registers 4, 8, and 17 are copied into the queue when the DMA transfer ends, and \regf{8}{19:18} steers its words. Write them before the transfer and keep them until it ends. & \cref{sec:txi-stage-cfg} \\
   DMA & A TVALID gap of two cycles or more just before the last beat closes the transfer early. The frame then has two configuration entries. & \cref{sec:txi-dma-gap} \\
-  Queues & A configuration FIFO holds 64 frames. A 65th configuration is lost while its DMA words are kept, which shifts the data of the later frames. & \cref{sec:txi-overflow} \\
+  Queues & A configuration FIFO holds 66 frames. A 67th configuration is lost while its DMA words are kept, which shifts the data of the later frames. & \cref{sec:txi-overflow} \\
   Status & Registers 22 to 25 are four FIFOs, each popped by a read of its own register. Read all four for every entry, or the entries drift apart. & \cref{reg:txi-22} \\
   Start & \regf{2}{3} at 0 or a threshold of 0 in \regf{2}{13:4} starts no queued frame. A threshold above the word count of a frame plus 2 never starts it, and a threshold of 1 never starts a legacy frame. The controller then waits in \state{DO_TX} until a reset. & \cref{reg:txi-2} \\
   Interrupt & With \regf{14}{8} at 0 the interrupt is masked while \port{ack_tx_flag} is high. \regf{14}{17} turns it off. & \cref{reg:txi-14} \\
   Gain & \regf{13}{9:0} multiplies by the value over 128 and keeps 16 bits, without saturation. & \cref{reg:txi-13} \\
-  IQ FIFO & The FIFO has 512 entries, and the hold follows its count with a delay of a few cycles. Keep \regf{12}{9:0} well below 512. & \cref{reg:txi-12} \\
+  IQ FIFO & The FIFO holds 514 samples, and the hold follows its count with a delay of a few cycles. Keep \regf{12}{9:0} well below 514. & \cref{reg:txi-12} \\
   Debug & \regf{10}{0} stops the DMA FIFO reads but not the frame buffer writes, so the frame repeats one word. & \cref{reg:txi-10} \\
   Resets & \regf{0}{6} clears the configuration FIFOs and \regf{0}{2} the DMA FIFOs. Reset both, or frames and data no longer match. & \cref{reg:txi-0} \\
   Frame buffer & An A-MPDU above 1022 words, 8176 bytes, wraps the frame buffer. The packet carries wrong words, or a second packet with a wrong header follows it. & \cref{sec:txi-fb-wrap} \\

@@ -237,7 +237,7 @@ Without \vdef{HAS_SIDE_CH} the core ties every output to 0, the AXI4-Lite ready 
   \sig{C_S00_AXI_ADDR_WIDTH} & 7 & AXI4-Lite byte-address width, 32 register slots. \\
   \sig{C_S00_AXIS_TDATA_WIDTH} & 64 & Width of a capture word. \\
   \sig{C_M00_AXIS_TDATA_WIDTH} & 64 & Width of a DMA beat. \\
-  \sig{MAX_NUM_DMA_SYMBOL} & 8192 & Depth of the output FIFO and of the history buffer, 4096 with \vdef{SIDE_CH_LESS_BRAM}. It sets the width of \reg{2}, \reg{11}, and \reg{12} to 14 bits, or 13 (\hwsrcr{ip/side_ch/src/side_ch.v}{32}{36}, \hwsrc{ip/side_ch/src/side_ch.v}{153}). \\
+  \sig{MAX_NUM_DMA_SYMBOL} & 8192 & Write depth of the output FIFO and depth of the history buffer, 4096 with \vdef{SIDE_CH_LESS_BRAM}. It sets the width of \reg{2}, \reg{11}, and \reg{12} to 14 bits, or 13 (\hwsrcr{ip/side_ch/src/side_ch.v}{32}{36}, \hwsrc{ip/side_ch/src/side_ch.v}{153}). \\
   \sig{WAIT_COUNT_BITS} & 5 & No load. \\*
   \sig{COUNTER_WIDTH} & 16 & Width of the event counters. \\
   \bottomrule
@@ -291,7 +291,7 @@ A capture is a sequence of 64-bit words in the output FIFO. A DMA transfer moves
 \end{longtable}
 }
 
-The equalizer blocks start with the first symbol after the channel estimate. For a legacy frame, block 0 is the SIGNAL symbol and block $k$ is data symbol $k$. For an HT frame, block 0 is the first HT data symbol. Blocks after the last symbol of the frame are 0, and so are words beyond the 512 entries of the CSI FIFO (\cref{sec:sch-stage-fifo}). The simulation of \cref{sec:sch-tb} confirms every word of the table for legacy and HT frames.
+The equalizer blocks start with the first symbol after the channel estimate. For a legacy frame, block 0 is the SIGNAL symbol and block $k$ is data symbol $k$. For an HT frame, block 0 is the first HT data symbol. Blocks after the last symbol of the frame are 0, and so are words beyond the 514 that the CSI FIFO holds (\cref{sec:sch-stage-fifo}). The simulation of \cref{sec:sch-tb} confirms every word of the table for legacy and HT frames.
 
 {\small
 \begin{longtable}{@{}L{0.19}L{0.81}@{}}

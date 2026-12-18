@@ -22,15 +22,15 @@ Cycle counts are in \port{m00_axis_aclk} cycles at 100\,MHz unless a row names \
   ADC shift & Updated on an \port{adc_clk} edge while the decimation level is high. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{52}{107} \\
   Decimation & One-bit count toggles on each high \port{adc_valid}. Every second valid event returns the decimation level to high. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{109}{118} \\
   ADC data crossing & Two aclk registers. Absolute latency varies with clock phase. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{120}{134} \\
-  ADC valid crossing & Two aclk registers and a delayed copy. Output valid pulses on a synchronized rising level. & \hwsrcr{ip/rx_intf/src/adc_intf.v}{29}{36} \\
+  ADC valid crossing & Two aclk registers and a delayed copy. Output valid pulses on a synchronized rising level, 35 to 45\,ns after the \port{adc_clk} edge that captures the sample (\cref{tab:rxi-cdcsim}). & \hwsrcr{ip/rx_intf/src/adc_intf.v}{29}{36} \\
   Sample output & Combinational source selection. No further register. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{51}{55} \\
-  Raw AGC & Asynchronous FIFO with two CDC stages and read latency 1. & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{42}{88} \\*
-  Filtered AGC & Raw status followed by a 32-sample moving average and its write-count detection pipeline. & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{90}{101} \\
+  Raw AGC & Asynchronous FIFO with two CDC stages and read latency 1. A written value appears 65 to 75\,ns after its write edge (\cref{tab:rxi-cdcsim}). & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{42}{88} \\*
+  Filtered AGC & Raw status followed by a 32-sample moving average and its write-count detection pipeline. First change 3 cycles after the first strobe that samples a new raw value, new average 3 cycles after the 32nd. & \hwsrcr{ip/rx_intf/src/gpio_status_rf_to_bb.v}{90}{101} \\
   \bottomrule
 \end{longtable}
 }
 
-The sample path contributes to the time from the antenna to \port[orx]{sample_in}, and therefore to the calibrated response delay of \module{xpu}. Its absolute latency remains an open question in \cref{sec:rxi-stage-adc}. The AGC path affects the level calculation of \module{xpu}, whose gain-delay FIFO adds \regf[xpu]{7}{6:0} sample periods (\cref{sec:xpu-stage-rssi}). Byte packing and DMA begin only after receiver decode events and do not add to the receiver's FCS latency.
+The sample path contributes to the time from the antenna to \port[orx]{sample_in}, and therefore to the calibrated response delay of \module{xpu}. In this core, \port{sample_strobe} starts 35 to 45\,ns after the \port{adc_clk} edge that captures the sample (\cref{tab:rxi-cdcsim}). The AGC path affects the level calculation of \module{xpu}, whose gain-delay FIFO adds \regf[xpu]{7}{6:0} sample periods (\cref{sec:xpu-stage-rssi}). Byte packing and DMA begin only after receiver decode events and do not add to the receiver's FCS latency.
 
 \subsection{Byte packing and final-word timing}
 \label{sec:rxi-pack-timing}
@@ -133,7 +133,7 @@ The automatic TLAST is one cycle of \port*{m00_axis_tlast} with no TVALID of its
 
 TREADY low prevents a FIFO read and holds the read pointer. TVALID can remain high and TDATA remains the FWFT head. Once TREADY returns, transfer resumes from the same word. The byte packer and metadata controller do not see this stall. Their FIFO write enables continue independently of \sig{FULL}, and neither full nor overflow reaches logic that can stop or restart a packet (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{146}{166}, \hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{196}{222}).
 
-A short stall only delays output while FIFO occupancy grows. A stall long enough to fill the FIFO has no core-level recovery or error report. \todo{Behavior at and near DMA FIFO full under sustained TREADY backpressure. Drive a top-level simulation with continuous receiver bytes and TREADY low, and record write count, full, overflow, and output words. Then determine whether a new full flag or producer stall is required for a changed core.}
+A short stall only delays output while FIFO occupancy grows. The FIFO holds 8194 words. \sig{FULL} is high from the edge that writes word 8194, and every write while it is high is lost, including the write at the edge of the first read (\cref{tab:txi-xpm-cycles}). No output reports the loss. \todo{What AXI DMA receives after words are lost at DMA FIFO full. The beat count of a transfer does not change with a loss (\hwsrcr{ip/rx_intf/src/rx_intf_m_axis.v}{66}{67}), and in \state{WAIT_FILTER_FLAG} and \state{WAIT_DMA_TLAST} the controller writes every packed word (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{226}{227}, \hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{258}{259}). Drive a top-level simulation with TREADY low while frames keep arriving, and record the write count, \sig{FULL}, and the output words. Then determine whether a new full flag or producer stall is required for a changed core.}
 
 \subsection{Receive interrupt timing}
 \label{sec:rxi-irq}
@@ -210,7 +210,7 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   Receiver sample & 5 aclk cycles at 100\,MHz and 20\,Msps. & Active IQ source selection is combinational. The ADC transfer produces one valid per two ADC valid events. & Receiver requires at least this spacing. No core check enforces it. \\
   Byte packing & Up to one byte per cycle from the receiver. & One byte per cycle and one 64-bit word per eight bytes. & One output-word opportunity per cycle, ample for sustained byte input. \\
   AXI output & One 64-bit beat per aclk cycle when TREADY is high. & $B$ accepted beats for a $B$-beat packet, plus start sequence. & TREADY stalls extend the transfer and consume FIFO space. \\
-  DMA FIFO & 8192 words. & A 1700-byte frame needs 215 words including metadata and padding. & 7977 words before other queued data. No full handling at the producer. \\
+  DMA FIFO & 8194 words (\cref{tab:txi-xpm-cycles}). & A 1700-byte frame needs 215 words including metadata and padding. & 7979 words before other queued data. No full handling at the producer. \\
   Cyclic RX buffer & 2048 bytes per driver buffer (\drvsrc{sdr.h}{144}). & 1720 bytes at the hardware limit of 1700 bytes, including padding. & 328 bytes. The driver separately rejects lengths above 2032 (\drvsrc{sdr.c}{519}). \\
   Filter decision & Timeout counter set to 7000\,\textmu s. & Header parsing normally decides after the last needed address byte (\cref{sec:xpu-stage-filter}). & About 7\,ms, with less than 1\,\textmu s tick-phase uncertainty. \\
   TLAST completion & Same 7000\,\textmu s timeout after a pass. & One cycle per beat of the transfer, plus all TREADY stalls and the response time of AXI DMA. & Timeout resets the AXI master and discards buffered words. Its automatic TLAST has no TVALID (\cref{sec:rxi-timeout}). \\*

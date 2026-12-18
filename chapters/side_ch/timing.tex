@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:sch-timing}
 
-Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. A word is written into the output FIFO at the end of the cycle in which its valid flag is high. The milestones and the waveforms come from the simulation of \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. Its FIFO model makes a word visible right after its write edge.
+Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. A word is written into the output FIFO at the end of the cycle in which its valid flag is high. The milestones and the waveforms come from the simulation of \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. Its FIFO model makes a word visible right after its write edge. The XPM FIFO makes a first word visible 2 cycles later and changes its counts 1 cycle later (\cref{tab:txi-xpm-cycles}).
 
 \subsection{CSI capture}
 \label{sec:sch-csi-timing}
@@ -121,7 +121,7 @@ A cycle with TREADY low, or with the FIFO empty, delays every later beat by one 
 
 \paragraph{No room:} \state{PREPARE_TO_M_AXIS} and \state{IQ_PREPARE_TO_M_AXIS} return to their wait state when the output FIFO lacks room for the whole capture. The frame or the trigger is lost and nothing marks it. With a free-running IQ capture of 1000 samples and no DMA, the simulation fills the FIFO with 8 captures, 8008 words, and then returns every second cycle.
 
-\paragraph{A-MPDU:} \module{openofdm_rx} gives the first header strobe of an A-MPDU after the first MPDU delimiter, which follows the HT channel estimate in the first data symbol (\cref{tab:orx-hdr-variants}). That strobe pulses \sig{ht_rst}, which empties the CSI FIFO and sets it back to wait for \port{csi_valid}. The estimate has passed, so the FIFO stays empty until the next packet. The capture still runs at the end of the count and reads 56 CSI words and $52E$ equalizer words from the empty FIFO. In the simulation with the behavioral FIFO model they are all 0. \todo{The value that \sigfmt{xpm_fifo_sync} in first-word fall-through mode gives on \sigfmt{dout} when it is read while empty after a reset, which decides the CSI and equalizer words of an A-MPDU capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}). The behavioral model of the simulation gives 0. Simulate with the XPM models of Vivado 2022.2, or capture an A-MPDU on a board.}
+\paragraph{A-MPDU:} \module{openofdm_rx} gives the first header strobe of an A-MPDU after the first MPDU delimiter, which follows the HT channel estimate in the first data symbol (\cref{tab:orx-hdr-variants}). That strobe pulses \sig{ht_rst}, which empties the CSI FIFO and sets it back to wait for \port{csi_valid}. The estimate has passed, so the FIFO stays empty until the next packet. The capture still runs at the end of the count and reads 56 CSI words and $52E$ equalizer words from the empty FIFO. In the simulation with the behavioral FIFO model they are all 0. The XPM model of this FIFO also keeps \sigfmt{dout} at 0 when it is read while empty after a reset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}), so these words are 0.
 
 \paragraph{Next packet during a capture:} The rising edge of \port{demod_is_ongoing} empties the CSI FIFO also while \state{CSI_INFO_TO_M_AXIS} or \state{EQ_INFO_TO_M_AXIS} reads it (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). The capture keeps its size. Its remaining words come from the emptied FIFO, and from the channel estimate of the new packet once that arrives, which the new packet then lacks.
 
@@ -173,7 +173,7 @@ A cycle with TREADY low, or with the FIFO empty, delays every later beat by one 
   Output FIFO, CSI & 8188 words, 4096 on small FPGAs. & 474 words per capture with $E = 8$. & 17 captures, 8 on small FPGAs. Later frames are lost until the driver reads. \\
   Output FIFO, IQ & 8188 words, or 4096. & $1 + L$ words per capture. & $L$ at most 8187, or 4095. With the largest $L$, one capture per read. \\
   Read interval & \sigfmt{side_ch_ctl} waits 100\,ms between reads by default (\drvsrcr[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{154}{157}, \drvsrc[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{428}). & One transfer of all whole captures per read. & With $E = 8$ and the default interval, fewer than 170 CSI captures per second. \\
-  CSI FIFO & 512 words. & 64 for the CSI and 48 or 52 per symbol. & $E$ up to 9 legacy or 8 HT symbols. \\
+  CSI FIFO & 514 words. & 64 for the CSI and 48 or 52 per symbol. & $E$ up to 9 legacy or 8 HT symbols. \\
   CSI capture time & The time from the last symbol pulse to the next packet start, which empties the CSI FIFO. & 4.88\,\textmu s with $E = 8$. & The next frame starts at least 16\,\textmu s after this frame ends on the air, and its packet start follows its 8\,\textmu s L-STF. The receiver latencies of the two events are not included. \\
   IQ capture time & One capture at a time. & $L$ strobes, 409\,\textmu s for 8187 samples of source 0. & Triggers during a capture are lost. \\*
   UDP datagram & 65\,507 bytes. & 8 bytes per word, at most 8188 words, 65\,504 bytes. & 3 bytes. \\

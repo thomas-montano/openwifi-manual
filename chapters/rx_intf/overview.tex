@@ -39,9 +39,10 @@ The two paths run in parallel. The byte-packing and DMA latency does not add to 
   Configuration & Reset values do not pass frames. Write at least \reg{5}, \reg{6}, and \reg{12}, and \reg{11} for the driver's signal level. & \cref{sec:rxi-init} \\
   Antenna, mute & \regf{16}{0} and \port{mute_adc_out_to_bb} cross into \port{adc_clk}. The mute zeros the selected low pair after the antenna swap, not both antennas. & \cref{sec:rxi-stage-adc} \\
   ADC gain & \regf{11}{2:0} shifts without saturation. Code 7 uses a different coding style from codes 0 to 6 and shifts by 4. & \cref{sec:rxi-stage-adc} \\
+  Sample strobes & \port{sample_strobe} comes every 5 cycles, with one gap of 4 or 6 cycles each time the phase of \port{adc_clk} moves by one aclk cycle. The board designs make aclk from \port{adc_clk}, so the phase stays fixed there. \module{openofdm_rx} assumes at least 5. & \cref{tab:rxi-cdcsim}, \cref{tab:orx-spacing}, \cref{tab:rxi-cdc} \\
   IQ lanes & Both input sources carry I in [15:0]. \port{sample0} and \port{sample1} carry I in [31:16], for ADC and loopback samples alike. & \cref{sec:rxi-stage-iq} \\
   Loopback & With \regf{3}{8} at 1, \port{sample1} is 0 on every board. \module{tx_intf} ties its stream 1 loopback output to 0. & \cref{sec:rxi-stage-iq} \\
-  AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. & \cref{sec:rxi-stage-agc} \\
+  AGC & Filtered bit 7 is 1 when any of the last 32 raw bit-7 values was 1, and while the average fills after a reset. It is not a mean. A raw value that lasts one \port{adc_clk} cycle reaches the average only if a strobe samples it. & \cref{sec:rxi-stage-agc}, \cref{tab:rxi-cdcsim} \\
   AGC & Raw and filtered status have different reset sources and latency. Four boards connect the filtered status rather than the raw one to \module{side_ch}. & \cref{sec:rxi-chain} \\
   Packet filter & \module{rx_intf} and \module{xpu} each apply their own maximum-length register. Keep both consistent with the receiver and the DMA buffer. & \cref{sec:rxi-conventions} \\
   DMA format & TSTRB is all ones on every beat, including a zero-padded final beat. Use \port{pkt_len}, not TSTRB, to find the frame length. & \cref{sec:rxi-packet} \\

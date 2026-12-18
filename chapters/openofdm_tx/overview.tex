@@ -46,7 +46,7 @@ The output is bit exact with IEEE Std 802.11 except for the pad bits and, for HT
   End & The last sample is lost when \port{result_iq_hold} is high in the cycle of \port{phy_tx_done}. & \cref{sec:otx-end} \\
   End & \port{phy_tx_done} marks the last sample handed to \module{tx_intf}, about 21\,\textmu s before the end of the packet at the DAC. & \cref{tab:otx-impact} \\
   Registers & A write to \reg{1} takes effect at the next reset of the datapath, at the latest after the next packet. & \cref{reg:otx-1} \\
-  Registers & \reg{20} returns an undriven net. & \cref{reg:otx-20} \\
+  Registers & \reg{20} returns an undriven net, which reads 0 in the board designs. & \cref{reg:otx-20} \\
   Ports & \port{phy_tx_started} has no reset. It is unknown in simulation until the first packet. & \cref{tab:otx-ports-core} \\
   Frame buffer & Word 1 is read only for HT. A PSDU beyond 8176 bytes wraps the word address to the header words. & \cref{sec:otx-words} \\
   Frame buffer & The core needs the word one cycle after its address. A read latency of 2 cycles corrupts the data. & \cref{sec:otx-conventions} \\

@@ -124,7 +124,24 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:xpu-resources}
 
-No synthesis or implementation results are recorded. \todo{Measure resource use and worst negative slack of \texttt{xpu} for \texttt{zynq} and \texttt{zynquplus}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, and record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack.}
+\Cref{tab:xpu-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. On \texttt{zed\_fmcs2} the worst setup path of the core is the path from \sig[orx]{pkt_rate} of \sigfmt{openofdm_rx} to \sig{nav_new} of \module{csma_ca}.
+
+{\small
+\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
+  \caption{Resource use and timing slack in the routed board designs.}\label{tab:xpu-resources}\\
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
+  \midrule
+  \endhead
+  \texttt{zed\_fmcs2} & 3345 & 3198 & 0 & 3 & 4 & 0.256\,ns & 0.062\,ns \\*
+  \texttt{zcu102\_fmcs2} & 3239 & 3287 & 0 & 0 & 4 & 3.913\,ns & 0.014\,ns \\
+  \bottomrule
+\end{longtable}
+}
 
 \subsection{Testbenches}
 \label{sec:xpu-tb}
