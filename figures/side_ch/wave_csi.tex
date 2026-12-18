@@ -1,0 +1,29 @@
+% Start and end of the channel estimate in a CSI capture, captured from the
+% simulation of tb_sch.v (54 Mb/s, 100 bytes, E = 1). X is the cycle of the
+% last ofdm_symbol_eq_out_pulse. Each cycle is labeled with the edge that
+% starts it. data_to_ps is the word that data_to_ps_valid writes.
+{\raggedright
+\textbf{(a) Last symbol to the first words}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                         & HLHLHLHLHLHLHLHL \\
+  cycle                        & 2D{$X$} 2D{$X{+}1$} 2D{$X{+}2$} 2D{$X{+}3$} 2D{$X{+}4$} 2D{$X{+}5$} 2D{$X{+}6$} 2D{$X{+}7$} \\
+  ofdm\_symbol\_eq\_out\_pulse & 2H 14L \\
+  ofdm\_rx\_state              & 4D{1} 12D{2} \\
+  last\_ofdm\_symbol\_flag     & 6L 10H \\
+  side\_ch\_state              & 8D{3} 2D{4} 2D{5} 2D{6} 2D{7} \\
+  side\_info\_fifo\_rd\_en     & 14L 2H \\
+  data\_to\_ps\_valid          & 12L 4H \\
+  data\_to\_ps                 & 12D{0} 2D{TSF} 2D{CFO} \\
+\end{tikztimingtable}\par\medskip
+\textbf{(b) Last bins to the first equalizer words}\par\smallskip
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                         & HLHLHLHLHLHLHLHL \\
+  cycle                        & 2D{$X{+}70$} 2D{$X{+}71$} 2D{$X{+}72$} 2D{$X{+}73$} 2D{$X{+}74$} 2D{$X{+}75$} 2D{$X{+}76$} 2D{$X{+}77$} \\
+  ofdm\_symbol\_eq\_out\_pulse & 16L \\
+  ofdm\_rx\_state              & 16D{2} \\
+  last\_ofdm\_symbol\_flag     & 16H \\
+  side\_ch\_state              & 4D{7} 12D{8} \\
+  side\_info\_fifo\_rd\_en     & 2H 2L 12H \\
+  data\_to\_ps\_valid          & 4H 2L 10H \\
+  data\_to\_ps                 & 2D{bin 62} 2D{bin 63} 2D{} 2D{eq 0} 2D{eq 1} 2D{eq 2} 2D{eq 3} 2D{eq 4} \\
+\end{tikztimingtable}\par}

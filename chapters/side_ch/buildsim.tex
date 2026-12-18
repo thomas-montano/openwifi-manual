@@ -1,0 +1,172 @@
+% side_ch: build and simulation
+\section{Build and simulation}
+\label{sec:sch-build}
+
+\subsection{Source tree}
+\label{sec:sch-tree}
+
+Paths are relative to \file{ip/side_ch} of openwifi-hw. The project uses seven of the eight RTL files and leaves out \file{side_ch_s_axis.v} (\hwsrcr{ip/side_ch/side_ch.tcl}{227}{238}).
+
+{\small
+\begin{longtable}{@{}L{0.36}L{0.64}@{}}
+  \caption{Source tree.}\label{tab:sch-tree}\\
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Path & Contents \\
+  \midrule
+  \endhead
+  \file{src/side_ch.v} & Top level, register fields, all instances, the outputs without \vdef{HAS_SIDE_CH}. \\
+  \file{src/side_ch_control.v} & Capture logic \module{side_ch_control}: packet tracker, CSI FIFO, both capture state machines, history buffer, triggers, start mode. \\
+  \file{src/side_ch_m_axis.v} & Output FIFO and stream master \module{side_ch_m_axis}. \\
+  \file{src/side_ch_s_axi.v} & AXI4-Lite register file \module{side_ch_s_axi}. \\
+  \file{src/side_ch_counter_event_cfg.v}, \file{src/side_ch_counter.v} & Event selection \module{side_ch_counter_event_cfg} and counters \module{side_ch_counter}. \\
+  \file{src/dpram.v} & Memory \module{dpram} of the history buffer, the same file as in \sigfmt{openofdm_rx} and \sigfmt{openofdm_tx}. \\
+  \file{src/side_ch_s_axis.v} & Stream slave \module{side_ch_s_axis}, not in the project, and its instance is in a comment. \\
+  \hwfile{ip/side_ch/side_ch.tcl} & Standalone project creation and generated include files. \\*
+  \hwfile{ip/parse_board_name.tcl}, \hwfile{ip/create_vivado_proj.sh} & Shared board list and project wrapper. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Generated files}
+\label{sec:sch-generated}
+
+\file{side_ch.tcl} writes these files into \file{src/} each time it runs. The repository does not track them.
+
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \toprule
+  File & How it is written \\
+  \midrule
+  \endhead
+  \file{side_ch_pre_def.v} & Opened in append mode (\hwsrc{ip/side_ch/side_ch.tcl}{42}). One \texttt{\textasciigrave define SIDE\_CH\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/side_ch/side_ch.tcl}{41}{69}). \file{side_ch.v}, \file{side_ch_control.v}, and the two counter files include it (\hwsrc{ip/side_ch/src/side_ch_control.v}{4}). \\
+  \file{fpga_scale.v} & Rewritten with \vdef{SIDE_CH_LESS_BRAM} when the board has \sigfmt{fpga_size_flag} 0, otherwise empty (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). Included by \file{side_ch.v} only (\hwsrc{ip/side_ch/src/side_ch.v}{3}). \\
+  \file{has_side_ch_flag.v} & Rewritten with \vdef{HAS_SIDE_CH} on every run (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \\*
+  \file{openwifi_hw_git_rev.v}, \file{board_def.v}, \file{clock_speed.v}, \file{spi_command.v} & Copied into every core except \sigfmt{openofdm_rx} by the board flow, but not included by the \sigfmt{side_ch} RTL (\hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\subsection{Standalone project}
+\label{sec:sch-standalone}
+
+\begin{warnbox}
+\file{side_ch.tcl} appends to \file{src/side_ch_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete \file{src/side_ch_pre_def.v} before each run so that an old debug macro does not remain active.
+\end{warnbox}
+
+\leadin
+The script uses paths relative to \file{ip/side_ch}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
+
+\begin{lstlisting}[style=shell]
+cd ip/side_ch
+rm -f src/side_ch_pre_def.v
+../create_vivado_proj.sh $XILINX_DIR side_ch.tcl zcu102_fmcs2 100 ENABLE_DBG
+\end{lstlisting}
+
+\file{side_ch.tcl} derives flow names from the running Vivado release (\hwsrc{ip/side_ch/side_ch.tcl}{10}). It deletes and creates \file{side_ch/side_ch.xpr} with \module{side_ch} as synthesis and simulation top, enables \sigfmt{XPM_CDC} and \sigfmt{XPM_MEMORY}, adds no constraint and no simulation source, and does not run synthesis (\hwsrc{ip/side_ch/side_ch.tcl}{109}, \hwsrc{ip/side_ch/side_ch.tcl}{208}, \hwsrc{ip/side_ch/side_ch.tcl}{254}, \hwsrc{ip/side_ch/side_ch.tcl}{296}).
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{side_ch}.}\label{tab:sch-projargs}\\
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endhead
+  1 & \texttt{XILINX\_DIR} & Required. \\
+  2 & Tcl file & Required: \file{side_ch.tcl}. \\
+  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/side_ch/side_ch.tcl}{27}{31}). It sets the part and \vdef{SIDE_CH_LESS_BRAM} through \hwfile{ip/parse_board_name.tcl}. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Printed, not used by the core (\hwsrcr{ip/side_ch/side_ch.tcl}{33}{37}). \\*
+  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define SIDE\_CH\_NAME}, for example \texttt{ENABLE\_DBG}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Packaging into an openwifi bitstream}
+\label{sec:sch-package}
+
+\leadin
+The board flow packages \sigfmt{side_ch} with the other cores. To package it with a debug macro:
+
+\begin{lstlisting}[style=shell]
+cd boards/zed_fmcs2
+../create_ip_repo.sh $XILINX_DIR side_ch ENABLE_DBG
+\end{lstlisting}
+
+\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/side_ch_pre_def.v} with the board and one \texttt{\textasciigrave define SIDE\_CH\_<DEF>} per argument after \texttt{side\_ch} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{has_side_ch_flag.v} from its variable \sigfmt{has_side_ch}, which is 1, writes \file{fpga_scale.v}, and copies both with the pre-definition file into \file{ip/side_ch/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{25}{43}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \hwfile{boards/package_ip_complex.tcl} then sources \file{side_ch.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:side_ch:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{side_ch.tcl} rewrites \file{has_side_ch_flag.v} and \file{fpga_scale.v} and appends to the pre-definition file.
+
+\begin{warnbox}
+Setting \sigfmt{has_side_ch} to 0 in \file{ip_repo_gen.tcl} does not remove the core. \file{side_ch.tcl} overwrites the flag file with \vdef{HAS_SIDE_CH} before packaging, and no other core tests the flag. Removing the core needs a change of the block design.
+\end{warnbox}
+
+\subsection{Sub-IP}
+\label{sec:sch-subip}
+
+\sigfmt{side_ch} has no \file{.xci} file and uses no Xilinx IP core. It instantiates two XPM FIFOs and infers one memory.
+
+{\small
+\begin{longtable}{@{}L{0.28}L{0.44}L{0.28}@{}}
+  \caption{Memories of \sigfmt{side_ch}.}\label{tab:sch-xpm}\\
+  \toprule
+  Macro & Configuration & Used by \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Macro & Configuration & Used by \\
+  \midrule
+  \endhead
+  \sigfmt{xpm_fifo_sync}, 1 & 8192 or 4096 by 64, FWFT, read latency 0, counts enabled (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{181}{223}). & Output FIFO \\
+  \sigfmt{xpm_fifo_sync}, 1 & 512 by 32, FWFT, read latency 0, counts enabled and unused (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}). & CSI FIFO \\*
+  \module{dpram}, 1 & 8192 or 4096 by 64, registered read, no reset of the contents (\hwsrcr{ip/side_ch/src/side_ch_control.v}{488}{499}). & History buffer \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Resource use and timing slack}
+\label{sec:sch-resources}
+
+No synthesis or implementation results are recorded. The output FIFO and the history buffer each hold 64\,KB, or 32\,KB with \vdef{SIDE_CH_LESS_BRAM}, so block RAM is the expected large item. \todo{Measure resource use and worst negative slack of \sigfmt{side_ch} for \texttt{zynq} and \texttt{zynquplus}, with and without \vdef{SIDE_CH_LESS_BRAM}. Run synthesis and implementation in Vivado 2022.2 for one board of each family, with the board clock. Record the board, tool version, LUTs, flip-flops, BRAM, DSPs, and worst negative slack.}
+
+\subsection{Testbenches}
+\label{sec:sch-tb}
+
+The repository has no testbench or unit test for \sigfmt{side_ch}. The standalone project's simulation top is \module{side_ch} itself, with no stimulus (\hwsrc{ip/side_ch/side_ch.tcl}{296}).
+
+\paragraph{Capture, readout, and counter checks:} A testbench of the manual simulates the unchanged sources of \sigfmt{side_ch} at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12, built with and without \vdef{SIDE_CH_LESS_BRAM}. It applies the register writes of the driver probe and reads captures as \sigfmt{get_side_info} does (\drvsrcr[driver/side_ch/]{side_ch.c}{348}{432}, \drvsrcr[driver/side_ch/]{side_ch.c}{569}{594}). The XPM FIFOs are behavioral models that make a word visible right after its write edge. The inputs follow the port descriptions of \cref{tab:orx-ports-side}, \cref{tab:xpu-ports-side}, and \cref{tab:rxi-ports-rx}: 64 consecutive \port{csi_valid} cycles, 48 or 52 equalizer strobes and one symbol pulse per symbol, header and FCS strobes, the frame fields of \module{xpu}, and one receive sample every 5 cycles. The sample and the subcarrier values encode their own index, so the checks find every repeat, skip, and misplaced word.
+
+\Needspace{36\baselineskip}% keep the result table together
+{\small
+\begin{longtable}{@{}L{0.30}L{0.70}@{}}
+  \caption[Simulated capture, readout, and counter checks]{Simulated capture, readout, and counter checks. Cycles as in \cref{sec:sch-timing}.}\label{tab:sch-simcheck}\\
+  \toprule
+  Case & Result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Case & Result \\
+  \midrule
+  \endhead
+  Registers & Slots 0 to 12 and 19 read back with byte strobes, 13 to 18 and 23 to 25 read 0, \reg{21} and \reg{22} read 8188 and 8192. Counters unknown before their first write, bits [31:16] high impedance. \\
+  Legacy frames at 6, 24, and 54\,Mb/s, 14 to 200 bytes & Words of \cref{tab:sch-csiformat}: TSF of the header strobe, sign-extended CFO, bins 1 to 28 and 36 to 63, block 0 the SIGNAL symbol, 48 words and 4 pad words per block, zero blocks after the last symbol. A frame of 10 bytes gives no capture. \\
+  HT frames, MCS 0 and 7 & CSI of the HT-LTF, 52 words per block from the first HT data symbol. \\
+  A-MPDU & One capture with zero CSI and equalizer words. \\
+  Conditions & With frame control and address 1 tests, frame B with only the address captured after frame A with only the frame control. Targets are bytes 2 to 5, byte 2 in [31:24]. \\
+  CSI timing & Flag in $X+3$, first word in $X+6$, last word in $X+72+52E$. \\
+  IQ window, source 0 & First sample $W-p$ for \sigfmt{pre_trigger_len} $p$ of 1, 2, and 50. With $p = 0$, 3 of 5 trigger phases give the first sample after the trigger and 2 give samples 8192 strobes old. 8190 acts as 4094 in the small build. TSF of $C+1$. A second trigger 3 cycles later gives no capture. \\
+  IQ source 1 & One word per cycle of \port{openofdm_tx_iq_valid}. Held samples repeat. In each run of consecutive strobes the second word repeats the first and the last sample is lost. $2+L$ words with a strobe right after the last one. \\
+  IQ word layouts & Every field of \cref{tab:sch-iqword} for \regf{3}{5:4} of 00, 01, 10, and 11. \\
+  Room check & 8 free-running captures of 1001 words fill 8008 words, then every trigger is lost. \\
+  DMA & First beat in $W+4$, TLAST on beat $N$, TVALID low while the FIFO is empty, no TLAST in endless mode. \\*
+  Counters & Every source of \cref{tab:sch-events} with both selects. A write of any value clears. \\
+  \bottomrule
+\end{longtable}
+}
+
+The testbench and its logs are not part of the repository. \todo{Simulation of \sigfmt{side_ch} with \module{openofdm_rx}, \module{xpu}, and the XPM simulation models of Vivado in place of the stimulus and the behavioral models. It would confirm the order of \port{csi_valid} and the header strobes of real HT frames and A-MPDUs, the FIFO-dependent cycles of \cref{sec:sch-timing}, and the words of an A-MPDU capture. Run the receiver testbench of \cref{sec:orx-tb} with \sigfmt{side_ch} attached in XSim with Vivado 2022.2.}

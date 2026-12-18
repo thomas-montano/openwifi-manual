@@ -140,7 +140,7 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \portdef{ht_unsupport} & in & 1 & m00 & n/a & A high value prevents the packet controller from accepting the header (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}). \\
   \portdef{pkt_rate} & in & [7:0] & m00 & n/a & Bits [7] and [3:0] enter DMA metadata as HT and rate or MCS (\cref{tab:rxi-dma-header}). \\
   \portdef{pkt_len} & in & [15:0] & m00 & n/a & MPDU length including FCS. Sets acceptance, automatic DMA length, and partial-word flushing. \\
-  \portdef{ht_aggr} & in & 1 & m00 & n/a & A-MPDU MPDU flag, copied to metadata bit 54. \\
+  \portdef{ht_aggr} & in & 1 & m00 & n/a & HT-SIG aggregation bit, 1 for an MPDU of an A-MPDU, copied to metadata bit 54. \\
   \portdef{ht_aggr_last} & in & 1 & m00 & n/a & Last-MPDU flag, copied to metadata bit 55. \\
   \portdef{ht_sgi} & in & 1 & m00 & n/a & HT short-GI flag, copied to metadata bit 53. \\
   \portdef{byte_in_strobe} & in & 1 & m00 & n/a & One pulse per decoded byte, including non-MPDU bytes before the header strobe (\cref{sec:orx-conventions}). The packer uses only the stream after its reset. \\
@@ -334,9 +334,9 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   \endhead
   \port*{sample0}, \port*{sample_strobe} & \module{openofdm_rx} & I in [31:16], Q in [15:0], one strobe per sample, at least five aclk cycles between strobes. Samples continue until \port[orx]{fcs_out_strobe}. Any added latency before the receiver shifts ACK timing (\cref{sec:orx-timing-ack}). \\
   \port*{sample0}, \port*{sample_strobe} & \module{xpu} & The same sample and strobe used by the receiver. RSSI gain delay is calibrated against this stream (\cref{sec:xpu-stage-rssi}). \\
-  \port*{sample0}, \port*{sample1}, \port*{sample_strobe} & \module{side_ch} & Captured as receive IQ. Stream 1 is available only here. \\
+  \port*{sample0}, \port*{sample1}, \port*{sample_strobe} & \module{side_ch} & Captured as receive IQ with the lanes swapped, so I is in [15:0] of the capture, one sample per strobe (\cref{tab:sch-iqword}). Stream 1 is available only here. Its I also drives triggers 28 to 31. \\
   \port*{gpio_status_bb} & \module{xpu} & Mean gain in dB in [6:0] and the lock flag of \cref{sec:rxi-stage-agc} in [7], updated once per sample strobe. The RSSI pipeline delays this status again by \regf[xpu]{7}{6:0}. \\
-  \port*{gpio_status_bb}, \port*{gpio_status_bb_raw} & \module{side_ch} & Which one reaches the core depends on the board. A trigger or capture that relies on raw status is not portable across those variants. \\
+  \port*{gpio_status_bb}, \port*{gpio_status_bb_raw} & \module{side_ch} & Which one reaches the core depends on the board (\cref{tab:sch-bdnets}). A trigger or capture that relies on raw status is not portable across those variants. \\
   \port*{m00_axis_tdata}, \port*{m00_axis_tvalid}, \port*{m00_axis_tlast}, \port*{m00_axis_tstrb} & \sigfmt{axi_dma_1} & Valid-ready stream. TLAST is high only in the transfer cycle of the final beat and terminates each counted S2MM transfer. TSTRB is always all ones, so the byte count comes from the metadata. \\
   DMA buffer layout & Linux \file{sdr.c} & TSF at byte 0, RSSI at 8, packet flag and AGC at 10, length at 12, rate and flags at 14, payload at 16, FCS result in bit 7 of the last payload byte (\drvsrcr{sdr.c}{514}{529}). \\
   \port*{rx_pkt_intr} & Linux interrupt handler & Normal running configuration selects the S2MM interrupt delayed by \reg{13}. The handler scans cyclic buffers using the packet-existing field (\drvsrcr{sdr.c}{499}{512}). \\*

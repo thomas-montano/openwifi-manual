@@ -1,0 +1,468 @@
+% side_ch: register map
+\section{Register map}
+\label{sec:sch-regs}
+
+The register file is \hwfile{ip/side_ch/src/side_ch_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{136}{137}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{294}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64\,KB board window.
+
+Registers 0 to 12 and 19 reset to 0 on \port{s00_axi_aresetn} and read back what was written, with byte strobes (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{298}{466}). Registers 20 to 22 and 26 to 31 copy their inputs every cycle and ignore writes (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{748}{780}). A write of register 2 or of registers 26 to 31 also acts at once, through a write strobe that the register file delays by one cycle (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{323}). Slots 13 to 18 and 23 to 25 are in comments, so they ignore writes and read 0 (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{724}).
+
+\begin{warnbox}
+Reset values send no capture. \regf{1}{1:0} at 0 selects a start mode whose data path is not in the project, so the output FIFO fills and nothing leaves it (\cref{reg:sch-1}). A system without the openwifi driver needs the values of \cref{sec:sch-init}.
+\end{warnbox}
+
+\leadin
+\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,side\_ch} and serves netlink requests of \sigfmt{side_ch_ctl}, which reads and writes a register by index (\drvsrc[driver/side_ch/]{side_ch.c}{170}, \drvsrcr[driver/side_ch/]{side_ch.c}{482}{498}). \texttt{sdrctl} has no category for this core. The parameter string is \texttt{rh}, index, or \texttt{wh}, index, \texttt{d} or \texttt{h}, value. \texttt{g} with a period in milliseconds fetches captures (\drvsrcr[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{140}{266}).
+
+\begin{lstlisting}[style=shell]
+# read the word count of the output FIFO (register 20)
+./side_ch_ctl rh20
+# set the address 2 target to 0x01ECE28F (register 7)
+./side_ch_ctl wh7h01ece28f
+# fetch whole captures every 100 ms, send them to UDP port 4000 of 192.168.10.1
+./side_ch_ctl g100
+\end{lstlisting}
+
+\subsection{Register summary}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.12}L{0.31}L{0.09}L{0.39}@{}}
+  \caption[Register summary]{Register summary. Driver macros are from \drvsrcr[driver/side_ch/]{side_ch.h}{15}{29}, without the prefix \sigfmt{SIDE_CH_REG_}.}\label{tab:sch-regsummary}\\
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Idx & Offset & Driver macro & Access & Function \\
+  \midrule
+  \endhead
+  0 & 0x00 & \sigfmt{MULTI_RST} & RW & Submodule resets (\cref{reg:sch-0}) \\
+  1 & 0x04 & \sigfmt{CONFIG} & RW & Start mode and capture conditions (\cref{reg:sch-1}) \\
+  2 & 0x08 & \sigfmt{NUM_DMA_SYMBOL} & RW & Beats of a transfer, starts it (\cref{reg:sch-2}) \\
+  3 & 0x0C & \sigfmt{IQ_CAPTURE} & RW & Capture mode and IQ word layout (\cref{reg:sch-3}) \\
+  4 & 0x10 & \sigfmt{NUM_EQ} & RW & Equalizer blocks, ACK check (\cref{reg:sch-4}) \\
+  5 & 0x14 & \sigfmt{FC_TARGET} & RW & Frame control target, IQ source, and targets (\cref{reg:sch-5}) \\
+  6 & 0x18 & \sigfmt{ADDR1_TARGET} & RW & Address 1 target (\cref{reg:sch-6}) \\
+  7 & 0x1C & \sigfmt{ADDR2_TARGET} & RW & Address 2 target (\cref{reg:sch-6}) \\
+  8 & 0x20 & \sigfmt{IQ_TRIGGER} & RW & IQ trigger (\cref{reg:sch-8}) \\
+  9 & 0x24 & \sigfmt{RSSI_TH} & RW & RSSI and IQ thresholds (\cref{reg:sch-9}) \\
+  10 & 0x28 & \sigfmt{GAIN_TH} & RW & AGC gain threshold (\cref{reg:sch-9}) \\
+  11 & 0x2C & \sigfmt{PRE_TRIGGER_LEN} & RW & Samples before the trigger (\cref{reg:sch-11}) \\
+  12 & 0x30 & \sigfmt{IQ_LEN} & RW & Samples per IQ capture (\cref{reg:sch-11}) \\
+  13--18 & 0x34--0x48 & & & Not implemented \\
+  19 & 0x4C & & RW & Event counter sources (\cref{reg:sch-19}) \\
+  20 & 0x50 & \sigfmt{M_AXIS_DATA_COUNT} & RO & Words in the output FIFO (\cref{reg:sch-20}) \\
+  21, 22 & 0x54, 0x58 & & RO & Output FIFO limit and depth (\cref{reg:sch-20}) \\
+  23--25 & 0x5C--0x64 & & & Not implemented \\*
+  26--31 & 0x68--0x7C & & RO, clear & Event counters, a write clears (\cref{reg:sch-26}) \\
+  \bottomrule
+\end{longtable}
+}
+
+Unlisted bits are stored and read back. They have no effect. \Cref{sec:sch-addreg} lists the free slots for new registers.
+
+% ------------------------------------------------------------------ reg 0
+\subsection{Register 0 (0x00): submodule resets}
+\regdef{0}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & Stream master reset (\hwsrc{ip/side_ch/src/side_ch.v}{430}) & 0 & 1 clears the output FIFO, its read pointer, and the stream master. \\
+  {}[1] & none & 0 & The reset of the stream slave, which is not in the project (\hwsrc{ip/side_ch/src/side_ch.v}{454}). \\*
+  {}[2] & \module{side_ch_control} reset (\hwsrc{ip/side_ch/src/side_ch.v}{306}) & 0 & 1 stops both capture state machines and clears the history buffer pointers and the IQ flags. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} The probe writes 4 before it sets the other registers, which holds the capture logic in reset. It ends with 0 eight times, 0xFFFFFFFF 32 times, and 0 eight times, which clears the output FIFO and releases both resets (\drvsrc[driver/side_ch/]{side_ch.c}{569}, \drvsrcr[driver/side_ch/]{side_ch.c}{589}{594}).
+
+% ------------------------------------------------------------------ reg 1
+\subsection{Register 1 (0x04): start mode and capture conditions}
+\regdef{1}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[1:0] & \sig{m_axis_start_mode} (\hwsrc{ip/side_ch/src/side_ch.v}{385}) & 0 & 1: a write of \reg{2} starts a transfer, and the captures fill the output FIFO. 0, 2, and 3 send no capture. Mode 0 takes data from the absent stream slave, mode 2 waits for an unconnected start, and mode 3 writes nothing (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}). \\
+  {}[4] & \sig{m_axis_endless_mode} (\hwsrc{ip/side_ch/src/side_ch.v}{419}) & 0 & 1 streams every word of the output FIFO without TLAST, after one write of \reg{2}. \\
+  {}[12] & \sig{match_cfg}[0] (\hwsrc{ip/side_ch/src/side_ch.v}{383}) & 0 & CSI: the frame control must equal \regf{5}{15:0}. Trigger 25: \port{phy_type} must equal \regf{5}{9:8}. \\
+  {}[13] & \sig{match_cfg}[1] & 0 & Address 1 must match \reg{6}, for CSI and trigger 25. \\*
+  {}[14] & \sig{match_cfg}[2] & 0 & Address 2 must match \reg{7}, for CSI and trigger 25. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Bit 15 reaches \sig{match_cfg}[3], which has no load. A disabled condition still waits for the rising edge of its valid flag, so every CSI capture needs the frame control and address 1 of the frame, and address 2 for frames of 20 bytes or more (\cref{sec:sch-stage-csi}).
+
+\paragraph{Driver use:} 0x7001 during the probe, then 0x0001: start mode 1, every frame captured (\drvsrc[driver/side_ch/]{side_ch.c}{571}, \drvsrc[driver/side_ch/]{side_ch.c}{586}).
+
+% ------------------------------------------------------------------ reg 2
+\subsection{Register 2 (0x08): beats of a transfer}
+\regdef{2}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[13:0] & \sig{M_AXIS_NUM_DMA_SYMBOL}, minus 1 (\hwsrc{ip/side_ch/src/side_ch.v}{420}) & 0 & Number of beats of the next transfer. [12:0] with \vdef{SIDE_CH_LESS_BRAM}. In start mode 1 each write starts a transfer, also of the same value (\hwsrcr{ip/side_ch/src/side_ch_control.v}{291}{292}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The first beat moves 4 cycles after the write, and TLAST marks the last beat. TVALID waits while the output FIFO is empty, so a transfer longer than the data ends only when new captures arrive. A write during a transfer restarts the beat count (\cref{sec:sch-stage-out}).
+
+\paragraph{Driver use:} Before each transfer, the word count of \reg{20} rounded down to whole captures, after the DMA descriptor is submitted and before the channel is started (\drvsrcr[driver/side_ch/]{side_ch.c}{378}{414}). The driver waits 100\,ms for the transfer.
+
+% ------------------------------------------------------------------ reg 3
+\subsection{Register 3 (0x0C): capture mode}
+\regdef{3}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0] & \sig{iq_capture} (\hwsrc{ip/side_ch/src/side_ch.v}{367}) & 0 & 0: CSI mode. 1: IQ mode. IQ mode holds the CSI FIFO empty and stops the CSI state machine and the packet tracker. CSI mode stops the history buffer and the IQ state machine. \\*
+  {}[5:4] & \sig{iq_capture_cfg} (\hwsrc{ip/side_ch/src/side_ch.v}{368}) & 0 & Layout of IQ sample words (\cref{tab:sch-iqword}). [4] = 1: two antennas. [5] = 1 with [4] = 0: the transmit state and the frame type in place of the CFO, demodulation, and channel-idle bits. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} 1 when the module parameter \sigfmt{iq_len_init} is above 0, otherwise not written (\drvsrcr[driver/side_ch/]{side_ch.c}{574}{580}).
+
+% ------------------------------------------------------------------ reg 4
+\subsection{Register 4 (0x10): equalizer blocks and ACK check}
+\regdef{4}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[3:0] & \sig{num_eq} (\hwsrc{ip/side_ch/src/side_ch.v}{384}) & 0 & Equalizer blocks $E$ of a CSI capture, 0 to 15. Values above 8 give zero words for HT frames, because the CSI FIFO holds 512 words (\cref{sec:sch-stage-fifo}). \\*
+  {}[4] & \sig{disable_tx_pkt_need_ack_check} (\hwsrc{ip/side_ch/src/side_ch.v}{372}) & 0 & Triggers 22, 23, 26, 27, and 31: 0 requires \port{tx_pkt_need_ack}, 1 does not. Trigger 3: 1 requires it, 0 does not (\cref{tab:sch-triggers}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Bits [2:0] also reach \sig{PPDU_FORMAT_target}, which has no load (\hwsrc{ip/side_ch/src/side_ch.v}{373}).
+
+\paragraph{Driver use:} The module parameter \sigfmt{num_eq_init}, 8 by default, in both modes (\drvsrc[driver/side_ch/]{side_ch.c}{33}, \drvsrc[driver/side_ch/]{side_ch.c}{573}). The driver uses the same parameter for the size of a capture, so this register must not change while the module is loaded.
+
+% ------------------------------------------------------------------ reg 5
+\subsection{Register 5 (0x14): frame control target, IQ source, and targets}
+\regdef{5}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[15:0] & \sig{FC_target} (\hwsrc{ip/side_ch/src/side_ch.v}{380}) & 0 & CSI mode: frame control target with \regf{1}{12}, byte 0 of the field in [7:0] (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{102}{107}). \\
+  {}[0] & \sig{iq_trigger_free_run_flag} (\hwsrc{ip/side_ch/src/side_ch.v}{370}) & 0 & IQ mode: with trigger 0, triggers in every cycle, so a capture starts whenever the output FIFO has room. \\
+  {}[2:1] & \sig{iq_source_select} (\hwsrc{ip/side_ch/src/side_ch.v}{371}) & 0 & IQ source. 0: receiver, \port{sample0_in} and \port{sample1_in}. 1: \module{openofdm_tx}. 2 and 3: \module{tx_intf} loopback, the samples sent to the DAC (\hwsrcr{ip/side_ch/src/side_ch_control.v}{300}{302}). \\
+  {}[7:4] & \sig{tx_control_state_target} (\hwsrc{ip/side_ch/src/side_ch.v}{378}) & 0 & State code of \module{tx_control} for triggers 16 and 24 (\cref{tab:xpu-txstates}). \\*
+  {}[9:8] & \sig{phy_type_target} (\hwsrc{ip/side_ch/src/side_ch.v}{379}) & 0 & \port{phy_type} for triggers 24 and 25: 0 legacy, 1 HT. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The fields overlap. In CSI mode only [15:0] acts, and in IQ mode only [9:0]. A source of 1, written as 0x2, is also a frame control target of 0x0002.
+
+\paragraph{Driver use:} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 6, 7
+\subsection{Registers 6 and 7 (0x18, 0x1C): address targets}
+\regdef{6}\regdef{7}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{6} [31:0] & \sig{addr1_target} (\hwsrc{ip/side_ch/src/side_ch.v}{381}) & 0 & Bytes 2 to 5 of address 1, byte 2 in [31:24] and byte 5 in [7:0] (\hwsrc{ip/side_ch/src/side_ch_control.v}{759}). \\*
+  \reg{7} [31:0] & \sig{addr2_target} (\hwsrc{ip/side_ch/src/side_ch.v}{382}) & 0 & Bytes 2 to 5 of address 2, in the same order (\hwsrc{ip/side_ch/src/side_ch_control.v}{769}). Also used by counter events 4 and 5 (\hwsrc{ip/side_ch/src/side_ch.v}{240}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Byte 0 is the first byte of the address on the air, so the address 56:5b:01:ec:e2:8f has the target 0x01ECE28F. Bytes 0 and 1 are not compared. The simulation confirms the order.
+
+\paragraph{Driver use:} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 8
+\subsection{Register 8 (0x20): IQ trigger}
+\regdef{8}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[4:0] & \sig{iq_trigger_select} (\hwsrc{ip/side_ch/src/side_ch.v}{369}) & 0 & Trigger of an IQ capture, \cref{tab:sch-triggers}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The trigger is registered into \sig{iq_trigger}, which the IQ state machine takes in \state{IQ_WAIT_FOR_CONDITION}. Triggers marked ``edge'' compare registered copies of their inputs, so they reach \sig{iq_trigger} one cycle later than the others. The triggers run only in IQ mode (\hwsrcr{ip/side_ch/src/side_ch_control.v}{562}{617}).
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.65}L{0.28}@{}}
+  \caption[IQ triggers of register 8]{IQ triggers of \regf{8}{4:0} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{583}{617}). ACK: \port{tx_pkt_need_ack} is 1, or \regf{4}{4} is 1. $|I_1|$: magnitude of I of \port{sample1_in}, compared with \regf{9}{15:0}.}\label{tab:sch-triggers}\\
+  \toprule
+  Code & Condition & Inputs \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & Condition & Inputs \\
+  \midrule
+  \endhead
+  0 & FCS strobe, or every cycle with \regf{5}{0} = 1 & \port{fcs_in_strobe} \\
+  1 & FCS strobe with a correct FCS & \port{fcs_ok} \\
+  2 & FCS strobe with a wrong FCS & \port{fcs_ok} \\
+  3 & Rising edge of \port{tx_pkt_iq_to_dac_ongoing}, no retransmission, and \port{tx_pkt_need_ack} is 1 or \regf{4}{4} is 0 & \port{retrans_in_progress} \\
+  4 & Header strobe with a valid header & \port{pkt_header_valid_strobe} \\
+  5 & Header strobe with an invalid header & \port{pkt_header_valid} \\
+  6 & Header strobe of an HT frame & \port{pkt_rate}[7] \\
+  7 & Header strobe of a legacy frame & \port{pkt_rate}[7] \\
+  8 & Long preamble & \port{long_preamble_detected} \\
+  9 & Short preamble & \port{short_preamble_detected} \\
+  10 & Edge: RSSI rises to \regf{9}{10:0} or above, signed & \port{rssi_half_db} \\
+  11 & Edge: RSSI falls below \regf{9}{10:0} & \port{rssi_half_db} \\
+  12 & Edge: AGC lock bit falls & \port{gpio_status}[7] \\
+  13 & Edge: AGC lock bit rises & \port{gpio_status}[7] \\
+  14 & Edge: gain rises to \regf{10}{6:0} or above & \port{gpio_status}[6:0] \\
+  15 & Edge: gain falls below \regf{10}{6:0} & \port{gpio_status}[6:0] \\
+  16 & \port{tx_control_state} changes to \regf{5}{7:4} & \port{tx_control_state} \\
+  17 & End of a transmitted packet & \port{phy_tx_done} \\
+  18, 19 & Edge: rising, falling edge of \port{tx_bb_is_ongoing} & \port{tx_bb_is_ongoing} \\
+  20, 21 & Edge: rising, falling edge of \port{tx_rf_is_ongoing} & \port{tx_rf_is_ongoing} \\
+  22 & Start of a transmitted packet with ACK & \port{phy_tx_started} \\
+  23 & End of a transmitted packet with ACK & \port{phy_tx_done} \\
+  24 & Trigger 16, and \port{phy_type} at the last FCS strobe equals \regf{5}{9:8} & \port{phy_type} \\
+  25 & \port{addr2_valid} high, with the tests of \regf{1}{14:12} on \port{phy_type}, address 1, and address 2 & \port{addr1}, \port{addr2} \\
+  26, 27 & Edge: rising, falling edge of \port{tx_rf_is_ongoing} with ACK & \port{tx_rf_is_ongoing} \\
+  28 & \port{tx_bb_is_ongoing} of the cycle before, and $|I_1|$ above the threshold & \port{sample1_in} \\
+  29 & \port{tx_rf_is_ongoing} of the cycle before, and $|I_1|$ above the threshold & \port{sample1_in} \\
+  30 & \port{phy_tx_start} and $|I_1|$ above the threshold & \port{sample1_in} \\*
+  31 & \port{phy_tx_start} with ACK, and $|I_1|$ above the threshold & \port{sample1_in} \\
+  \bottomrule
+\end{longtable}
+}
+
+Trigger 25 tests the level of \port{addr2_valid} in IQ mode. Its edge detector uses a register that updates only in CSI mode (\hwsrc{ip/side_ch/src/side_ch_control.v}{609}, \hwsrc{ip/side_ch/src/side_ch_control.v}{737}). Triggers 28 to 31 use the receive stream 1 whatever the source of \regf{5}{2:1}.
+
+\paragraph{Driver use:} 10 during the probe, which has no effect in CSI mode, and 0 in IQ mode (\drvsrc[driver/side_ch/]{side_ch.c}{572}, \drvsrc[driver/side_ch/]{side_ch.c}{583}).
+
+% ------------------------------------------------------------------ reg 9, 10
+\subsection{Registers 9 and 10 (0x24, 0x28): thresholds}
+\regdef{9}\regdef{10}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{9} [10:0] & \sig{rssi_th} (\hwsrc{ip/side_ch/src/side_ch_control.v}{321}), \sig{rssi_half_db_th} (\hwsrc{ip/side_ch/src/side_ch.v}{230}) & 0 & Signed RSSI threshold in 0.5\,dB steps, the unit of \port{rssi_half_db}. Triggers 10 and 11, and counter event 2 with select 1, which counts RSSI above the threshold (\hwsrc{ip/side_ch/src/side_ch_counter_event_cfg.v}{80}). \\
+  \reg{9} [15:0] & \sig{rssi_or_iq_th} (\hwsrc{ip/side_ch/src/side_ch.v}{374}) & 0 & Unsigned threshold of $|I_1|$ for triggers 28 to 31. It shares bits [10:0] with the RSSI threshold. \\*
+  \reg{10} [6:0] & \sig{gain_th} (\hwsrc{ip/side_ch/src/side_ch.v}{375}) & 0 & AGC gain threshold for triggers 14 and 15. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\paragraph{Driver use:} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 11, 12
+\subsection{Registers 11 and 12 (0x2C, 0x30): IQ window}
+\regdef{11}\regdef{12}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{11} [13:0] & \sig{pre_trigger_len} (\hwsrc{ip/side_ch/src/side_ch.v}{376}) & 0 & Samples before the trigger. The first sample is the one written that many strobes before the write address at the trigger, modulo the buffer depth of 8192 or 4096 (\cref{sec:sch-stage-iqcap}). Use 1 or more. \\*
+  \reg{12} [13:0] & \sig{iq_len_target} (\hwsrc{ip/side_ch/src/side_ch.v}{377}) & 0 & Samples $L$ per capture. A capture needs $1 + L$ free words of the 8188, or 4096, so $L$ is at most 8187, or 4095. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+Both fields are [12:0] with \vdef{SIDE_CH_LESS_BRAM}. A capture with $L$ larger than \regf{11}{13:0} continues with samples that arrive after the trigger, one word per strobe.
+
+\paragraph{Driver use:} In IQ mode, 8190 and the module parameter \sigfmt{iq_len_init}, limited to 8187 on every board (\drvsrcr[driver/side_ch/]{side_ch.c}{574}{582}). 8190 acts as 4094 on a small FPGA, and an \sigfmt{iq_len_init} above 4095 gives no capture there.
+
+% ------------------------------------------------------------------ reg 19
+\subsection{Register 19 (0x4C): event counter sources}
+\regdef{19}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Drives & Reset & Description \\
+  \midrule
+  \endhead
+  {}[0], [4], [8], [12], [16], [20] & \sig{event0_sel} to \sig{event5_sel} (\hwsrcr{ip/side_ch/src/side_ch.v}{253}{258}) & 0 & Source of counters 0 to 5 in registers 26 to 31, from \cref{tab:sch-events}. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+{\small
+\begin{longtable}{@{}L{0.12}L{0.42}L{0.46}@{}}
+  \caption[Event counter sources]{Event counter sources (\hwsrcr{ip/side_ch/src/side_ch_counter_event_cfg.v}{91}{137}). Data: \port{FC_DI}[3:2] = 10. Address 2: bytes 2 to 5 equal \reg{7}.}\label{tab:sch-events}\\
+  \toprule
+  Counter & Select 0 & Select 1 \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Counter & Select 0 & Select 1 \\
+  \midrule
+  \endhead
+  0, \reg{26} & \port{short_preamble_detected} & \port{phy_tx_start} \\
+  1, \reg{27} & \port{long_preamble_detected} & \port{phy_tx_done} \\
+  2, \reg{28} & \port{pkt_header_valid_strobe} & \port{rssi_half_db} above \regf{9}{10:0}, signed \\
+  3, \reg{29} & Header strobe with \port{pkt_header_valid} & \port{gpio_status}[6:0] differs from the cycle before \\
+  4, \reg{30} & FCS strobe of a data frame from address 2 with \port{pkt_for_me} & \port{gpio_status}[7] \\*
+  5, \reg{31} & The same with a correct FCS & \port{tx_pkt_need_ack} \\
+  \bottomrule
+\end{longtable}
+}
+
+\paragraph{Driver use:} Not written by the driver.
+
+% ------------------------------------------------------------------ reg 20-22
+\subsection{Registers 20 to 22 (0x50 to 0x58): output FIFO}
+\regdef{20}\regdef{21}\regdef{22}
+
+{\small
+\begin{longtable}{@{}L{0.14}L{0.27}L{0.08}L{0.51}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  \reg{20} [13:0] & \sig{m_axis_data_count} (\hwsrc{ip/side_ch/src/side_ch.v}{215}) & 0 & Words in the output FIFO, [12:0] on small FPGAs. A capture being written counts with the words it has so far. \\
+  \reg{21} [31:0] & Constant (\hwsrc{ip/side_ch/src/side_ch_control.v}{287}) & 0 & 8188, or 4096 with \vdef{SIDE_CH_LESS_BRAM}: the room limit of both capture state machines. \\*
+  \reg{22} [31:0] & Constant (\hwsrc{ip/side_ch/src/side_ch_control.v}{288}) & 0 & 8192, or 4096: the depth of the output FIFO. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+\reg{22} tells a program which build of the core it runs on. The simulation reads 8188 and 8192 in a build without the macro.
+
+\paragraph{Driver use:} \reg{20} is read before each transfer (\drvsrc[driver/side_ch/]{side_ch.c}{378}). Registers 21 and 22 are not read.
+
+% ------------------------------------------------------------------ reg 26-31
+\subsection{Registers 26 to 31 (0x68 to 0x7C): event counters}
+\regdef{26}\regdef{27}\regdef{28}\regdef{29}\regdef{30}\regdef{31}
+
+{\small
+\begin{longtable}{@{}L{0.09}L{0.27}L{0.08}L{0.56}@{}}
+  \toprule
+  Bits & Source & Reset & Description \\
+  \midrule
+  \endhead
+  {}[15:0] & \sig{counter0} to \sig{counter5} (\hwsrcr{ip/side_ch/src/side_ch.v}{287}{292}) & none & Rising edges of the event of \cref{tab:sch-events}, wrapping after 65\,535. A write of any value clears the counter of the written register (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{65}{82}). \\*
+  {}[31:16] & none & 0 & Undriven. \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The counters have no reset input (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). The simulation shows them unknown until the first write, the undriven bits as high impedance, and the expected count for every source of \cref{tab:sch-events}. \todo{The value of the undriven bits [31:16] of registers 26 to 31 on a board, and of the counters before their first write. The RTL connects only [15:0] and has no reset for the counters (\hwsrcr{ip/side_ch/src/side_ch.v}{287}{292}, \hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). Read the registers with \texttt{side\_ch\_ctl} after the module is loaded and check the synthesis warnings of the packaged core.}
+
+\paragraph{Driver use:} Not read or written by the driver.
+
+% ------------------------------------------------------------------ init
+\subsection{Initialization sequence}
+\label{sec:sch-init}
+
+The probe of \file{side_ch.ko} writes the following values, in this order (\drvsrcr[driver/side_ch/]{side_ch.c}{569}{594}). Steps 5 to 8 run only when the module parameter \sigfmt{iq_len_init} is above 0. The probe then requests the DMA channel \texttt{tx\_dma\_s2mm} (\drvsrc[driver/side_ch/]{side_ch.c}{603}). The capture size of every later transfer comes from \sigfmt{num_eq_init} and \sigfmt{iq_len_init}, so loading the module with other values is the only safe way to change \reg{3}, \regf{4}{3:0}, or \reg{12} (\drvsrcr[driver/side_ch/]{side_ch.c}{373}{376}).
+
+\Needspace{22\baselineskip}% keep the initialization table together
+{\small
+\begin{longtable}{@{}L{0.07}L{0.13}L{0.27}L{0.32}L{0.21}@{}}
+  \caption{Initialization sequence of the driver.}\label{tab:sch-init}\\
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Step & Reg & Value & Effect & Source \\
+  \midrule
+  \endhead
+  1 & \reg{0} & 4 & Capture logic held in reset. & \drvsrc[driver/side_ch/]{side_ch.c}{569} \\
+  2 & \reg{1} & 0x7001 & Start mode 1, all three tests. & \drvsrc[driver/side_ch/]{side_ch.c}{571} \\
+  3 & \reg{8} & 10 & IQ trigger 10. & \drvsrc[driver/side_ch/]{side_ch.c}{572} \\
+  4 & \reg{4} & \sigfmt{num_eq_init}, 8 by default & Equalizer blocks of a CSI capture. & \drvsrc[driver/side_ch/]{side_ch.c}{573} \\
+  5 & \reg{3} & 1 & IQ mode. & \drvsrc[driver/side_ch/]{side_ch.c}{580} \\
+  6 & \reg{11} & 8190 & Samples before the trigger. & \drvsrc[driver/side_ch/]{side_ch.c}{581} \\
+  7 & \reg{12} & \sigfmt{iq_len_init}, at most 8187 & Samples per capture. & \drvsrc[driver/side_ch/]{side_ch.c}{582} \\
+  8 & \reg{8} & 0 & IQ trigger 0, every FCS strobe. & \drvsrc[driver/side_ch/]{side_ch.c}{583} \\
+  9 & \reg{1} & 0x0001 & Start mode 1, no tests. & \drvsrc[driver/side_ch/]{side_ch.c}{586} \\*
+  10 to 12 & \reg{0} & 0 eight times, 0xFFFFFFFF 32 times, 0 eight times & Clears the output FIFO and releases the resets. & \drvsrcr[driver/side_ch/]{side_ch.c}{589}{594} \\
+  \bottomrule
+\end{longtable}
+}
+
+The other registers keep their reset value 0: no frame control or address target, source 0 for IQ, no free run, thresholds 0, and counter sources of select 0.
+
+% ------------------------------------------------------------------ free slots
+\subsection{Free slots and adding a register}
+\label{sec:sch-addreg}
+
+Writable slots 13 to 18 are free, and read-only slots 23 to 25. Every writable register resets to 0 and the driver writes only the registers of \cref{tab:sch-init}, so a new field is safe only if 0 keeps the current behavior. A field that changes the size of a capture also needs the same change in \file{side_ch.c} and in the host programs.
+
+The register file keeps the template code of the free slots in comments. The write cases of slots 13 to 18 sit in one block comment, which must be split to enable one of them. \Cref{tab:sch-addreg} lists the edit points for a writable register in slot 13, offset 0x34. A read-only register in slot 23 has the matching lines for \sigfmt{SLV_REG23}: the port, the declaration, the read case, and the copy (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{45}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{165}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{715}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{770}).
+
+{\small
+\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
+  \caption{Edit points for a writable register in slot 13.}\label{tab:sch-addreg}\\
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endfirsthead
+  \toprule
+  File & Edit point & Location \\
+  \midrule
+  \endhead
+  \file{side_ch_s_axi.v} & Output port, in a comment & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{35} \\*
+  & Declaration & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{155} \\*
+  & Output assignment & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{203} \\*
+  & Reset value & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{314} \\*
+  & Write case, inside the block comment & \hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{417}{424} \\*
+  & Hold in the default branch & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{565} \\*
+  & Read case & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{705} \\
+  \file{side_ch.v} & Wire declaration & \hwsrc{ip/side_ch/src/side_ch.v}{171} \\*
+  & Register file port connection & \hwsrc{ip/side_ch/src/side_ch.v}{503} \\*
+  & Field connection to \module{side_ch_control}, next to the other fields & \hwsrcr{ip/side_ch/src/side_ch.v}{365}{386} \\
+  \file{driver/side_ch/side_ch.h} & \sigfmt{SIDE_CH_REG_<NAME>_ADDR (13*4)} & \drvsrcr[driver/side_ch/]{side_ch.h}{15}{29} \\*
+  \file{driver/side_ch/side_ch.c} & Accessors, and a probe write if 0 is not the working value & \drvsrcr[driver/side_ch/]{side_ch.c}{61}{167}, \drvsrcr[driver/side_ch/]{side_ch.c}{569}{594} \\
+  \bottomrule
+\end{longtable}
+}

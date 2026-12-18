@@ -1,0 +1,14 @@
+% Start of an IQ capture, captured from the simulation of tb_sch.v (trigger 1,
+% source 0, pre_trigger_len 2). C is the cycle of fcs_in_strobe. Each cycle is
+% labeled with the edge that starts it.
+{\raggedright
+\begin{tikztimingtable}[cycle wave,yscale=1.1]
+  aclk                 & HLHLHLHLHLHLHLHL \\
+  cycle                & 2D{$C$} 2D{$C{+}1$} 2D{$C{+}2$} 2D{$C{+}3$} 2D{$C{+}4$} 2D{$C{+}5$} 2D{$C{+}6$} 2D{$C{+}7$} \\
+  fcs\_in\_strobe      & 2H 14L \\
+  iq\_trigger          & 2L 2H 12L \\
+  iq\_state            & 4D{0} 2D{1} 2D{2} 8D{3} \\
+  sample\_in\_strobe   & 2L 2H 8L 2H 2L \\
+  data\_to\_ps\_valid  & 8L 2H 4L 2H \\
+  data\_to\_ps         & 8D{} 2D{TSF} 4D{} 2D{sample} \\
+\end{tikztimingtable}\par}

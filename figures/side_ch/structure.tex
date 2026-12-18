@@ -1,0 +1,51 @@
+% Internal structure of side_ch (side_ch.v:220-436, side_ch_control.v). Numbers
+% match the stage subsections of the architecture section. Sources of a stage
+% are on its left or above it, destinations on its right, so openofdm_rx and
+% the event sources appear more than once.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  stg/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=2pt,minimum height=10mm,text width=19mm},
+  ext/.style={stg,fill=white,dashed,text width=17mm},
+  dst/.style={ext,text width=19mm},
+  arr/.style={-{Stealth[length=1.4mm]},semithick},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=0.8pt},
+]
+% CSI path
+\node[ext] (orxa) at (0.9,4.6)  {\texttt{openofdm\_rx}};
+\node[stg] (s1)   at (4.3,4.6)  {\textbf{1} Packet\\tracker};
+\node[ext] (xpu)  at (7.8,6.3)  {\texttt{xpu}};
+\node[stg] (s3)   at (7.8,3.7)  {\textbf{3} CSI capture};
+\node[ext] (orxb) at (0.9,2.8)  {\texttt{openofdm\_rx}};
+\node[stg] (s2)   at (4.3,2.8)  {\textbf{2} CSI FIFO};
+% output
+\node[stg,text width=21mm] (s7) at (11.3,2.2) {\textbf{7} Output FIFO,\\stream master};
+\node[dst] (dma)  at (15.0,2.2) {AXI DMA\\S2MM};
+% IQ path
+\node[ext] (src)  at (0.9,0.6)  {\texttt{rx\_intf}, \texttt{tx\_intf},\\\texttt{openofdm\_tx}};
+\node[stg] (s4)   at (4.3,0.6)  {\textbf{4} IQ source,\\history buffer};
+\node[stg] (s6)   at (7.8,0.6)  {\textbf{6} IQ capture};
+\node[ext] (evta) at (0.9,-1.2) {receiver, MAC,\\transmitter};
+\node[stg] (s5)   at (4.3,-1.2) {\textbf{5} IQ trigger};
+% counters
+\node[ext] (evtb) at (0.9,-3.0) {receiver, MAC,\\transmitter};
+\node[stg] (s8)   at (4.3,-3.0) {\textbf{8} Event\\counters};
+\node[dst] (ps)   at (7.8,-3.0) {Processor};
+
+% CSI path
+\draw[arr] (orxa) -- node[lab,above=1pt]{symbols,\\header} (s1);
+\draw[arr] (orxb) -- node[lab,above=1pt]{CSI,\\equalizer} (s2);
+\draw[arr] (s1) -- node[lab,right=1pt]{last symbol,\\HT restart} (s2);
+\draw[arr] (s1.east) -| node[lab,pos=0.3,above=1pt]{last symbol} ([xshift=-5mm]s3.north);
+\draw[arr] (xpu) -- node[lab,right=1pt]{frame fields,\\TSF} (s3);
+\draw[arr] (s2.east) -| node[lab,pos=0.35,above=1pt]{FIFO head} ([xshift=-5mm]s3.south);
+\draw[arr] (s3.east) -| node[lab,pos=0.3,above=1pt]{CSI capture} ([xshift=-5mm]s7.north);
+% IQ path
+\draw[arr] (src) -- node[lab,above=1pt]{samples,\\strobes} (s4);
+\draw[arr] (s4) -- node[lab,above=1pt]{read data} (s6);
+\draw[arr] (evta) -- node[lab,above=1pt]{events} (s5);
+\draw[arr] (s5.east) -| node[lab,pos=0.3,above=1pt]{trigger} (s6.south);
+\draw[arr] (s6.east) -| node[lab,pos=0.3,below=1pt]{IQ capture} ([xshift=-5mm]s7.south);
+\draw[arr] (s7) -- node[lab,above=1pt]{64-bit words} (dma);
+% counters
+\draw[arr] (evtb) -- node[lab,above=1pt]{events} (s8);
+\draw[arr] (s8) -- node[lab,above=1pt]{registers\\26 to 31} (ps);
+\end{tikzpicture}

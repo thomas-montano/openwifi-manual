@@ -1,0 +1,183 @@
+% side_ch: timing
+\section{Timing}
+\label{sec:sch-timing}
+
+Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. A word is written into the output FIFO at the end of the cycle in which its valid flag is high. The milestones and the waveforms come from the simulation of \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. Its FIFO model makes a word visible right after its write edge.
+
+\subsection{CSI capture}
+\label{sec:sch-csi-timing}
+
+Let $X$ be the cycle of the last \port*{ofdm_symbol_eq_out_pulse} of a frame whose three tests have passed. \Cref{tab:sch-csi-timing} gives the milestones and \cref{fig:sch-wave-csi} shows the first and the last cycles of the channel estimate. If a test passes only after $X+3$, the capture starts one cycle after that test, with the same offsets from there.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.52}L{0.28}@{}}
+  \caption{CSI capture after the last symbol.}\label{tab:sch-csi-timing}\\
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endhead
+  $X$ & Last symbol pulse. The bit count reaches its target at the end of the cycle. & \hwsrc{ip/side_ch/src/side_ch_control.v}{457} \\
+  $X+2$ & \state{OFDM_RX_END}. & \hwsrc{ip/side_ch/src/side_ch_control.v}{458} \\
+  $X+3$ & \sig{last_ofdm_symbol_flag}. The CSI FIFO starts to write zeros. & \hwsrc{ip/side_ch/src/side_ch_control.v}{465} \\
+  $X+4$ & \state{PREPARE_TO_M_AXIS}, room check. & \hwsrc{ip/side_ch/src/side_ch_control.v}{775} \\
+  $X+5$ & \state{HEADER_TO_M_AXIS}. & \hwsrc{ip/side_ch/src/side_ch_control.v}{779} \\
+  $X+6$ & TSF word written. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{782}{787} \\
+  $X+7$ & CFO word written. \state{CSI_INFO_TO_M_AXIS} starts the FIFO reads. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{789}{794} \\
+  $X+8$ & Bin 0 read, no word. & \hwsrc{ip/side_ch/src/side_ch_control.v}{801} \\
+  $X+9$ to $X+36$ & Bins 1 to 28 written. & \\*
+  $X+37$ to $X+43$ & Bins 29 to 35 read, no words. & \\
+  $X+44$ to $X+71$ & Bins 36 to 63 written. & \\
+  $X+72$ & \state{EQ_INFO_TO_M_AXIS}, no word. & \hwsrc{ip/side_ch/src/side_ch_control.v}{806} \\*
+  $X+73$ to $X+72+52E$ & Equalizer words, $X+488$ for $E = 8$. \state{WAIT_FOR_CONDITION} in the cycle of the last word. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{810}{833} \\
+  \bottomrule
+\end{longtable}
+}
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/wave_csi}
+  \caption[Start and end of the channel estimate in a CSI capture]{Start and end of the channel estimate in a CSI capture, captured from simulation. $X$ is the cycle of the last symbol pulse. \sigfmt{data_to_ps_valid} writes the word below it into the output FIFO.}
+  \label{fig:sch-wave-csi}
+\end{figure}
+
+\subsection{IQ capture}
+\label{sec:sch-iq-timing}
+
+Let $C$ be the cycle in which a trigger condition holds. For the edge triggers of \cref{tab:sch-triggers}, $C$ is one cycle after the edge of the input. \Cref{tab:sch-iq-timing} gives the milestones and \cref{fig:sch-wave-iq} shows them for trigger 1 with source 0 and \regf{11}{13:0} = 2.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.52}L{0.28}@{}}
+  \caption{IQ capture after the trigger condition.}\label{tab:sch-iq-timing}\\
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endhead
+  $C$ & Condition, for example \port*{fcs_in_strobe}. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{583}{617} \\
+  $C+1$ & \sig{iq_trigger}. The read address is set from the write address of this cycle, and \port*{tsf_runtime_val} of this cycle is kept. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{624}{628} \\
+  $C+2$ & \state{IQ_PREPARE_TO_M_AXIS}, room check. & \hwsrc{ip/side_ch/src/side_ch_control.v}{632} \\
+  $C+3$ & \state{IQ_HEADER_TO_M_AXIS}. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{635}{640} \\
+  $C+4$ & TSF word written. \state{IQ_INFO_TO_M_AXIS}. & \hwsrc{ip/side_ch/src/side_ch_control.v}{642} \\*
+  $S+1$ & Sample word of each strobe in a cycle $S \ge C+4$. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{643}{649} \\
+  \bottomrule
+\end{longtable}
+}
+
+A capture of $L$ samples of source 0 or 2 writes its last word about $5L$ cycles after $C$. A strobe in $C+1$ to $C+3$ enters the history buffer but writes no word.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/wave_iq}
+  \caption[Start of an IQ capture]{Start of an IQ capture, captured from simulation. Trigger 1, source 0, \sigfmt{pre_trigger_len} 2. $C$ is the cycle of \sigfmt{fcs_in_strobe}. The first sample word holds the sample written two strobes before the write address of $C+1$.}
+  \label{fig:sch-wave-iq}
+\end{figure}
+
+\subsection{DMA transfer}
+\label{sec:sch-dma-timing}
+
+Let $W$ be the cycle in which the AXI4-Lite write of \reg{2} completes, so that the register holds $N$ from $W+1$. \Cref{tab:sch-dma-timing} gives the milestones for an output FIFO with at least $N$ words and TREADY high, and \cref{fig:sch-wave-dma} shows them for $N = 9$.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.52}L{0.28}@{}}
+  \caption{DMA transfer after the write of register 2.}\label{tab:sch-dma-timing}\\
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Cycle & Event & Source \\
+  \midrule
+  \endhead
+  $W$ & Write handshake, \sig{slv_reg_wren} high. & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{293} \\
+  $W+1$ & Delayed write strobe \sig{slv_reg_wren_signal}. & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{323} \\
+  $W+2$ & Start pulse \sig{m_axis_start_auto_trigger}. & \hwsrc{ip/side_ch/src/side_ch_control.v}{292} \\
+  $W+3$ & \state{INIT_COUNTER}. & \hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{98}{109} \\
+  $W+4$ & \state{SEND_STREAM}, first beat. & \hwsrc{ip/side_ch/src/side_ch_m_axis.v}{66} \\*
+  $W+3+N$ & Last beat, TLAST. TVALID low from $W+4+N$, \state{IDLE} in $W+6+N$. & \hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{147}{167} \\
+  \bottomrule
+\end{longtable}
+}
+
+A cycle with TREADY low, or with the FIFO empty, delays every later beat by one cycle. A transfer of 8188 beats takes 82\,\textmu s without stalls.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/wave_dma}
+  \caption[Start and end of a DMA transfer]{Start and end of a DMA transfer of 9 beats, captured from simulation. $W$ is the cycle of the AXI4-Lite write of register 2. \sigfmt{read_pointer} counts the beats that have moved, and holds the count of the previous transfer until the start.}
+  \label{fig:sch-wave-dma}
+\end{figure}
+
+\subsection{Failure paths}
+\label{sec:sch-fail}
+
+\paragraph{Test not met:} A CSI test that fails keeps the state machine in its state until a later frame passes it. That frame is then captured even if it fails an earlier test. With frame control and address 1 tests enabled, the simulation captures frame B after frame A, where only A has the matching frame control and only B the matching address.
+
+\paragraph{No room:} \state{PREPARE_TO_M_AXIS} and \state{IQ_PREPARE_TO_M_AXIS} return to their wait state when the output FIFO lacks room for the whole capture. The frame or the trigger is lost and nothing marks it. With a free-running IQ capture of 1000 samples and no DMA, the simulation fills the FIFO with 8 captures, 8008 words, and then returns every second cycle.
+
+\paragraph{A-MPDU:} \module{openofdm_rx} gives the first header strobe of an A-MPDU after the first MPDU delimiter, which follows the HT channel estimate in the first data symbol (\cref{tab:orx-hdr-variants}). That strobe pulses \sig{ht_rst}, which empties the CSI FIFO and sets it back to wait for \port{csi_valid}. The estimate has passed, so the FIFO stays empty until the next packet. The capture still runs at the end of the count and reads 56 CSI words and $52E$ equalizer words from the empty FIFO. In the simulation with the behavioral FIFO model they are all 0. \todo{The value that \sigfmt{xpm_fifo_sync} in first-word fall-through mode gives on \sigfmt{dout} when it is read while empty after a reset, which decides the CSI and equalizer words of an A-MPDU capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}). The behavioral model of the simulation gives 0. Simulate with the XPM models of Vivado 2022.2, or capture an A-MPDU on a board.}
+
+\paragraph{Next packet during a capture:} The rising edge of \port{demod_is_ongoing} empties the CSI FIFO also while \state{CSI_INFO_TO_M_AXIS} or \state{EQ_INFO_TO_M_AXIS} reads it (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). The capture keeps its size. Its remaining words come from the emptied FIFO, and from the channel estimate of the new packet once that arrives, which the new packet then lacks.
+
+\paragraph{Pre-trigger length 0:} When no strobe falls in $C+1$ to $C+3$, the read address equals the next write address, and every sample word is one buffer length old (\cref{sec:sch-stage-iqcap}).
+
+\paragraph{Trigger during a capture:} The IQ state machine takes no trigger outside \state{IQ_WAIT_FOR_CONDITION}. In the simulation a second FCS strobe 3 cycles after the first gives no second capture.
+
+\paragraph{Driver timeout:} The driver waits 100\,ms for a transfer (\drvsrc[driver/side_ch/]{side_ch.c}{358}). A transfer that is still running is not cancelled, and every later request returns an error until it completes, because the driver first checks that the previous transfer has completed (\drvsrcr[driver/side_ch/]{side_ch.c}{365}{369}).
+
+\subsection{Latency summary}
+\label{sec:sch-latency}
+
+{\small
+\begin{longtable}{@{}L{0.36}L{0.40}L{0.24}@{}}
+  \caption{Latency of the blocks.}\label{tab:sch-latency}\\
+  \toprule
+  From, to & Latency & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  From, to & Latency & Source \\
+  \midrule
+  \endhead
+  Last symbol pulse, \sig{last_ofdm_symbol_flag} & 3 cycles. & \cref{tab:sch-csi-timing} \\
+  Last symbol pulse, first word of a CSI capture & 6 cycles, with the tests passed. & \cref{tab:sch-csi-timing} \\
+  Last symbol pulse, last word of a CSI capture & $72 + 52E$ cycles, 488 for $E = 8$. & \cref{tab:sch-csi-timing} \\
+  Trigger condition, \sig{iq_trigger} & 1 cycle, 2 for the edge triggers. & \cref{sec:sch-stage-trig} \\
+  Trigger condition, TSF word & 4 cycles. & \cref{tab:sch-iq-timing} \\
+  Sample strobe, sample word & 1 cycle. & \cref{tab:sch-iq-timing} \\
+  Write of \reg{2}, first beat & 4 cycles. & \cref{tab:sch-dma-timing} \\*
+  Event, counter register & 2 cycles. & \cref{sec:sch-stage-cnt} \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Budgets}
+\label{sec:sch-budgets}
+
+{\small
+\begin{longtable}{@{}L{0.17}L{0.29}L{0.29}L{0.25}@{}}
+  \caption{Budgets with the driver values.}\label{tab:sch-budgets}\\
+  \toprule
+  Budget & Available & Used & Margin or limit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Budget & Available & Used & Margin or limit \\
+  \midrule
+  \endhead
+  Output FIFO, CSI & 8188 words, 4096 on small FPGAs. & 474 words per capture with $E = 8$. & 17 captures, 8 on small FPGAs. Later frames are lost until the driver reads. \\
+  Output FIFO, IQ & 8188 words, or 4096. & $1 + L$ words per capture. & $L$ at most 8187, or 4095. With the largest $L$, one capture per read. \\
+  Read interval & \sigfmt{side_ch_ctl} waits 100\,ms between reads by default (\drvsrcr[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{154}{157}, \drvsrc[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{428}). & One transfer of all whole captures per read. & With $E = 8$ and the default interval, fewer than 170 CSI captures per second. \\
+  CSI FIFO & 512 words. & 64 for the CSI and 48 or 52 per symbol. & $E$ up to 9 legacy or 8 HT symbols. \\
+  CSI capture time & The time from the last symbol pulse to the next packet start, which empties the CSI FIFO. & 4.88\,\textmu s with $E = 8$. & The next frame starts at least 16\,\textmu s after this frame ends on the air, and its packet start follows its 8\,\textmu s L-STF. The receiver latencies of the two events are not included. \\
+  IQ capture time & One capture at a time. & $L$ strobes, 409\,\textmu s for 8187 samples of source 0. & Triggers during a capture are lost. \\*
+  UDP datagram & 65\,507 bytes. & 8 bytes per word, at most 8188 words, 65\,504 bytes. & 3 bytes. \\
+  \bottomrule
+\end{longtable}
+}

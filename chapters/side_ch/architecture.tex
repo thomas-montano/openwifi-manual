@@ -1,0 +1,402 @@
+% side_ch: architecture
+\section{Architecture}
+\label{sec:sch-arch}
+
+\file{side_ch.v} connects three blocks: \module{side_ch_control} with the capture logic, \module{side_ch_m_axis} with the output FIFO and stream master, and the event counters in \module{side_ch_counter_event_cfg} and \module{side_ch_counter} (\hwsrcr{ip/side_ch/src/side_ch.v}{220}{436}). The CSI path runs from the receiver outputs through the packet tracker and the CSI FIFO to the CSI state machine. The IQ path runs from the selected samples through the history buffer to the IQ state machine. Both paths end in the output FIFO. \Cref{fig:sch-structure} numbers the stages as the subsections below do.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/structure}
+  \caption[Internal structure of \sigfmt{side_ch}]{Internal structure of \sigfmt{side_ch}. Numbers match the processing stages. \regf{3}{0} enables either stages 1 to 3 or stages 4 to 6. The register file configures every block, and its connections are omitted for readability.}
+  \label{fig:sch-structure}
+\end{figure}
+
+\subsection{Number formats}
+\label{sec:sch-formats}
+
+{\small
+\begin{longtable}{@{}L{0.25}L{0.50}L{0.25}@{}}
+  \caption{Number formats.}\label{tab:sch-formats}\\
+  \toprule
+  Quantity & Format & Source \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Quantity & Format & Source \\
+  \midrule
+  \endhead
+  CSI word & Signed 16-bit real part in [31:16] and imaginary part in [15:0], as \port{csi} gives them. & \hwsrc{ip/side_ch/src/side_ch_control.v}{798} \\
+  Equalizer word & Signed 16-bit I in [31:16] and Q in [15:0]. Pad word 0x7FFF7FFF. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{822}{828} \\
+  CFO word & \port{phase_offset_taken} sign-extended to 64 bits, radians times $2^9$ per sample (\cref{tab:orx-formats}). & \hwsrc{ip/side_ch/src/side_ch_control.v}{790} \\
+  TSF word & 64-bit TSF in microseconds. & \hwsrc{ip/side_ch/src/side_ch_control.v}{783} \\
+  IQ sample & Signed 16-bit I in [15:0] and Q in [31:16] for every source. & \hwsrcr{ip/side_ch/src/side_ch.v}{318}{319} \\
+  RSSI & Signed 11 bits, 0.5\,dB steps. & \hwsrc{ip/side_ch/src/side_ch.v}{44} \\
+  AGC status & 8 bits, lock flag in [7], gain in [6:0]. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{571}{574} \\
+  Symbol count & 20-bit count of decoded data bits against $22 + 8\cdot$\port{pkt_len}. & \hwsrcr{ip/side_ch/src/side_ch_control.v}{193}{194} \\*
+  Counts & Output FIFO words 14 bits, or 13. Event counters 16 bits, wrapping. & \hwsrc{ip/side_ch/src/side_ch_m_axis.v}{190} \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{RTL conventions}
+\label{sec:sch-rtlconv}
+
+\begin{itemize}
+  \item \textbf{Clock and reset:} All capture logic runs on \sig{clk}, the \port{m00_axis_aclk}, with an active-low synchronous \sig{rstn} that \file{side_ch.v} forms from \port{m00_axis_aresetn} and one bit of \reg{0}.
+  \item \textbf{Modes:} The CSI logic updates only inside \texttt{if (iq\_capture==0)}, the IQ logic only inside \texttt{if (iq\_capture)}. Registers of the other mode hold their values (\hwsrc{ip/side_ch/src/side_ch_control.v}{562}, \hwsrc{ip/side_ch/src/side_ch_control.v}{730}).
+  \item \textbf{Register fields:} The AXI slave stores whole registers. \file{side_ch.v} selects fields, and some fields of \reg{4}, \reg{5}, and \reg{9} overlap, with one meaning per mode (\hwsrcr{ip/side_ch/src/side_ch.v}{365}{386}).
+  \item \textbf{FIFOs:} Both FIFOs are \sigfmt{xpm_fifo_sync} in first-word fall-through mode with read latency 0. No logic checks a full flag. The room checks of stages 3 and 6 keep the output FIFO from overflowing, and a write to the full CSI FIFO is lost.
+  \item \textbf{Memory:} The history buffer is \module{dpram}, an inferred memory with a registered read port and no reset of its contents.
+  \item \textbf{Edges:} A rising edge is the signal high with its copy of the cycle before low. Several of these copies update only in one mode.
+  \item \textbf{Unused logic:} The stream slave is out of the project, a block of debug logic is in a comment, and several ports, parameters, and register bits have no load (\hwsrcr{ip/side_ch/src/side_ch_control.v}{352}{425}, \cref{tab:sch-ports-xpu,tab:sch-params,reg:sch-4}).
+  \item \textbf{Debug:} \vdef{SIDE_CH_ENABLE_DBG} marks the stream outputs, the capture inputs, and the state of both capture state machines for an ILA.
+\end{itemize}
+
+% ---------------------------------------------------------------- stage 1
+\subsection{Stage 1: packet tracker}
+\label{sec:sch-stage-track}
+
+\stagefield{Purpose} Find the last OFDM symbol of a received frame, and restart the count when the HT header arrives.
+
+\stagefield{Algorithm} The rising edge of \port{demod_is_ongoing} starts a packet and resets the tracker (\hwsrc{ip/side_ch/src/side_ch_control.v}{298}). \state{OFDM_RX_INIT} sets the bit count to $N_\mathrm{DBPS}$ for an HT frame and to 0 otherwise, and the next \port{ofdm_symbol_eq_out_pulse} moves to \state{OFDM_RX_COUNT} without counting. Every later pulse adds $N_\mathrm{DBPS}$ of \port{pkt_rate} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{329}{350}), and the tracker moves to \state{OFDM_RX_END} when the count reaches $22 + 8\cdot$\port{pkt_len}, the SERVICE, PSDU, and tail bits. For a legacy frame the uncounted pulse is the SIGNAL symbol. A header strobe with \port{pkt_header_valid} low also ends the count. A header strobe of an HT frame pulses \sig{ht_rst} and returns to \state{OFDM_RX_INIT}, so the uncounted pulse is then that of the first HT data symbol, counted by the preset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{429}{471}). \state{OFDM_RX_END} sets \sig{last_ofdm_symbol_flag} until the next packet. In an A-MPDU, every MPDU header strobe that comes before the end restarts the count with the length of its MPDU.
+
+\stagefield{Inputs} \port*{demod_is_ongoing}, \port*{ofdm_symbol_eq_out_pulse}, \port*{pkt_header_valid_strobe}, \port*{pkt_header_valid}, \port*{ht_unsupport}, \port*{pkt_rate}, \port*{pkt_len}.
+
+\stagefield{Outputs} \sig{last_ofdm_symbol_flag} to stages 2 and 3, \sig{ht_rst} to stage 2.
+
+\stagefield{Fixed point} 20-bit bit count and target. Rate codes outside \cref{tab:sch-ndbps} count 24 bits per symbol.
+
+\stagefield{Latency} \state{OFDM_RX_END} 2 cycles and \sig{last_ofdm_symbol_flag} 3 cycles after the last symbol pulse.
+
+\stagefield{Throughput} One symbol pulse per OFDM symbol, about 400 cycles apart.
+
+\stagefield{Configuration} Runs only with \regf{3}{0} = 0.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{294}{298}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{329}{350}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{429}{471}.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.16}L{0.62}@{}}
+  \caption[Data bits per symbol of the packet tracker]{Data bits per symbol of the packet tracker (\hwsrcr{ip/side_ch/src/side_ch_control.v}{329}{350}).}\label{tab:sch-ndbps}\\
+  \toprule
+  \port{pkt_rate} & $N_\mathrm{DBPS}$ & Rate \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \port{pkt_rate} & $N_\mathrm{DBPS}$ & Rate \\
+  \midrule
+  \endhead
+  0x0B, 0x0F, 0x0A, 0x0E & 24, 36, 48, 72 & 6, 9, 12, 18\,Mb/s \\
+  0x09, 0x0D, 0x08, 0x0C & 96, 144, 192, 216 & 24, 36, 48, 54\,Mb/s \\
+  0x80 to 0x83 & 26, 52, 78, 104 & HT MCS 0 to 3 \\*
+  0x84 to 0x87 & 156, 208, 234, 260 & HT MCS 4 to 7 \\
+  \bottomrule
+\end{longtable}
+}
+
+% ---------------------------------------------------------------- stage 2
+\subsection{Stage 2: CSI FIFO}
+\label{sec:sch-stage-fifo}
+
+\stagefield{Purpose} Keep the channel estimate and the equalizer output of the current packet until the capture.
+
+\stagefield{Algorithm} The CSI FIFO holds 512 words of 32 bits (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}). After a packet start or \sig{ht_rst}, the FIFO is empty and takes \port{csi} in every cycle with \port{csi_valid} high. The first falling edge of \port{csi_valid} switches it to \port{equalizer} with \port{equalizer_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}). From \sig{last_ofdm_symbol_flag} on, it writes 0 in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{310}{311}). A legacy frame fills it with the 64 bins of the L-LTF estimate and 48 words per symbol from the SIGNAL symbol on. An HT frame fills it, after \sig{ht_rst}, with the 64 bins of the HT-LTF estimate and 52 words per HT data symbol. The FIFO holds the CSI and 9 legacy or 8 HT symbols. Later words are lost while it is full, and the capture reads the zeros written after the last symbol in their place. In IQ mode the FIFO is held in reset.
+
+\stagefield{Inputs} \port*{csi}, \port*{csi_valid}, \port*{equalizer}, \port*{equalizer_valid}, and the flags \sig{last_ofdm_symbol_flag} and \sig{ht_rst} of stage 1.
+
+\stagefield{Outputs} The FIFO head to stage 3.
+
+\stagefield{Fixed point} 32-bit words as received.
+
+\stagefield{Latency} A word is readable after its write edge plus the first-word latency of the FIFO.
+
+\stagefield{Throughput} One word per cycle in and out.
+
+\stagefield{Configuration} \regf{3}{0}.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{659}{708}.
+
+% ---------------------------------------------------------------- stage 3
+\subsection{Stage 3: CSI capture}
+\label{sec:sch-stage-csi}
+
+\stagefield{Purpose} Select the frames to capture and write the capture of \cref{tab:sch-csiformat} into the output FIFO.
+
+\stagefield{Algorithm} The CSI state machine of \cref{sec:sch-fsm-csi} tests three conditions in order, each at the rising edge of a valid flag of \module{xpu}. The rising edge of \port{FC_DI_valid} passes when \port{pkt_len} is 14 or more and, with \regf{1}{12}, \port{FC_DI}[15:0] equals \regf{5}{15:0}. It also takes the HT flag of \port{pkt_rate}. The rising edge of \port{addr1_valid} passes when address 1 matches \reg{6} or \regf{1}{13} is 0, and skips the third test when \port{pkt_len} is below 20. The rising edge of \port{addr2_valid} passes when address 2 matches \reg{7} or \regf{1}{14} is 0 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{741}{772}). A failed test keeps the state machine at that test. Nothing resets it at a new packet, so each test can pass on a different frame. In the simulation, frame A with a matching frame control and frame B with a matching address 1 give one capture, of frame B.
+
+After the tests, the state machine waits for \sig{last_ofdm_symbol_flag}. It then needs $58 + 52E$ free words below the limit of \reg{21} in the output FIFO, or drops the frame (\hwsrc{ip/side_ch/src/side_ch_control.v}{779}). It writes the TSF of the last header strobe and the CFO, then reads the 64 FIFO words of the channel estimate and marks as valid the 56 that \sig{HT_SUBCARRIER_MASK} selects: FFT bins 1 to 28 and 36 to 63, for legacy and HT frames alike (\hwsrcr{ip/side_ch/src/side_ch_control.v}{796}{808}). Each of the $E$ equalizer blocks has 52 words. For a legacy frame, 48 come from the FIFO and 4 are 0x7FFF7FFF (\hwsrcr{ip/side_ch/src/side_ch_control.v}{810}{833}).
+
+\stagefield{Inputs} \port*{FC_DI}, \port*{FC_DI_valid}, \port*{addr1}, \port*{addr1_valid}, \port*{addr2}, \port*{addr2_valid}, \port*{pkt_len}, \port*{pkt_rate}, \port*{pkt_header_valid_strobe}, \port*{tsf_runtime_val}, \port*{phase_offset_taken}, the FIFO head of stage 2, \sig{last_ofdm_symbol_flag}, and the output FIFO count.
+
+\stagefield{Outputs} Capture words with a valid flag to stage 7.
+
+\stagefield{Fixed point} \Cref{tab:sch-csiformat}.
+
+\stagefield{Latency} With the tests passed, the first word 6 cycles and the last $72 + 52E$ cycles after the last symbol pulse (\cref{sec:sch-csi-timing}).
+
+\stagefield{Throughput} $58 + 52E$ words in $67 + 52E$ cycles, 4.83\,\textmu s with $E = 8$, once per frame. The next packet start empties the CSI FIFO (\cref{sec:sch-budgets}).
+
+\stagefield{Configuration} \regf{1}{14:12}, \regf{4}{3:0}, \regf{5}{15:0}, \reg{6}, \reg{7}.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{711}{837}.
+
+% ---------------------------------------------------------------- stage 4
+\subsection{Stage 4: IQ source and history buffer}
+\label{sec:sch-stage-iqsrc}
+
+\stagefield{Purpose} Keep the most recent samples of the selected source, with status bits, for a capture.
+
+\stagefield{Algorithm} \regf{5}{2:1} selects the samples and the strobe of the receiver, \module{openofdm_tx}, or \module{tx_intf} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{300}{302}). Each word of \cref{tab:sch-iqword} is formed in the cycle of its strobe (\hwsrcr{ip/side_ch/src/side_ch_control.v}{307}{308}). In IQ mode every cycle with the strobe high writes the word into \module{dpram} at \sig{iq_waddr} and increments the address, which wraps at the depth of 8192, or 4096 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{488}{499}, \hwsrc{ip/side_ch/src/side_ch_control.v}{564}). The read port is registered, so the read data are the word at the address of the cycle before. Two effects follow for a source that strobes in consecutive cycles:
+
+\begin{itemize}
+  \item \textbf{Repeats:} Source 1 is \port[otx]{result_iq_valid}, which stays high while \module{tx_intf} holds the transmitter. Every held cycle writes the same sample again. In the simulation with the hold released one cycle in five, each sample after the first 420 appears five times.
+  \item \textbf{Lag:} In a run of consecutive strobes, the second word of the capture repeats the first, and each later word is one sample late, so the last sample of the run is lost. The simulation shows this for runs of 4 strobes.
+\end{itemize}
+
+Sources 0 and 2 strobe once every 5 cycles and show neither effect.
+
+\stagefield{Inputs} \port*{sample0_in}, \port*{sample1_in}, \port*{sample_in_strobe}, \port*{openofdm_tx_iq0}, \port*{openofdm_tx_iq1}, \port*{openofdm_tx_iq_valid}, \port*{tx_intf_iq0}, \port*{tx_intf_iq1}, \port*{tx_intf_iq_valid}, \port*{gpio_status}, \port*{rssi_half_db}, \port*{demod_is_ongoing}, \port*{tx_rf_is_ongoing}, \port*{ch_idle_final}, \port*{tx_control_state}, \port*{FC_DI}, \port*{phase_offset_taken}.
+
+\stagefield{Outputs} The read data of the history buffer to stage 6.
+
+\stagefield{Fixed point} 64-bit words. Addresses of 13 bits, or 12.
+
+\stagefield{Latency} The word of a strobe is written at the end of its cycle. Read data follow the read address by 1 cycle.
+
+\stagefield{Throughput} One sample per strobe, which is one per 5 cycles for sources 0 and 2 and up to one per cycle for source 1.
+
+\stagefield{Configuration} \regf{3}{5:4}, \regf{5}{2:1}.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{300}{308}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{488}{499}.
+
+% ---------------------------------------------------------------- stage 5
+\subsection{Stage 5: IQ trigger}
+\label{sec:sch-stage-trig}
+
+\stagefield{Purpose} Turn the selected event into the trigger of an IQ capture.
+
+\stagefield{Algorithm} In IQ mode, a registered multiplexer chooses one of the 32 conditions of \cref{tab:sch-triggers} into \sig{iq_trigger} in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{583}{617}). The edge conditions compare registered copies of RSSI, AGC status, and the transmit flags, which the same block updates (\hwsrcr{ip/side_ch/src/side_ch_control.v}{566}{581}). Trigger 16 compares \port{tx_control_state} with its copy of the cycle before, and trigger 24 adds the \port{phy_type} latched at the last \port{fcs_in_strobe} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{324}{325}, \hwsrc{ip/side_ch/src/side_ch_control.v}{548}). Triggers 28 to 31 compare the magnitude of I of the receive stream 1 with \regf{9}{15:0} (\hwsrc{ip/side_ch/src/side_ch_control.v}{322}).
+
+\stagefield{Inputs} The inputs of \cref{tab:sch-triggers}.
+
+\stagefield{Outputs} \sig{iq_trigger} to stage 6.
+
+\stagefield{Fixed point} Signed 11-bit RSSI, unsigned 16-bit magnitude, 7-bit gain.
+
+\stagefield{Latency} 1 cycle from the condition to \sig{iq_trigger}, 2 cycles for the edge triggers.
+
+\stagefield{Throughput} One decision per cycle.
+
+\stagefield{Configuration} \reg{8}, \regf{4}{4}, \regf{5}{9:4}, \regf{5}{0}, \regf{1}{14:12}, \reg{6}, \reg{7}, \reg{9}, \reg{10}.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{321}{327}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{562}{617}.
+
+% ---------------------------------------------------------------- stage 6
+\subsection{Stage 6: IQ capture}
+\label{sec:sch-stage-iqcap}
+
+\stagefield{Purpose} Copy a window of the history buffer into the output FIFO.
+
+\stagefield{Algorithm} The IQ state machine of \cref{sec:sch-fsm-iq} takes \sig{iq_trigger} in \state{IQ_WAIT_FOR_CONDITION}. It sets the read address to the write address minus \regf{11}{13:0}, modulo the buffer depth, and keeps \port{tsf_runtime_val} of that cycle. \state{IQ_PREPARE_TO_M_AXIS} needs $1 + L$ free words below the limit of \reg{21}, or returns and loses the trigger (\hwsrc{ip/side_ch/src/side_ch_control.v}{632}). \state{IQ_HEADER_TO_M_AXIS} writes the TSF word. \state{IQ_INFO_TO_M_AXIS} writes the read data as a word in each cycle with a strobe and then advances the read address. It returns when $L$ words are written (\hwsrcr{ip/side_ch/src/side_ch_control.v}{619}{654}). The read address advances with the write address, so the window is continuous, and samples written after the trigger enter the capture as they arrive.
+
+The first sample is the one written \regf{11}{13:0} strobes before the write address of the trigger cycle. A strobe in the trigger cycle or in the 2 cycles after it moves the write address but not the read address, which adds 1 to the distance between them. With \regf{11}{13:0} = 0 and no such strobe, the read address is the next write address, and every word is the sample of one buffer length earlier. The simulation with source 0 gives these old samples in 2 of 5 trigger phases. A strobe in the cycle right after the $L$-th word adds a word $L+1$, which happens with source 1.
+
+\stagefield{Inputs} \sig{iq_trigger}, the history buffer of stage 4 and its write address, the strobe of the source, \port*{tsf_runtime_val}, and the output FIFO count.
+
+\stagefield{Outputs} Capture words with a valid flag to stage 7.
+
+\stagefield{Fixed point} Read address of 13 bits, or 12, so the pre-trigger length counts modulo the depth. Word count of the same width.
+
+\stagefield{Latency} The TSF word 3 cycles after \sig{iq_trigger}, each sample word 1 cycle after its strobe (\cref{sec:sch-iq-timing}).
+
+\stagefield{Throughput} One word per strobe. A capture of 8187 samples of source 0 takes 409\,\textmu s.
+
+\stagefield{Configuration} \reg{11}, \reg{12}, \regf{3}{0}.
+
+\stagefield{Source} \hwsrcr{ip/side_ch/src/side_ch_control.v}{619}{654}.
+
+% ---------------------------------------------------------------- stage 7
+\subsection{Stage 7: output FIFO and stream master}
+\label{sec:sch-stage-out}
+
+\stagefield{Purpose} Hold whole captures until the driver moves them to memory.
+
+\stagefield{Algorithm} In start mode 1 the capture words of the active mode enter the output FIFO of 8192 or 4096 words, and the delayed write strobe of \reg{2} starts a transfer (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}). The stream master of \cref{sec:sch-fsm-out} starts at the rising edge of the start, clears its beat count, and offers the FIFO head in \state{SEND_STREAM} while the count has not passed \regf{2}{13:0} minus 1 and the FIFO is not empty. TLAST marks the beat with the last count, and the master returns to \state{IDLE} after it (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{61}{167}). \regf{1}{4} streams without a count and without TLAST.
+
+\stagefield{Inputs} Capture words of stages 3 and 6, the write strobe of \reg{2}, \port*{m00_axis_tready}.
+
+\stagefield{Outputs} \port*{m00_axis_tvalid}, \port*{m00_axis_tdata}, \port*{m00_axis_tlast}, \port*{m00_axis_tstrb}, and the word count to \reg{20}.
+
+\stagefield{Fixed point} 64-bit words, 14-bit count and beat count, or 13.
+
+\stagefield{Latency} First beat 4 cycles after the write of \reg{2} (\cref{sec:sch-dma-timing}).
+
+\stagefield{Throughput} One beat per cycle while TREADY is high, one word per cycle in.
+
+\stagefield{Configuration} \regf{1}{1:0}, \regf{1}{4}, \reg{2}, \regf{0}{0}.
+
+\stagefield{Source} \hwfile{ip/side_ch/src/side_ch_m_axis.v}, \hwsrcr{ip/side_ch/src/side_ch_control.v}{840}{883}.
+
+% ---------------------------------------------------------------- stage 8
+\subsection{Stage 8: event counters}
+\label{sec:sch-stage-cnt}
+
+\stagefield{Purpose} Count events of the receiver, the MAC, and the transmitter, independent of the capture mode.
+
+\stagefield{Algorithm} \module{side_ch_counter_event_cfg} selects one of two events per counter with \reg{19} (\cref{tab:sch-events}). \module{side_ch_counter} increments a counter in each cycle in which its event is high and was low in the cycle before. A write of the register of a counter clears it and its edge register (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{65}{137}).
+
+\stagefield{Inputs} The events of \cref{tab:sch-events}, the delayed write strobe and address of the register file.
+
+\stagefield{Outputs} Registers 26 to 31.
+
+\stagefield{Fixed point} 16-bit counters, wrapping after 65\,535.
+
+\stagefield{Latency} The count changes at the end of the cycle of the rising edge, and its register copy one cycle later.
+
+\stagefield{Throughput} One count per rising edge, so an event must be low for a cycle between counts.
+
+\stagefield{Configuration} \reg{19}, \reg{7}, \regf{9}{10:0}.
+
+\stagefield{Source} \hwfile{ip/side_ch/src/side_ch_counter_event_cfg.v}, \hwfile{ip/side_ch/src/side_ch_counter.v}.
+
+% ---------------------------------------------------------------- FSMs
+\subsection{Packet tracker state machine}
+\label{sec:sch-fsm-track}
+
+\Cref{fig:sch-rxfsm} shows the state machine of the packet tracker and \cref{tab:sch-rxstates} describes each state. \Cref{sec:sch-stage-track} describes what it counts.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/rxfsm}
+  \caption[Packet tracker state machine]{State machine of the packet tracker in \sigfmt{side_ch_control.v}. The rising edge of \sigfmt{demod_is_ongoing} forces state 0 from any state. The tracker holds its state in IQ mode.}
+  \label{fig:sch-rxfsm}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.27}L{0.66}@{}}
+  \caption[Packet tracker states]{States of the packet tracker (\hwsrcr{ip/side_ch/src/side_ch_control.v}{168}{170}).}\label{tab:sch-rxstates}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{OFDM_RX_INIT} & Clears \sig{ht_rst} and presets the bit count, $N_\mathrm{DBPS}$ for HT and 0 for legacy. The next symbol pulse goes to 1. \\
+  1 & \statedef{OFDM_RX_COUNT} & Adds $N_\mathrm{DBPS}$ per symbol pulse. A count of $22 + 8\cdot$\port{pkt_len} or more, or a header strobe with valid low or \port{ht_unsupport}, goes to 2. A header strobe of an HT frame pulses \sig{ht_rst} and returns to 0. \\*
+  2 & \statedef{OFDM_RX_END} & Sets \sig{last_ofdm_symbol_flag}. Stays until the next packet start. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{CSI capture state machine}
+\label{sec:sch-fsm-csi}
+
+\Cref{fig:sch-csifsm} shows the state machine of the CSI capture and \cref{tab:sch-csistates} describes each state. \Cref{sec:sch-stage-csi} describes the tests and the words.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/csifsm}
+  \caption[CSI capture state machine]{State machine of the CSI capture in \sigfmt{side_ch_control.v}. A reset forces state 0. A state stays in place until its exit condition holds, also across frames. The state machine holds its state in IQ mode.}
+  \label{fig:sch-csifsm}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.30}L{0.63}@{}}
+  \caption[CSI capture states]{States of the CSI capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{177}{185}).}\label{tab:sch-csistates}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{WAIT_FOR_CONDITION} & Clears the counts and the valid flag. A rising edge of \port{FC_DI_valid} with \port{pkt_len} of 14 or more and a passing frame control test takes the HT flag and goes to 1. \\
+  1 & \statedef{WAIT_FOR_CONDITION1} & A rising edge of \port{addr1_valid} with a passing address 1 test goes to 2, or to 3 when \port{pkt_len} is below 20. \\
+  2 & \statedef{WAIT_FOR_CONDITION2} & A rising edge of \port{addr2_valid} with a passing address 2 test goes to 3. \\
+  3 & \statedef{WAIT_FOR_CAPTURE_DONE} & Waits for \sig{last_ofdm_symbol_flag}, then goes to 4. \\
+  4 & \statedef{PREPARE_TO_M_AXIS} & With room for $58 + 52E$ words goes to 5, otherwise to 0. \\
+  5 & \statedef{HEADER_TO_M_AXIS} & Writes the TSF word. To 6. \\
+  6 & \statedef{HEADER1_TO_M_AXIS} & Writes the CFO word and starts the FIFO reads. To 7. \\
+  7 & \statedef{CSI_INFO_TO_M_AXIS} & Reads 64 words and writes the 56 of the mask. To 8, or to 0 with $E = 0$. \\*
+  8 & \statedef{EQ_INFO_TO_M_AXIS} & Writes $E$ blocks of 52 words, then goes to 0. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{IQ capture state machine}
+\label{sec:sch-fsm-iq}
+
+\Cref{fig:sch-iqfsm} shows the state machine of the IQ capture and \cref{tab:sch-iqstates} describes each state. \Cref{sec:sch-stage-iqcap} describes the window.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/iqfsm}
+  \caption[IQ capture state machine]{State machine of the IQ capture in \sigfmt{side_ch_control.v}. A reset forces state 0. The state machine holds its state in CSI mode.}
+  \label{fig:sch-iqfsm}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.30}L{0.63}@{}}
+  \caption[IQ capture states]{States of the IQ capture (\hwsrcr{ip/side_ch/src/side_ch_control.v}{172}{175}).}\label{tab:sch-iqstates}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{IQ_WAIT_FOR_CONDITION} & Clears the word count. \sig{iq_trigger} sets the read address and keeps the TSF, then goes to 1. \\
+  1 & \statedef{IQ_PREPARE_TO_M_AXIS} & With room for $1 + L$ words goes to 2, otherwise to 0. \\
+  2 & \statedef{IQ_HEADER_TO_M_AXIS} & Writes the TSF word. To 3. \\*
+  3 & \statedef{IQ_INFO_TO_M_AXIS} & Writes one word per strobe. A count of $L$ goes to 0. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Stream master state machine}
+\label{sec:sch-fsm-out}
+
+\Cref{fig:sch-outfsm} shows the state machine of \file{side_ch_m_axis.v} and \cref{tab:sch-outstates} describes each state. \Cref{sec:sch-stage-out} describes the transfer.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/side_ch/outfsm}
+  \caption[Stream master state machine]{State machine of \sigfmt{side_ch_m_axis.v}. A reset forces \sigfmt{IDLE}. A new start clears the beat count in any state.}
+  \label{fig:sch-outfsm}
+\end{figure}
+
+{\small
+\begin{longtable}{@{}L{0.07}L{0.30}L{0.63}@{}}
+  \caption[Stream master states]{States of \sigfmt{side_ch_m_axis} (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{44}{46}).}\label{tab:sch-outstates}\\
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Code & State & Action and exit \\
+  \midrule
+  \endhead
+  0 & \statedef{IDLE} & TVALID low. The rising edge of the start goes to 1. \\
+  1 & \statedef{INIT_COUNTER} & One cycle. To 2. \\*
+  2 & \statedef{SEND_STREAM} & Offers beats until \regf{2}{13:0} have moved, then goes to 0. Endless mode stays. \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Constraints on a new or changed stage}
+\label{sec:sch-constraints}
+
+\begin{itemize}
+  \item Write every capture whole and with the size the driver computes, $58 + 52E$ or $1 + L$ words. A capture of another size shifts every later capture of the stream.
+  \item Check the room for the whole capture before the first word, against \reg{21}, as both state machines do. No logic checks the full flag of the output FIFO.
+  \item Keep the room limit, the constant of \reg{21}, at 8188 words or less, so that one transfer fits a UDP datagram of \sigfmt{side_ch_ctl}.
+  \item Keep the word layout of \cref{tab:sch-csiformat} and \cref{tab:sch-iqword}, or change \file{side_ch.h}, \file{side_ch_ctl.c}, and the host scripts with it.
+  \item Keep the start of a transfer on the write of \reg{2} and TLAST on its last beat. The driver programs the S2MM length from the same count.
+  \item Qualify a new IQ source with its real transfer condition. A strobe that stays high repeats samples and can add a word to a capture.
+  \item Keep a new trigger in IQ mode and registered. Edge detectors must update in IQ mode, unlike the copy of \port{addr2_valid} that trigger 25 uses.
+  \item Reset a new frame-based condition at the packet start, or document that it may pass on a later frame, as the existing tests do.
+  \item Keep the core free of outputs to other cores. Its neighbors then cannot depend on it.
+\end{itemize}

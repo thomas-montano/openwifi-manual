@@ -1,0 +1,29 @@
+% side_ch and its neighbors, from boards/*/src/system.bd. Used by the quick
+% reference (uncaptioned) and the overview (captioned).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=3pt,minimum height=9mm,minimum width=23mm},
+  me/.style={blk,fill=owfillb,thick,minimum height=52mm,minimum width=26mm},
+  ext/.style={blk,fill=white,dashed},
+  arr/.style={-{Stealth[length=1.5mm]},semithick},
+  lab/.style={font=\tiny,align=center,fill=white,inner sep=0.8pt},
+]
+\node[me]  (sch) at (7.5,0)     {\texttt{side\_ch}\\[2pt]\tiny CSI and IQ capture,\\ \tiny output FIFO,\\ \tiny event counters};
+\node[blk] (orx) at (2.0,1.9)   {\texttt{openofdm\_rx}};
+\node[blk] (rxi) at (2.0,0)     {\texttt{rx\_intf}};
+\node[blk] (xpu) at (2.0,-1.9)  {\texttt{xpu}};
+\node[blk] (otx) at (13.2,1.9)  {\texttt{openofdm\_tx}};
+\node[blk] (txi) at (13.2,0)    {\texttt{tx\_intf}};
+\node[ext] (dma) at (13.2,-1.9) {AXI DMA\\\tiny\texttt{axi\_dma\_0} S2MM};
+\node[ext] (ps)  at (7.5,4.1)   {Linux driver \texttt{side\_ch.ko},\\\texttt{side\_ch\_ctl}};
+
+% receive side on the left
+\draw[arr] (orx.east) -- node[lab,above=1pt]{CSI, equalizer,\\header, FCS} (sch.west |- orx.east);
+\draw[arr] (rxi.east) -- node[lab,above=1pt]{receive samples,\\AGC status} (sch.west |- rxi.east);
+\draw[arr] (xpu.east) -- node[lab,above=1pt]{frame fields, TSF,\\RSSI, state} (sch.west |- xpu.east);
+% transmit side and DMA on the right
+\draw[arr] (otx.west) -- node[lab,above=1pt]{samples,\\started, done} (sch.east |- otx.west);
+\draw[arr] (txi.west) -- node[lab,above=1pt]{DAC samples,\\start, ACK flag} (sch.east |- txi.west);
+\draw[arr] (sch.east |- dma.west) -- node[lab,above=1pt]{captures,\\64-bit words} (dma.west);
+% processor
+\draw[arr] (ps.south) -- node[lab,right=1pt]{AXI4-Lite} (sch.north);
+\end{tikzpicture}

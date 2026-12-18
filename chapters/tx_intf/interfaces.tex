@@ -402,7 +402,7 @@ The frame buffer holds 1024 words of 64 bits. For a queued frame, the core write
   \midrule
   \endhead
   \port*{phy_tx_start} & \module{openofdm_tx} & A level that contains a cycle with \port{tx_hold} low, and is low again before the frame ends (\cref{sec:otx-conventions}). The 6 cycles start in the cycle after word 2 is written. \module{openofdm_tx} needs word 2 no earlier than 38 cycles after it takes the start. \\
-  \port*{phy_tx_start} & \module{xpu}, \module{side_ch} & Start of a frame for \sig[xpu]{tx_core_is_ongoing} and for IQ capture triggers. \\
+  \port*{phy_tx_start} & \module{xpu}, \module{side_ch} & Start of a frame for \sig[xpu]{tx_core_is_ongoing}, for IQ capture triggers 30 and 31, and for counter event 0 (\cref{tab:sch-triggers}). \\
   \port*{data_to_acc} & \module{openofdm_tx} & Read latency 1 from \port{bram_addr}, and words 0, 1, and 2 on of \cref{sec:txi-words}. \\
   \port*{tx_hold} & \module{openofdm_tx} & Backpressure, checked in every cycle except the cycle of \port[otx]{phy_tx_done} (\cref{sec:otx-end}). \\
   \port*{tx_iq_fifo_empty} & \module{xpu} & Its edges mark the start and end of the baseband IQ of a frame (\hwsrcr{ip/xpu/src/tx_on_detection.v}{123}{126}). It rises about 2108 cycles after \port[otx]{phy_tx_done}. \\
@@ -412,7 +412,7 @@ The frame buffer holds 1024 words of 64 bits. For a queued frame, the core write
   \port*{cts_toself_bb_is_ongoing}, \port*{cts_toself_rf_is_ongoing} & \module{xpu} & \port{cts_toself_bb_is_ongoing} keeps the \port[otx]{phy_tx_done} of the CTS-to-self from starting an ACK wait (\hwsrc{ip/xpu/src/tx_control.v}{356}). \port{cts_toself_rf_is_ongoing} mutes the receiver and holds the channel busy until the protected frame ends (\hwsrc{ip/xpu/src/xpu.v}{348}, \hwsrc{ip/xpu/src/cca.v}{61}). \\
   \port*{douta}, \port*{bram_addr_to_xpu} & \module{xpu} & Port A data one cycle after \port[xpu]{addra}, and the port B address of the response words. \\
   \port*{iq0_for_check}, \port*{iq_valid_for_check} & \module{rx_intf} & Loopback samples with I in [15:0], one valid per sample (\cref{sec:rxi-stage-iq}). \\
-  \port*{iq0_for_check}, \port*{iq_valid_for_check}, \port*{tx_pkt_iq_to_dac_ongoing} & \module{side_ch} & Capture source 2 and IQ trigger 3, the rising edge of \port{tx_pkt_iq_to_dac_ongoing} (\hwsrc{ip/side_ch/src/side_ch_control.v}{300}, \hwsrc{ip/side_ch/src/side_ch_control.v}{327}, \hwsrc{ip/side_ch/src/side_ch_control.v}{587}). \\
+  \port*{iq0_for_check}, \port*{iq_valid_for_check}, \port*{tx_pkt_iq_to_dac_ongoing} & \module{side_ch} & Capture sources 2 and 3 and IQ trigger 3, the rising edge of \port{tx_pkt_iq_to_dac_ongoing} (\hwsrc{ip/side_ch/src/side_ch_control.v}{300}, \hwsrc{ip/side_ch/src/side_ch_control.v}{327}, \hwsrc{ip/side_ch/src/side_ch_control.v}{587}). \\
   \port*{dac_data}, \port*{dac_valid} & \sigfmt{util_ad9361_dac_upack} & One word in every \port{dac_clk} cycle, with zeros between the samples. The core ignores \port{dac_ready}. \\
   DMA buffer layout & Linux \file{sdr.c} & The MPDU without FCS, padded to 8 bytes, or the A-MPDU subframe with delimiter, CRC, and padding to 8 bytes (\drvsrcr{sdr.c}{1304}{1374}). \\*
   Status entries & Linux \file{sdr.c} & Layout of \cref{reg:txi-22}, one entry per \port{tx_try_complete}, read with all four registers in order (\drvsrcr{sdr.c}{696}{715}). \\

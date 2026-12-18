@@ -116,7 +116,7 @@ where frac is the fractional part. The first term is a sawtooth from 0 to less t
 \subsection{Calibration of the response delay}
 \label{sec:xpu-ackmeasure}
 
-The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-sifs}). It holds only while they stay the same. A change in \module{openofdm_rx}, \module{rx_intf}, \module{tx_intf}, \module{openofdm_tx}, the AD9361 setup, or the clock needs a new value. \Cref{tab:orx-ack-changes} lists the receiver changes. The openwifi application note \drvfile[doc/app_notes/]{iq_ack_timing.md} measures the gap on the air with the IQ capture of the side channel, and the openwifi wiki summarizes it (\wiki{Research-Features\#ack-timing-measurement}{ACK timing measurement}).
+The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-sifs}). It holds only while they stay the same. A change in \module{openofdm_rx}, \module{rx_intf}, \module{tx_intf}, \module{openofdm_tx}, the AD9361 setup, or the clock needs a new value. \Cref{tab:orx-ack-changes} lists the receiver changes. The openwifi application note \drvfile[doc/app_notes/]{iq_ack_timing.md} measures the gap on the air with the IQ capture of \module{side_ch} (\cref{sec:sch-stage-iqcap}), and the openwifi wiki summarizes it (\wiki{Research-Features\#ack-timing-measurement}{ACK timing measurement}).
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.76}@{}}
@@ -131,7 +131,7 @@ The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-
   \endhead
   Target & 16\,\textmu s from the end of the received frame on the air to the start of the response, 320 samples at 20\,Msps, for every length and rate. \\
   Response in the capture & Only with \reg{1} = 1, which lifts the receive mute during the response (\cref{reg:xpu-1}). \\
-  Capture trigger & A change of \port{tx_control_state} to \state{SEND_DFL_ACK} (2) for an outgoing ACK, or to \state{RECV_ACK} (6) for the ACK of a transmitted frame (\cref{tab:xpu-txstates}). \\
+  Capture trigger & A change of \port{tx_control_state} to \state{SEND_DFL_ACK} (2) for an outgoing ACK, or to \state{RECV_ACK} (6) for the ACK of a transmitted frame (\cref{tab:xpu-txstates}). This is trigger 16 of \module{side_ch} with the state in \regf[sch]{5}{7:4} (\cref{tab:sch-triggers}). \\
   Correction & A gap of $16 + d$ microseconds needs $W$ lower by $10\,d$, rounded. $W$ must stay at 32 or more (\cref{tab:xpu-wlimits}). [14:0] of \reg{18} holds $W$ for 2.4\,GHz and [30:16] for 5\,GHz. \\
   ACK timeouts & Recheck the header and FCS timeouts separately after a receiver change. \regf{16}{30:16} and \regf{17}{30:16} set the time from the end of the transmitted baseband IQ to the ACK header. \regf{16}{14:0} and \regf{17}{14:0} set the time from that header to its FCS. \\*
   Driver value & The driver writes $16+25+7-3+8-2=51$ to both band fields (\drvsrc[driver/xpu/]{xpu.c}{392}). \\

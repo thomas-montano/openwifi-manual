@@ -45,6 +45,7 @@
 \IPCore{rx_intf}{rxi}
 \IPCore{openofdm_tx}{otx}
 \IPCore{tx_intf}{txi}
+\IPCore{side_ch}{sch}
 
 % \SharedModule{<module>}{<cores>}: a helper module whose source file is the
 % same, byte for byte, in each core of the comma list <cores>. Each core
@@ -57,7 +58,7 @@
 \newcommand*{\owsharedmodules}{}
 \newcommand*{\SharedModule}[2]{\g@addto@macro\owsharedmodules{\owsharedentries{#1}{#2}}}
 \makeatother
-\SharedModule{dpram}{openofdm_rx,openofdm_tx}
+\SharedModule{dpram}{openofdm_rx,openofdm_tx,side_ch}
 \SharedModule{edge_to_flip}{rx_intf,tx_intf,xpu}
 \SharedModule{fifo_sample_delay}{openofdm_rx,xpu}
 \SharedModule{mv_avg}{openofdm_rx,xpu}
@@ -572,7 +573,7 @@
       \midrule
       \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}: the \texttt{openofdm\_rx} IP & {\footnotesize\texttt{\OfdmCommit}} \\
       \texttt{open-sdr/openwifi-hw}: the other IP cores and the board designs & {\footnotesize\texttt{\HwCommit}} \\
-      \texttt{open-sdr/openwifi}: Linux driver & {\footnotesize\texttt{\DrvCommit}} \\
+      \texttt{open-sdr/openwifi}: Linux driver, tools, and device trees & {\footnotesize\texttt{\DrvCommit}} \\
       \bottomrule
     \end{tabular*}
   \end{minipage}

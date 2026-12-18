@@ -1,0 +1,20 @@
+% State machine of the IQ capture in side_ch_control.v (states 172-175,
+% transitions 619-654). A reset forces state 0.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  st/.style={draw,rounded corners=2pt,fill=owfill,align=center,minimum width=24mm,
+             minimum height=9mm,inner sep=1.5pt,font=\tiny\ttfamily},
+  idle/.style={st,fill=white},
+  tr/.style={-{Stealth[length=1.5mm]},semithick},
+  lbl/.style={font=\tiny,fill=white,inner sep=0.6pt,align=center},
+]
+\node[idle] (s0) at (0,0)    {\textbf{0}\\IQ\_WAIT\_FOR\_\\CONDITION};
+\node[st]   (s1) at (4.3,0)  {\textbf{1}\\IQ\_PREPARE\_\\TO\_M\_AXIS};
+\node[st]   (s2) at (8.6,0)  {\textbf{2}\\IQ\_HEADER\_\\TO\_M\_AXIS};
+\node[st]   (s3) at (12.9,0) {\textbf{3}\\IQ\_INFO\_\\TO\_M\_AXIS};
+
+\draw[tr] ([yshift=1.2mm]s0.east) -- node[lbl,above=1pt]{trigger} ([yshift=1.2mm]s1.west);
+\draw[tr] ([yshift=-1.2mm]s1.west) -- node[lbl,below=1pt]{no room} ([yshift=-1.2mm]s0.east);
+\draw[tr] (s1) -- node[lbl,above=1pt]{room} (s2);
+\draw[tr] (s2) -- node[lbl,above=1pt]{TSF word} (s3);
+\draw[tr] (s3.south) -- (12.9,-1.3) -- node[lbl,pos=0.5,below=1pt]{$L$ sample words} (0,-1.3) -- (s0.south);
+\end{tikzpicture}
