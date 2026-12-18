@@ -1,6 +1,6 @@
 # openwifi FPGA Reference Manual
 
-Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, `xpu`, the real-time MAC core, `rx_intf`, the receive sample and DMA interface, `openofdm_tx`, the 802.11a/g/n OFDM transmitter, and `tx_intf`, the transmit frame and DAC interface. It documents the RTL at the fixed commits listed on its title page.
+Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, `xpu`, the real-time MAC core, `rx_intf`, the receive sample and DMA interface, `openofdm_tx`, the 802.11a/g/n OFDM transmitter, `tx_intf`, the transmit frame and DAC interface, and `side_ch`, the side channel for CSI and IQ capture. It documents the RTL at the fixed commits listed on its title page.
 
 Chapter sources are in `chapters/`, with figures in `figures/`.
 
