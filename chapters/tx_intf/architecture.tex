@@ -131,9 +131,9 @@ The controller then pulses \port{high_trigger}, which starts the backoff of \mod
 \subsection{Stage 4: A-MPDU aggregation}
 \label{sec:txi-stage-aggr}
 
-\stagefield{Purpose} Decide the PSDU of the frame: one frame, or consecutive subframes of one queue.
+\stagefield{Purpose} Select a single frame or combine consecutive subframes from one queue into an A-MPDU.
 
-\stagefield{Algorithm} \state{CHECK_AGGR} takes a legacy frame or an HT frame without \regf{17}{13} alone. It sets the PSDU length to \regf{17}{12:0} plus 4 for the FCS and the word count to $\lceil \regf{17}{12:0}/8 \rceil$. For an A-MPDU subframe it first checks four end conditions (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{506}{565}):
+\stagefield{Algorithm} In \state{CHECK_AGGR}, the controller sends a legacy frame or an HT frame with \regf{17}{13} clear as a single frame. It sets the PSDU length to \regf{17}{12:0} plus 4 for the FCS and the word count to $\lceil \regf{17}{12:0}/8 \rceil$. Before adding a subframe to an A-MPDU, the controller checks four stop conditions (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{506}{565}):
 
 \begin{itemize}
   \item The count of subframes plus 1 exceeds \regf{15}{21:16}.
@@ -142,7 +142,9 @@ The controller then pulses \port{high_trigger}, which starts the backoff of \mod
   \item The frame is not an HT subframe.
 \end{itemize}
 
-If one holds, the subframe floats. Its settings are kept for the next round, the settings of the previous subframe are restored, and the A-MPDU is the subframes before it. Otherwise the subframe joins. The A-MPDU then ends with it when a lower-numbered queue has a frame waiting or its own queue is empty, and the controller fetches the next entry otherwise. The HT Length of an A-MPDU is the sum of the subframe lengths, without an FCS from this core, and the word count is that sum divided by 8. With \regf{15}{21:16} at 0 a subframe never joins, and the controller loops on stale settings (\cref{reg:txi-15}).
+If any condition holds, the controller ends the aggregate before this subframe, keeps the settings of this subframe as the floating subframe for the next transmission, and restores the previous subframe settings. Otherwise it adds the subframe. It then ends the aggregate if a lower-numbered queue has a frame waiting or the current queue is empty. If neither applies, it fetches the next entry.
+
+HT Length is the sum of the subframe lengths. This core adds no FCS to the aggregate. The word count is HT Length divided by 8. If \regf{15}{21:16} is 0, the first condition excludes every subframe and the controller loops on stale settings (\cref{reg:txi-15}).
 
 \stagefield{Inputs} Settings of the current entry, \reg{15}, configuration FIFO flags.
 
@@ -207,7 +209,9 @@ The simulation of \cref{sec:txi-tb} confirms each end condition. Six subframes w
 \end{longtable}
 }
 
-The simulation compares the header words of eleven frames with words computed from \std{Table 17-6}, \std{10.27.4}, \std{19.4.3}, and \std{19.3.9.4.4}, independent of the RTL. The legacy frames use indices 0, 4, 5, 11, and 12. The HT frames use MCS 0 and 7 with long and short GI, MCS 3 with long GI, and MCS 5 with short GI. Seven A-MPDUs at MCS 2 to 4 are checked the same way. Every word matches except the L-SIG of HT MCS 0 with short GI and 3000 bytes, $N = 926$, whose LENGTH is 54 in place of 2511. \todo{Whether openwifi sends HT frames with short GI and more than 910 data symbols, such as a non-aggregated MCS 0 frame of 2955 bytes or more or an MCS 1 A-MPDU of 5913 bytes or more. With \regf{15}{21:16} at 4 and 1500-byte MPDUs, an MCS 1 A-MPDU stays near 6200 bytes. Check the rate control of mac80211 for short GI at MCS 0 and 1 with an IQ capture or the driver log.}
+The simulation compares the header words of eleven frames with words computed from \std{Table 17-6}, \std{10.27.4}, \std{19.4.3}, and \std{19.3.9.4.4}, independent of the RTL. The legacy frames use indices 0, 4, 5, 11, and 12. The HT frames use MCS 0 and 7 with long and short GI, MCS 3 with long GI, and MCS 5 with short GI. Seven A-MPDUs at MCS 2 to 4 are checked the same way.
+
+Only one word differs. For HT MCS 0 with short GI and 3000 bytes ($N=926$), L-SIG reports LENGTH 54 instead of 2511. \todo{Does openwifi send HT frames with short GI and more than 910 data symbols? Examples include a non-aggregated MCS 0 frame of 2955 bytes or more or an MCS 1 A-MPDU of 5913 bytes or more. With \regf{15}{21:16} at 4 and 1500-byte MPDUs, an MCS 1 A-MPDU stays near 6200 bytes. Check the rate control of mac80211 for short GI at MCS 0 and 1 with an IQ capture or the driver log.}
 
 % ---------------------------------------------------------------- stage 6
 \subsection{Stage 6: frame buffer and start}
@@ -277,7 +281,7 @@ This path skips \state{CHECK_AGGR} and the header states, with three consequence
 
 \stagefield{Latency} FIFO write 1 cycle after the transfer. The simulation confirms the values of every sample of every frame against the transfers of \module{openofdm_tx}.
 
-\stagefield{Throughput} One sample per cycle into the FIFO, one per 5 cycles out. At most 420 samples, 21\,\textmu s, wait in the FIFO with the driver threshold.
+\stagefield{Throughput} The FIFO accepts one sample per cycle and supplies one every 5 cycles. The driver sets the hold threshold to 420 samples, about 21\,\textmu s of output. The count can exceed this threshold (\cref{reg:txi-12,tab:txi-budgets}).
 
 \stagefield{Configuration} \reg{1}, \reg{7}, \reg{12}, \reg{13}, \regf{0}{3}.
 

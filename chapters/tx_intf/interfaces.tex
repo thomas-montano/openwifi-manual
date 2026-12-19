@@ -52,7 +52,11 @@ Every reset is synchronous to the clock of its always block. \port*{dac_rst} is 
 \end{longtable}
 }
 
-\port{dac_clk} also drives \sigfmt{clk_wiz_0}, which makes aclk from it (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7571}{7582}), so the two clocks keep a fixed phase. The Clocking Wizard does not align that phase to its input (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4691}{4693}). The \file{system.xdc} of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2} limits the data path from the output register of \module{csi_fuzzer} to \sig{data_from_acc_stage1} to 5\,ns with \texttt{set\_max\_delay -datapath\_only}, and makes the three synchronizers of \module{dac_intf} false paths (\hwsrc{boards/zed_fmcs2/src/system.xdc}{31}, \hwsrcr{boards/zed_fmcs2/src/system.xdc}{34}{36}, \hwsrcr{boards/zcu102_fmcs2/src/system.xdc}{38}{43}). The routed designs meet the limit, with data paths of up to 4.281\,ns on \texttt{zed\_fmcs2} (\cref{sec:txi-resources}). Vivado reports the crossing as CDC-5, 32 bits synchronized without the \texttt{ASYNC\_REG} property. In simulation (\cref{tab:txi-cdcsim}), the sample changes 0.25 to 9.75\,ns before the \port{dac_clk} edge at which \sig{data_from_acc_stage1} takes it, depending on the phase. When it changes less than the delay of its data path before that edge, the register keeps the old value of the bits that arrive after the edge. \todo{Whether the fixed phase between aclk and \port{dac_clk} on a board puts that edge among the arrival times of the 32 bits, so that the DAC receives a mix of two samples. The phase depends on the Clocking Wizard, which does not align its output to its input, and on the \port{dac_clk} cycle at which \port{dac_rst} falls, which sets the parity of \sig{dac_phase} (\hwsrcr{ip/tx_intf/src/dac_intf.v}{70}{87}). A timing simulation of the routed design with the MMCM, or a capture of \sig{data_from_acc_stage1} and the IQ FIFO output with an ILA on a board, would settle it.}
+\port{dac_clk} also drives \sigfmt{clk_wiz_0}, which generates aclk (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7571}{7582}), so the two clocks keep a fixed phase. The Clocking Wizard does not align that phase to its input (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4691}{4693}).
+
+The \file{system.xdc} of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2} limits the data path from the output register of \module{csi_fuzzer} to \sig{data_from_acc_stage1} to 5\,ns with \texttt{set\_max\_delay -datapath\_only}, and makes the three synchronizers of \module{dac_intf} false paths (\hwsrc{boards/zed_fmcs2/src/system.xdc}{31}, \hwsrcr{boards/zed_fmcs2/src/system.xdc}{34}{36}, \hwsrcr{boards/zcu102_fmcs2/src/system.xdc}{38}{43}). The routed designs meet the limit, with data paths of up to 4.281\,ns on \texttt{zed\_fmcs2} (\cref{sec:txi-resources}). Vivado reports the crossing as CDC-5, 32 bits synchronized without the \texttt{ASYNC\_REG} property.
+
+In simulation (\cref{tab:txi-cdcsim}), the sample changes 0.25 to 9.75\,ns before the \port{dac_clk} edge at which \sig{data_from_acc_stage1} takes it, depending on the phase. Each bit that arrives after that edge retains its previous value in the register. \todo{Can the \port{dac_clk} edge fall between the arrivals of the 32 bits on a board, mixing bits from two samples? The phase depends on the Clocking Wizard, which does not align its output to its input, and on the \port{dac_clk} cycle at which \port{dac_rst} falls, which sets the parity of \sig{dac_phase} (\hwsrcr{ip/tx_intf/src/dac_intf.v}{70}{87}). A timing simulation of the routed design with the MMCM, or a capture of \sig{data_from_acc_stage1} and the IQ FIFO output with an ILA on a board, would settle it.}
 
 \Cref{tab:txi-resets} lists what each reset clears. Register fields reset only through \port*{s00_axi_aresetn}, not through the submodule reset bits. No reset clears the frame buffer.
 
@@ -344,7 +348,7 @@ The frame buffer holds 1024 words of 64 bits. For a queued frame, the core write
   1, [27] & Aggregation & \regf{17}{13}. \\
   1, [31] & Short GI & \regf{17}{14}. \\
   1, [41:34] & CRC & CRC-8 of bits [33:0], C7 in bit 34. The simulation matches a CRC computed from \std{19.3.9.4.4}. \\*
-  1, other & & 0: STBC, FEC, ESS, tail, and bits [63:48]. \\
+  1, other & & 0: STBC, FEC, Ness, tail, and bits [63:48]. \\
   \bottomrule
 \end{longtable}
 }

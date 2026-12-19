@@ -5,7 +5,11 @@
 \subsection{Source tree}
 \label{sec:orx-tree}
 
-The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked out as the git submodule \file{ip/openofdm_rx} of openwifi-hw by \hwfile{get_ip_openofdm_rx.sh}. Paths below are relative to that directory.
+Paths are relative to \file{ip/openofdm_rx}, the \texttt{open-sdr/openofdm} checkout at \texttt{\OfdmCommitShort} on the \texttt{dot11zynq} branch. The generated core reports its source revision in \reg{31}.
+
+\begin{warnbox}
+\hwfile{get_ip_openofdm_rx.sh} fills \file{ip/openofdm_rx} with \texttt{git submodule update}, which checks out the commit that openwifi-hw records for the submodule (\hwsrcr{get_ip_openofdm_rx.sh}{7}{8}). At \texttt{\HwCommitShort} that commit is \texttt{2bb3ad1}, an earlier commit of the \texttt{dot11zynq} branch that this manual does not describe. Check out \texttt{\OfdmCommitShort} in \file{ip/openofdm_rx} before you build the receiver of this chapter, so that \reg{31} reads 0x00330D6A (\cref{sec:orx-regread}).
+\end{warnbox}
 
 {\small
 \begin{longtable}{@{}L{0.36}L{0.64}@{}}
@@ -24,8 +28,8 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
   \file{verilog/coregen/div_gen_new_ip_core_zynq/}, \file{verilog/coregen/div_gen_new_ip_core_zynquplus/} & The \sigfmt{div_gen} divider, packaged as a small IP with a block design. \\
   \srcf[]{openofdm_rx.tcl}, \srcf[]{parse_board_name.tcl}, \srcf[]{create_vivado_proj.sh}, \srcf[]{get_git_rev.sh} & Project creation and generated macros. \\
   \srcf[]{openofdm_rx_sim_iq_file.tcl}, \srcf[]{openofdm_rx_sim_iq_file_batch.tcl} & Scripted simulation. \\
-  \file{testing_inputs/simulated/} & IQ test vectors (\cref{sec:orx-vectors}). \\
-  \srcf[scripts/]{gen_deinter_lut.py} & Generates the deinterleaver ROM. \\*
+  \file{testing_inputs/simulated/} & IQ test vectors (\cref{sec:orx-vectors}). \\*
+  \srcf[scripts/]{gen_deinter_lut.py} & Generates the deinterleaver ROM. \\
   \bottomrule
 \end{longtable}
 }
@@ -54,15 +58,13 @@ The IP is the \texttt{dot11zynq} branch of \texttt{open-sdr/openofdm}, checked o
 \label{sec:orx-standalone}
 
 \leadin
-From the openwifi-hw root, with \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
+The standalone project uses the receiver checkout at \texttt{\OfdmCommitShort} as its working directory. \texttt{XILINX\_DIR} names the Xilinx installation directory:
 
 \begin{lstlisting}[style=shell]
-./get_ip_openofdm_rx.sh
-cd ip/openofdm_rx
-./create_vivado_proj.sh $XILINX_DIR openofdm_rx.tcl
+./create_vivado_proj.sh "$XILINX_DIR" openofdm_rx.tcl
 \end{lstlisting}
 
-The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{create_vivado_proj.sh}{46}), so Vivado 2022.2 must be installed at that path even though \srcf[]{openofdm_rx.tcl} itself works with other releases (\srcr[]{openofdm_rx.tcl}{49}{53}). The script creates \file{openofdm_rx/openofdm_rx.xpr}, sets \module{dot11_tb} as simulation top (\src[]{openofdm_rx.tcl}{385}), and upgrades the sub-IP (\srcr[]{openofdm_rx.tcl}{889}{896}). It does not run synthesis. The Viterbi Decoder needs a license. The openwifi wiki reports that elaboration fails with \texttt{Module <viterbi\_v7\_0> not found} without one (\wiki{FPGA-Simulation}{FPGA Simulation}).
+The script sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\src[]{create_vivado_proj.sh}{46}), so Vivado 2022.2 must be installed at that path even though \srcf[]{openofdm_rx.tcl} itself names its synthesis and implementation flows after the release of the running Vivado (\src[]{openofdm_rx.tcl}{53}, \src[]{openofdm_rx.tcl}{418}, \src[]{openofdm_rx.tcl}{483}). The script creates \file{openofdm_rx/openofdm_rx.xpr}, sets \module{dot11_tb} as simulation top (\src[]{openofdm_rx.tcl}{385}), and upgrades the sub-IP (\srcr[]{openofdm_rx.tcl}{889}{896}). It does not run synthesis. The Viterbi Decoder needs a license. The openwifi wiki reports that elaboration fails with \texttt{Module <viterbi\_v7\_0> not found} without one (\wiki{FPGA-Simulation}{FPGA Simulation}).
 
 {\small
 \begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
@@ -178,7 +180,9 @@ The AMD product guides describe the handshakes, latency, and configuration of th
 
 \Cref{tab:orx-resources} gives the resource use and timing slack of the core in two board designs, \texttt{zed\_fmcs2} for \texttt{zynq} and \texttt{zcu102\_fmcs2} for \texttt{zynquplus}. Both were built with Vivado 2022.2 from openwifi-hw \texttt{\HwCommitShort}, with \sigfmt{openofdm_rx} at \texttt{\OfdmCommitShort} and no macros on the command line of \file{create_ip_repo.sh}. \file{ip_repo_gen.tcl} packages the cores and sources \hwfile{boards/openwifi.tcl} (\hwsrc{boards/ip_repo_gen.tcl}{105}), which applies the strategies of the board and runs implementation to the bitstream (\hwsrcr{boards/openwifi.tcl}{311}{318}). \texttt{zed\_fmcs2} uses \sigfmt{Flow_PerfOptimized_high} for synthesis (\hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{25}) and \sigfmt{Performance_ExploreWithRemap} for implementation (\hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{97}). \texttt{zcu102\_fmcs2} uses the Vivado defaults (\hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{25}, \hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{96}).
 
-The counts of LUTs, flip-flops (FFs), block RAMs, and DSPs are those of the core instance in the hierarchical utilization report of the routed design. The slack is the worst over all timing paths that start or end at a sequential cell of the core, so a path between two cores counts for both. For \texttt{zed\_fmcs2} the figures are those of the design after the physical optimization that its strategy runs after routing, which is the design that \texttt{write\_bitstream} reads. The whole \texttt{zed\_fmcs2} design uses 45\,284 of the 53\,200 LUTs (85.12\,\%), 59\,314 FFs, 109.5 of the 140 block RAM tiles, and 164 of the 220 DSPs of the xc7z020clg484-1. It meets timing with a worst setup slack of 0.055\,ns and a worst hold slack of 0.041\,ns. The \texttt{zcu102\_fmcs2} design uses 16.02\,\% of the LUTs of the xczu9eg-ffvb1156-2-e and meets timing with 0.312\,ns and 0.010\,ns.
+The routed design report gives LUT, flip-flop (FF), block RAM, and DSP counts for each core instance. The slack is the worst over all timing paths that start or end at a sequential cell of the core, so a path between two cores counts for both.
+
+For \texttt{zed\_fmcs2}, the figures include post-route physical optimization and describe the design used by \texttt{write\_bitstream}. The whole \texttt{zed\_fmcs2} design uses 45\,284 of the 53\,200 LUTs (85.12\,\%), 59\,314 FFs, 109.5 of the 140 block RAM tiles, and 164 of the 220 DSPs of the xc7z020clg484-1. It meets timing with a worst setup slack of 0.055\,ns and a worst hold slack of 0.041\,ns. The \texttt{zcu102\_fmcs2} design uses 16.02\,\% of the LUTs of the xczu9eg-ffvb1156-2-e and meets timing with 0.312\,ns of setup slack and 0.010\,ns of hold slack.
 
 {\small
 \begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
@@ -199,7 +203,7 @@ The counts of LUTs, flip-flops (FFs), block RAMs, and DSPs are those of the core
 
 On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig{pkt_rate} of \module{dot11} to the NAV logic of \module[xpu]{csma_ca}. The worst path that ends in the core has 0.353\,ns. In the utilization report of the core instance alone, the largest modules are \module{ofdm_decoder} with 6055 LUTs and 44 DSPs, \module{sync_long} with 3887 LUTs and 46 DSPs, \module{equalizer} with 3313 LUTs and 16 DSPs, and \module{rot_after_fft} with 3191 LUTs and 7 DSPs.
 
-\paragraph{Register reads:}\phantomsection\label{sec:orx-regread} A testbench of the manual reads registers 0 to 31 of each openwifi core in XSim, through the AXI slave of the functional netlist that Vivado writes of the core instance in the routed \texttt{zed\_fmcs2} design. It reads each register once after a reset and once after a write of 0xFFFFFFFF to it. Every register that a register map lists as writable reads back 0xFFFFFFFF, and \reg{31} reads the git revision. Every register bit without a driver in the RTL reads 0. The netlists of both board designs have no flip-flop for these bits.
+\paragraph{Register reads:}\phantomsection\label{sec:orx-regread} In XSim, a testbench reads slots 0 to 31 through the AXI slave of each core in the routed functional netlists of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. It reads each slot after reset and again in a separate run after writing 0xFFFFFFFF. All writable registers in this range return 0xFFFFFFFF after the write. \reg{31} returns 0x00330D6A for the receiver in both netlists (\cref{reg:orx-31}). The revision of \module{xpu} is in \reg[xpu]{63}, outside the test range. Undriven bits read as 0 and have no flip-flops in either board netlist.
 
 \Needspace{14\baselineskip}% keep heading, three-line lead-in, and first rows together
 \subsection{Testbenches}
@@ -313,7 +317,9 @@ The measured values of this chapter come from runs of \module{dot11_tb} in XSim 
 \end{longtable}
 }
 
-Every run writes the SIGNAL and HT-SIG bytes and all LENGTH bytes of the PSDU to \file{byte_out.txt}, and every latency is $768 + n$. Two captures also pass: \file{conducted/dot11n_52mbps_*_openwifi.txt} gives 21 lines in \file{fcs_out.txt} and \file{radiated/dot11n_19.5mbps_openwifi.txt} gives 10, all ending in 1. In the project for \texttt{zcu102\_fmcs2}, with the \texttt{zynquplus} sub-IP, the default vector gives the same \texttt{1072 1} and 902 cycles.
+For \file{ag_6M_len14}, the strobe of sample 580 marks the last sample of the first data symbol at 29.085\,\textmu s. The header and FCS strobes rise at 34.105 and 56.905\,\textmu s. The PSDU starts with 0x00 and 0x01, so the run tests the receiver timing for a frame of ACK length, without an ACK exchange (\cref{sec:xpu-timing-ackrx}).
+
+In every run, \file{byte_out.txt} contains the SIGNAL bytes, the HT-SIG bytes for HT, and all LENGTH bytes of the PSDU. Each simulated vector gives a latency of $768+n$ cycles. Two captures also pass: \file{conducted/dot11n_52mbps_*_openwifi.txt} gives 21 lines in \file{fcs_out.txt} and \file{radiated/dot11n_19.5mbps_openwifi.txt} gives 10, all ending in 1. In the project for \texttt{zcu102\_fmcs2}, with the \texttt{zynquplus} sub-IP, the default vector gives the same \texttt{1072 1} and 902 cycles.
 
 \leadin
 Variants of \module{dot11_tb} run the default vector and some others:

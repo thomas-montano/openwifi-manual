@@ -2,12 +2,12 @@
 \section{Register map}
 \label{sec:otx-regs}
 
-The register file is \hwfile{ip/openofdm_tx/src/openofdm_tx_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{133}{134}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{320}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64\,KB board window.
+Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{133}{134}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{320}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/openofdm_tx/src/openofdm_tx_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
 
-Registers 0 to 2 reset to 0 on \port{s00_axi_aresetn} and read back what was written, with byte strobes (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{296}{298}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{321}{341}). Register 20 copies its input every cycle. The other slots ignore writes and read 0, because their write and read cases are inside block comments (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{341}{544}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{718}).
+Registers 0 to 2 reset to 0 on \port{s00_axi_aresetn} and store the bytes selected by the write strobes (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{296}{298}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{321}{341}). Register 20 copies its input every cycle. The other slots ignore writes and read 0 (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{341}{544}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{718}).
 
 \begin{warnbox}
-Reset values give the scrambler seed 0, which the RTL does not reject. With seed 0 the data scrambler outputs only zeros and the pilot polarity never changes. Write registers 1 and 2 before a datapath reset, as the driver does in \cref{sec:otx-init}.
+Both scrambler seeds reset to 0. A zero data seed leaves the PSDU and FCS unscrambled because the XOR feedback stays at 0 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{144}{179}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{312}). A zero pilot seed keeps the polarity sequence constant. The datapath loads the pilot seed on reset and the data seed at the last bit of the L-SIG, or of the HT-SIG for an HT packet (\cref{reg:otx-1,reg:otx-2}).
 \end{warnbox}
 
 \leadin
@@ -81,7 +81,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:otx-addre
 }
 
 \begin{warnbox}
-A new value of \reg{1} takes effect at the next reset of the datapath, not at the next packet. After a power-up, a single \sigfmt{hw_init} sends the first packet with the seed 0, because \sigfmt{hw_init} writes the register after its reset pulses. The simulation shows the wrong pilots in that packet and the right ones in the next (\cref{tab:otx-simcheck}).
+A write to \reg{1} takes effect at the next datapath reset. A single call to \sigfmt{hw_init} after power-up pulses reset before writing the pilot seed. The first packet then uses seed 0. The reset at the end of that packet loads the new seed, so only the first packet has incorrect pilots in simulation (\cref{tab:otx-simcheck}).
 \end{warnbox}
 
 \paragraph{Driver use:} 0x7F (\drvsrc[driver/openofdm_tx/]{openofdm_tx.c}{91}). The driver runs \sigfmt{hw_init} twice before the first packet, at probe and at \sigfmt{openwifi_start}, so the second reset pulse loads 0x7F (\cref{sec:otx-init}).

@@ -2,7 +2,7 @@
 \section{Architecture}
 \label{sec:otx-arch}
 
-\file{openofdm_tx.v} wraps the register file and \module{dot11_tx}, which holds the whole datapath. Three state machines run it. FSM1 reads the frame buffer and produces encoded bits one data bit per cycle. FSM2 turns them into OFDM symbols and feeds the IFFT. FSM3 sends the preambles from ROM and the symbols from two FIFOs. FIFOs between the state machines decouple them, so FSM1 runs ahead of FSM2 and FSM2 ahead of FSM3. \Cref{fig:otx-structure} numbers the stages as the subsections below do (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{31}{828}).
+\file{openofdm_tx.v} wraps the register file and the datapath in \module{dot11_tx}. Three state machines share the work. FSM1 reads the frame buffer and encodes one input bit per cycle. FSM2 turns them into OFDM symbols and feeds the IFFT. FSM3 sends the preambles from ROM and the symbols from two FIFOs. The FIFOs let each state machine run ahead of the next. \Cref{fig:otx-structure} numbers the stages as the subsections below do (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{31}{828}).
 
 \begin{figure}[H]
   \centering
@@ -219,7 +219,11 @@
 
 \stagefield{Purpose} Place data, pilots, and zeros on the 64 IFFT inputs.
 
-\stagefield{Algorithm} In \state{S2_PILOT_DC_SB}, FSM2 computes the four pilot values and steps the pilot scrambler. In \state{S2_MOD_IFFT_INPUT}, it feeds IFFT bins 0 to 63 in order, bin $k$ for subcarrier $k$ and bin $64+k$ for subcarrier $k<0$ (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{455}{475}). Bin 0 and the guard bins are 0: bins 27 to 37 for legacy and SIGNAL symbols, 29 to 35 for HT data. Pilots go to bins 7, 21, 43, and 57. The \sig{mod_addr} tables place 48 legacy or 52 HT data points in the order of \std{17.3.5.10} and \std{19.3.11.11} (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{569}{606}). Legacy pilots are $p_n \cdot (1, 1, 1, -1)$ on subcarriers $-21, -7, 7, 21$. HT data pilots rotate the pattern $(1, 1, 1, -1)$ by one position per symbol and multiply it by $p_{n+3}$, as \std{19.3.11.10} and \std{Table 19-19} give for one stream (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{527}{562}). For the two HT-SIG symbols the data points swap I and Q, which rotates BPSK by $90^\circ$ (QBPSK, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{469}{470}).
+\stagefield{Algorithm} In \state{S2_PILOT_DC_SB}, FSM2 computes the four pilot values and steps the pilot scrambler. In \state{S2_MOD_IFFT_INPUT}, it feeds IFFT bins 0 to 63 in order, using bin $k$ for subcarrier $k\ge 0$ and bin $64+k$ for $k<0$ (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{455}{475}).
+
+Bin 0 and all guard bins carry zeros. The guard bins are 27 to 37 for legacy and SIGNAL symbols and 29 to 35 for HT data. Pilots go to bins 7, 21, 43, and 57. The \sig{mod_addr} tables place 48 legacy or 52 HT data points in the order of \std{17.3.5.10} and \std{19.3.11.11} (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{569}{606}).
+
+Legacy pilots are $p_n \cdot (1, 1, 1, -1)$ on subcarriers $-21, -7, 7, 21$. HT data pilots rotate the pattern $(1, 1, 1, -1)$ by one position per symbol and multiply it by $p_{n+3}$, as \std{19.3.11.10} and \std{Table 19-19} give for one stream (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{527}{562}). For the two HT-SIG symbols the data points swap I and Q, which rotates BPSK by $90^\circ$ (QBPSK, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{469}{470}).
 
 \stagefield{Inputs} \sig{mod_IQ}, \sig{pilot_scram_state}, \sig{PKT_TYPE}, \sig{ofdm_cnt_FSM2}.
 

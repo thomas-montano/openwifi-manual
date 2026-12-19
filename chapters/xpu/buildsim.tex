@@ -167,7 +167,11 @@ There is no testbench for \module{xpu} as a whole. The simulation top of the pro
 
 The Tcl script in each test folder creates the project of the test in that folder, with the testbench as simulation top (\hwsrc{ip/xpu/unit_test/mv_avg/mv_avg_tb.tcl}{354}, \hwsrc{ip/xpu/unit_test/fifo_sample_delay/fifo_sample_delay_tb.tcl}{239}). It does not run the simulation.
 
-\paragraph{Response and ACK timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms the milestones of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/xpu/]{xpu.c}{285}{400}, \drvsrc{sdr.c}{265}, \drvsrc{sdr.c}{1918}), in band 1 and band 3. The testbench drives the receiver outputs of \module{openofdm_rx} for a data frame addressed to \reg{30} and \reg{31}, and the transmitter inputs of a frame that needs an ACK. The XPM macros of the level path and of \module{spi_module} are replaced by behavioral models. They reach \module{tx_control} only through \sig{backoff_done}, which the response and ACK states do not use. FIFO models with different count latencies give the same results.
+\paragraph{Response and ACK timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms the milestones of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/xpu/]{xpu.c}{285}{400}, \drvsrc{sdr.c}{265}, \drvsrc{sdr.c}{1918}), in band 1 and band 3. The testbench drives the receiver outputs of \module{openofdm_rx} for a data frame addressed to \reg{30} and \reg{31}, and the transmitter inputs of a frame that needs an ACK.
+
+The XPM macros of the level path and of \module{spi_module} are replaced by behavioral models. They reach \module{tx_control} only through \sig{backoff_done}, which the response and ACK states do not use. FIFO models with different count latencies give the same results.
+
+The testbench also drives counts outside the receiver range. For integer inputs $n=1$ to 260, $e(n)$ spans 1 to 15 cycles (0.14\,\textmu s peak to peak). \Cref{sec:xpu-timing-resp} gives the narrower range for received frames.
 
 \Needspace{22\baselineskip}% keep the result table together
 {\small
@@ -181,7 +185,7 @@ The Tcl script in each test folder creates the project of the test in that folde
   Case & Result \\
   \midrule
   \endhead
-  Response, $n$ = 0 to 260, $W = 51$ & \port{start_tx_ack} high for one cycle, in $F + 10\,(W - r) + 2$: $F + 512$ for $n \le 2$, $F + 262$ for $n \ge 258$. \state{PREP_ACK} from $F + 1$, \port{ack_tx_flag} from $F + 2$, wait counter $k$ in $F + 1 + k$. \\
+  Synthetic sweep, $n$ = 0 to 260, $W = 51$ & \port{start_tx_ack} high for one cycle, in $F + 10\,(W - r) + 2$: $F + 512$ for $n \le 2$, $F + 262$ for $n \ge 258$. \state{PREP_ACK} from $F + 1$, \port{ack_tx_flag} from $F + 2$, wait counter $k$ in $F + 1 + k$. \\
   $n$ changes in $F - 1$ or in $F$ & The value in $F - 1$ sets the wait. \\
   $W = 20$, $n = 260$ & $F + 32720$, the wrapped wait of \cref{tab:xpu-wlimits}. \\
   \reg{18} = 40 for 2.4\,GHz and 60 for 5\,GHz & {}[14:0] sets the wait in band 1, [30:16] in band 3. \\

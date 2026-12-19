@@ -200,7 +200,7 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \vdef{SAMPLE_FILE} & pre\_def (\srcr[]{openofdm_rx.tcl}{78}{85}) & Testbench IQ input file. \\
   \vdef{OPENOFDM_RX_GIT_REV} & git\_rev (\srcr[]{openofdm_rx.tcl}{130}{135}) & Value of \reg{31}. \\
   \vdef{DEBUG_PRINT} & not generated & Define it manually to enable \texttt{\$display} messages in \srcf{dot11.v}. \\
-  \vdef{ATAN_LUT_LEN_SHIFT}, \vdef{ATAN_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 9. Phase scale and atan LUT size. Changing them requires a new \sig{PI} (\src{common_defs.v}{2}). \\
+  \vdef{ATAN_LUT_LEN_SHIFT}, \vdef{ATAN_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 9. Base-2 logarithms of the atan LUT size and of the phase scale. \sig{PI} is the literal 1608, $\pi \cdot 2^9$ rounded down, so a change of the phase scale needs a new \sig{PI} (\src{common_params.v}{6}). \\
   \vdef{ROTATE_LUT_LEN_SHIFT}, \vdef{ROTATE_LUT_SCALE_SHIFT} & \srcf{common_defs.v} & 9 and 11. Rotation LUT address width and amplitude scale. \\*
   \vdef{CONS_SCALE_SHIFT} & \srcf{common_defs.v} & 10. Constellation scale of the equalizer output. \\
   \bottomrule

@@ -313,7 +313,9 @@ The equalizer blocks start with the first symbol after the channel estimate. For
 \end{longtable}
 }
 
-Word 0 of an IQ capture is \port{tsf_runtime_val} at the trigger (\hwsrc{ip/side_ch/src/side_ch_control.v}{626}), and words 1 to \regf{12}{13:0} are sample words. The FCS flag is set by \port{fcs_in_strobe} with \port{fcs_ok} high and cleared by \port{long_preamble_detected}. The header flag is set by the header strobe and cleared by \port{fcs_in_strobe} or the falling edge of \port{demod_is_ongoing} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{550}{560}). Both flags change in both modes. The status bits and the sample of a word are taken in the cycle of its strobe. The simulation confirms every field.
+Word 0 records \port{tsf_runtime_val} at the trigger (\hwsrc{ip/side_ch/src/side_ch_control.v}{626}), and words 1 to \regf{12}{13:0} are sample words. Each sample word records the sample and status bits at the same strobe. The simulation confirms every field.
+
+The FCS flag is set by \port{fcs_in_strobe} with \port{fcs_ok} high and cleared by \port{long_preamble_detected}. The header flag is set by the header strobe and cleared by \port{fcs_in_strobe} or the falling edge of \port{demod_is_ongoing} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{550}{560}). Both flags change in both modes.
 
 \subsection{Strobe and valid conventions}
 \label{sec:sch-conventions}

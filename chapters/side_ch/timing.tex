@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:sch-timing}
 
-Cycle counts are in aclk cycles at 100\,MHz. Cycle $n$ is the cycle that starts at edge $n$, and registered outputs change at the edge that starts their cycle. A word is written into the output FIFO at the end of the cycle in which its valid flag is high. The milestones and the waveforms come from the simulation of \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. Its FIFO model makes a word visible right after its write edge. The XPM FIFO makes a first word visible 2 cycles later and changes its counts 1 cycle later (\cref{tab:txi-xpm-cycles}).
+Cycle $n$ starts at rising edge $n$ of the 100\,MHz aclk. Registered outputs change at that edge. The output FIFO accepts a word at the end of each cycle with its valid flag high. The milestones and waveforms come from the simulation in \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. The behavioral FIFO makes a word visible immediately after the write edge. The XPM FIFO makes a first word visible 2 cycles later and changes its counts 1 cycle later (\cref{tab:txi-xpm-cycles}).
 
 \subsection{CSI capture}
 \label{sec:sch-csi-timing}
@@ -121,7 +121,9 @@ A cycle with TREADY low, or with the FIFO empty, delays every later beat by one 
 
 \paragraph{No room:} \state{PREPARE_TO_M_AXIS} and \state{IQ_PREPARE_TO_M_AXIS} return to their wait state when the output FIFO lacks room for the whole capture. The frame or the trigger is lost and nothing marks it. With a free-running IQ capture of 1000 samples and no DMA, the simulation fills the FIFO with 8 captures, 8008 words, and then returns every second cycle.
 
-\paragraph{A-MPDU:} \module{openofdm_rx} gives the first header strobe of an A-MPDU after the first MPDU delimiter, which follows the HT channel estimate in the first data symbol (\cref{tab:orx-hdr-variants}). That strobe pulses \sig{ht_rst}, which empties the CSI FIFO and sets it back to wait for \port{csi_valid}. The estimate has passed, so the FIFO stays empty until the next packet. The capture still runs at the end of the count and reads 56 CSI words and $52E$ equalizer words from the empty FIFO. In the simulation with the behavioral FIFO model they are all 0. The XPM model of this FIFO also keeps \sigfmt{dout} at 0 when it is read while empty after a reset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}), so these words are 0.
+\paragraph{A-MPDU:} The first header strobe clears the HT estimate before the capture can read it. \module{openofdm_rx} asserts this strobe after the first MPDU delimiter, which follows the estimate in the first data symbol (\cref{tab:orx-hdr-variants}). The strobe pulses \sig{ht_rst}, empties the CSI FIFO, and restarts the wait for \port{csi_valid}. The next estimate arrives with the next packet.
+
+At the end of the count the capture still reads 56 CSI words and $52E$ equalizer words. All are zero in the behavioral simulation. The XPM model also holds \sigfmt{dout} at 0 on empty reads after reset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}).
 
 \paragraph{Next packet during a capture:} The rising edge of \port{demod_is_ongoing} empties the CSI FIFO also while \state{CSI_INFO_TO_M_AXIS} or \state{EQ_INFO_TO_M_AXIS} reads it (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). The capture keeps its size. Its remaining words come from the emptied FIFO, and from the channel estimate of the new packet once that arrives, which the new packet then lacks.
 

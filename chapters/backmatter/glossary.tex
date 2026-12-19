@@ -3,8 +3,10 @@
 \label{app:glossary}
 
 \begin{description}[style=nextline,leftmargin=2.2em,itemsep=2pt]
-  \item[aclk] The main clock of a core. In \sigfmt{openofdm_rx} and \texttt{xpu} it is \sigfmt{s00_axi_aclk}, in \sigfmt{rx_intf} it is \sigfmt{m00_axis_aclk}, in \sigfmt{tx_intf} it is the common net of \sigfmt{s00_axi_aclk} and \sigfmt{s00_axis_aclk}, and in \sigfmt{side_ch} the common net of \sigfmt{m00_axis_aclk} and \sigfmt{s00_axi_aclk}.
+  \item[aclk] The main clock of a core. In \sigfmt{openofdm_rx} and \texttt{xpu} it is \sigfmt{s00_axi_aclk}. In the other cores the board connects \sigfmt{s00_axi_aclk} to the same net as \sigfmt{clk} in \sigfmt{openofdm_tx}, \sigfmt{s00_axis_aclk} in \sigfmt{tx_intf}, \sigfmt{m00_axis_aclk} in \sigfmt{rx_intf}, and \sigfmt{m00_axis_aclk} and \sigfmt{s00_axis_aclk} in \sigfmt{side_ch}.
   \item[AGC] Automatic gain control, the receive gain that the AD9361 sets by itself. \texttt{xpu} subtracts it from the IQ level to get the signal level.
+  \item[AID] Association identifier, the number that an access point gives a station when it associates. A PS-Poll frame carries it in its Duration/ID field.
+  \item[AIFS] Arbitration interframe space, SIFS plus a number of slots set for each access category. All \sigfmt{xpu} queues use the same DIFS and EIFS rules (\cref{sec:xpu-stage-backoff}).
   \item[A-MPDU] Aggregate MPDU. Several MPDUs in one PSDU, each preceded by a 4-byte delimiter and padded to a 4-byte boundary.
   \item[AXI4-Lite] The register bus between the processor and the cores. Single-beat reads and writes.
   \item[AXI4-Stream] The streaming bus between the cores and AXI DMA. Data advance when TVALID and TREADY are high together, and TLAST marks the final beat.
@@ -17,9 +19,10 @@
   \item[BSSID] The address that identifies a basic service set, the MAC address of its access point.
   \item[CBW] Channel bandwidth bit of the HT-SIG: 0 for 20\,MHz, 1 for 40\,MHz.
   \item[CCA] Clear channel assessment, the decision whether the medium is idle.
-  \item[CDC] Clock-domain crossing, the transfer of a signal from one clock domain to another through synchronizer registers or an asynchronous FIFO.
+  \item[CDC] Clock-domain crossing, the transfer of a signal between clock domains. Some paths use synchronizer registers or an asynchronous FIFO. The DAC sample bus crosses directly (\cref{sec:txi-reset}).
   \item[CDD] Cyclic delay diversity. Both antennas send the same signal, one of them delayed. \sigfmt{tx_intf} delays antenna 1 by one sample, 50\,ns.
   \item[CFO] Carrier frequency offset between transmitter and receiver.
+  \item[CP] Cyclic prefix. A copy of the last samples of an OFDM symbol precedes the symbol and forms its guard interval.
   \item[CPE] Common phase error, the phase rotation shared by all subcarriers of one OFDM symbol.
   \item[CSI] Channel state information. Here the channel estimate $H[k]$ per subcarrier.
   \item[CTS-to-self] A CTS that a station sends to its own address before a frame, so that other stations set their NAV for the frame.
@@ -27,9 +30,11 @@
   \item[DCF] Distributed coordination function, the 802.11 channel access by CSMA/CA with random backoff.
   \item[delimiter] The 4-byte header in front of each MPDU of an A-MPDU: length, CRC-8, and the signature 0x4E.
   \item[DIFS] DCF interframe space, SIFS plus two slots. A station waits for DIFS before it accesses an idle channel.
+  \item[DSSS, CCK] Direct-sequence spread spectrum and complementary code keying, the modulations of 802.11b. Neither openofdm core implements them.
   \item[EIFS] Extended interframe space, used instead of DIFS after a frame with a wrong FCS.
   \item[ERP] Extended rate PHY, the 802.11g OFDM PHY in the 2.4\,GHz band.
   \item[FCS] Frame check sequence, the CRC-32 at the end of an MPDU.
+  \item[FEC] Forward error correction. The FEC coding bit of the HT-SIG selects BCC (0) or LDPC (1).
   \item[FWFT] First-word fall-through, a FIFO read mode in which the oldest word is on the output before it is read, so a read adds no latency cycle.
   \item[GI] Guard interval, the cyclic prefix of an OFDM symbol: 16 samples, or 8 with short GI.
   \item[HE] High efficiency, the 802.11ax PHY.
@@ -48,6 +53,7 @@
   \item[LTS] Long training sequence, the name the RTL uses for the L-LTF and its symbols.
   \item[MCS] Modulation and coding scheme index of an HT packet.
   \item[MM2S] Memory-mapped to stream, the AXI DMA channel that reads processor memory into an AXI4-Stream. \sigfmt{tx_intf} receives the frames to send from it.
+  \item[MMCM] Mixed-mode clock manager, the clock synthesizer of Xilinx 7 series and UltraScale devices. The Clocking Wizard configures it.
   \item[MPDU] MAC protocol data unit, one 802.11 frame including its FCS.
   \item[NAV] Network allocation vector, the time for which other stations reserved the channel with their Duration field.
   \item[$N_\mathrm{BPSC}$] Coded bits per subcarrier: 1, 2, 4, or 6 for BPSK, QPSK, 16-QAM, or 64-QAM.
@@ -55,9 +61,12 @@
   \item[$N_\mathrm{DBPS}$] Data bits per OFDM symbol for a rate or MCS.
   \item[Ness] Number of extension spatial streams, an HT-SIG field. \sigfmt{openofdm_rx} accepts only 0.
   \item[netlink] The Linux socket interface between the kernel and user space. \sigfmt{side_ch_ctl} reaches \file{side_ch.ko} through it.
+  \item[\sigfmt{openofdm_rx}] The openwifi core that decodes 802.11a/g/n OFDM packets from baseband IQ samples into header fields, bytes, and an FCS result (\cref{ch:openofdm_rx}).
+  \item[\sigfmt{openofdm_tx}] The openwifi core that turns the header words and PSDU from \sigfmt{tx_intf} into the IQ samples of an 802.11a/g/n OFDM packet (\cref{ch:openofdm_tx}).
   \item[pad bits] Zero bits after the tail that fill the last OFDM symbol. They are scrambled like the data.
   \item[pilot] A subcarrier with a known BPSK value. At 20\,MHz the pilots are subcarriers $\pm 7$ and $\pm 21$, and their sign follows a pseudorandom sequence from symbol to symbol.
   \item[PMOD] A peripheral connector of some FPGA boards. \texttt{zcu102\_fmcs2} routes a few status signals to it.
+  \item[PPDU] PHY protocol data unit, a whole packet on the air: preamble, signal fields, and data field.
   \item[PS] Processing system, the ARM part of the Zynq device. It runs Linux and the openwifi driver.
   \item[PSDU] PHY service data unit, the bytes carried in the data field of a packet.
   \item[puncturing] Dropping coded bits of the rate 1/2 BCC in a fixed pattern to reach the rates 2/3, 3/4, and 5/6.
@@ -73,13 +82,16 @@
   \item[SIFS] Short interframe space, the gap between a frame and its ACK, CTS, or Block ACK: 16\,\textmu s after the last OFDM symbol in both bands.
   \item[signal extension] A 6\,\textmu s period of no transmission after each ERP-OFDM frame at 2.4\,GHz, which makes its SIFS end 16\,\textmu s after the last symbol.
   \item[slot] The unit of the random backoff, 9\,\textmu s, or 20\,\textmu s at 2.4\,GHz without short slot.
+  \item[STA] Station, an 802.11 device, including an access point.
   \item[STBC] Space-time block coding. Not supported by \sigfmt{openofdm_rx}.
   \item[STS] Short training sequence, the name the RTL uses for the L-STF and HT-STF.
   \item[tail bits] Six zero bits after the PSDU that return the convolutional encoder to the zero state.
   \item[TID] Traffic identifier, the QoS class of a frame. A Block ACK answers the MPDUs of one TID.
   \item[TSF] Timing synchronization function, the 64-bit microsecond timer of a station.
   \item[\sigfmt{tx_intf}] The openwifi core that queues the frames of the driver, starts \sigfmt{openofdm_tx}, and sends its samples to the DAC (\cref{ch:tx_intf}).
+  \item[TXTIME] The time that a PPDU takes on the air, which the standard computes from its format, rate, and length.
   \item[UDP] User Datagram Protocol. \sigfmt{side_ch_ctl} sends each transfer of captures to a host as one UDP datagram.
+  \item[VHT] Very high throughput, the 802.11ac PHY.
   \item[XPM] Xilinx parameterized macros, such as \sigfmt{xpm_fifo_sync}, used for FIFOs, memories, and synchronizers in several cores.
-  \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, RSSI (\cref{ch:xpu}).
+  \item[\texttt{xpu}] The openwifi real-time MAC core: CSMA/CA, ACK, frame filtering, and RSSI (\cref{ch:xpu}).
 \end{description}

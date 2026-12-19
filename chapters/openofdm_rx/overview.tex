@@ -2,16 +2,16 @@
 \section{Overview}
 \label{sec:orx-overview}
 
-\sigfmt{openofdm_rx} is the receive PHY of openwifi. It takes one stream of 16-bit I and Q samples at 20 Msps from \module{rx_intf}, detects 802.11 OFDM packets, and decodes them to bytes. Along with the bytes it reports the header fields (rate, length, HT flags), the FCS result, and a PHY length estimate. For the side channel it exports the channel estimate, the equalized constellation, and the CFO estimate.
+\sigfmt{openofdm_rx} is the receive PHY of openwifi. It detects 802.11 OFDM packets in a 20\,Msps stream from \module{rx_intf}. Each sample has a 16-bit I component and a 16-bit Q component. The core outputs decoded bytes, rate, length, HT flags, the FCS result, and a PHY length estimate. It also supplies the side channel with the channel estimate, equalized constellation, and CFO estimate.
 
-The core decodes every packet it can detect. It does no address filtering, and it passes frames with a failed FCS on to \module{rx_intf} and \module{xpu} with \port{fcs_ok} low. Filtering happens in \module{xpu} and in the driver.
+The receiver attempts to decode every packet it detects, regardless of the destination address. Even when the FCS fails, \module{rx_intf} and \module{xpu} receive the bytes, with \port{fcs_ok} low at the FCS strobe. Filtering takes place in \module{xpu} and the driver.
 
 The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers.
 
 \subsection{Supported modes and rates}
 \label{sec:orx-modes}
 
-\Cref{tab:orx-rates} lists every rate the core decodes and the value it reports on \port{pkt_rate}. For legacy packets \port{pkt_rate}[3:0] holds the RATE field bits R1 to R4 of L-SIG with R1 in bit 0, as they leave the decoder. \std{Table 17-6} writes the same codes from R1 to R4, so 6\,Mb/s is 1101 there and 1011 here. For HT packets \port{pkt_rate} is \texttt{\{1, MCS[6:0]\}}. The modulation follows \srcr{demodulate.v}{330}{352} and $N_\mathrm{DBPS}$ follows \srcr{phy_len_calculation.v}{28}{83}. Both agree with \std{Table 17-4} for the legacy rates and \std{Table 19-27} for the HT MCSs.
+\Cref{tab:orx-rates} lists every rate the core decodes and the value it reports on \port{pkt_rate}. For legacy packets the order of the bits explains why the codes look reversed. \std{Table 17-6} lists the RATE bits of L-SIG in order from R1 to R4. The decoder puts R1 in bit 0 of \port{pkt_rate}[3:0]. At 6\,Mb/s the standard therefore shows 1101 and the port reads 1011. For HT packets \port{pkt_rate} is \texttt{\{1, MCS[6:0]\}}. The modulation follows \srcr{demodulate.v}{330}{352} and $N_\mathrm{DBPS}$ follows \srcr{phy_len_calculation.v}{28}{83}. Both agree with \std{Table 17-4} for the legacy rates and \std{Table 19-27} for the HT MCSs.
 
 {\small
 \begin{longtable}{@{}L{0.17}L{0.15}L{0.14}L{0.16}L{0.14}L{0.24}@{}}

@@ -2,7 +2,7 @@
 \section{Register map}
 \label{sec:orx-regs}
 
-The register file is \srcf{openofdm_rx_s_axi.v}, generated from the Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\srcr{openofdm_rx_s_axi.v}{136}{137}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64 KB window the block design assigns.
+Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\srcr{openofdm_rx_s_axi.v}{136}{137}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \srcf{openofdm_rx_s_axi.v}, generated from the Xilinx AXI4-Lite slave template.
 
 Writable registers reset to 0 on \port{s00_axi_aresetn} (\srcr{openofdm_rx_s_axi.v}{296}{321}). Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\srcr{openofdm_rx_s_axi.v}{748}{780}). Unimplemented slots read 0 and ignore writes (\src{openofdm_rx_s_axi.v}{724}).
 

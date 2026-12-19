@@ -2,24 +2,30 @@
 \section{Timing}
 \label{sec:xpu-timing}
 
-Cycle counts are in aclk cycles at 100\,MHz. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \hwfile{ip/xpu/src/tx_control.v} and have not been captured from a simulation. A simulation confirms the cycles of \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). The air-time figures are not to scale.
+Each cycle starts on a rising edge of the 100\,MHz aclk. Registered outputs change at that edge. The cycle-accurate waveforms follow the RTL in \hwfile{ip/xpu/src/tx_control.v}. Simulation independently confirms the timing in \cref{tab:xpu-resp-milestones,tab:xpu-ackrx} (\cref{tab:xpu-simcheck}). Diagrams of events on the air are not to scale.
 
 \subsection{Response to a received frame}
 \label{sec:xpu-timing-resp}
 
-An ACK, CTS, or Block ACK must start on the air SIFS after the end of the last OFDM symbol of the frame it answers. \texttt{xpu} does not see the end of the frame. It starts a wait at an anchor, the FCS strobe of the frame in cycle $F$, which comes later than the end of the frame by the receive latency. That latency grows by one cycle for each bit of $n$, the value of \port{n_bit_in_last_sym}, because \module{openofdm_rx} decodes one bit per cycle (\cref{sec:orx-timing-ack}). \texttt{xpu} cancels the growth with the correction $r$:
+An ACK, CTS, or Block ACK must start on the air one SIFS after the last OFDM symbol of the received frame. \texttt{xpu} cannot observe that boundary. It starts its wait at the FCS strobe in cycle $F$. The receiver decodes one bit per cycle, so each additional bit in the last symbol delays the strobe by one cycle (\cref{sec:orx-timing-ack}). For $n$ = \port{n_bit_in_last_sym}, \texttt{xpu} shortens the wait by $10r$ cycles:
 
 \begin{equation*}
   r = \left\lfloor \frac{25\,n}{256} \right\rfloor \ \text{(0.1\,\textmu s)}, \qquad N = 10\,(W - r) \ \text{cycles}, \qquad t(\text{\sigfmt{start_tx_ack}}) = F + N + 2,
 \end{equation*}
 
-where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{339}, \hwsrc{ip/xpu/src/tx_control.v}{271}, \hwsrcr{ip/xpu/src/tx_control.v}{455}{457}). $25/256$ approximates $1/10$: one 0.1\,\textmu s unit per 10 bits, so about one cycle per bit. The factor 10 is \vdef{COUNT_SCALE}, the number of cycles in 0.1\,\textmu s (\cref{tab:xpu-timebases}). With the driver value $W = 51$, \sigfmt{start_tx_ack} comes 5.12\,\textmu s after $F$ for $n = 1$ and 2.62\,\textmu s for $n = 260$. ACK, CTS, and Block ACK use the same anchor rule, wait, and counter. They differ in the frame that gives the anchor, in the frame that goes out, and in the switches that stop them (\cref{tab:xpu-resp-types}).
+where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{339}, \hwsrc{ip/xpu/src/tx_control.v}{271}, \hwsrcr{ip/xpu/src/tx_control.v}{455}{457}). The factor 10 is \vdef{COUNT_SCALE}, the number of cycles in 0.1\,\textmu s (\cref{tab:xpu-timebases}). Since $25/256$ approximates $1/10$, the correction averages about one cycle per bit. The wait changes in steps of 10 cycles.
 
-\paragraph{Anchor:} $F$ is the cycle in which \port*{fcs_in_strobe} of the triggering frame comes while the state machine is in \statein{tx_control}{IDLE}. In that cycle the state machine locks $N$ and moves to \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{321}{322}, \hwsrcr{ip/xpu/src/tx_control.v}{330}{331}, \hwsrcr{ip/xpu/src/tx_control.v}{350}{351}). The end of the frame on the air, the header strobe, and the last byte do not start the wait. A strobe that comes in any other state starts nothing, and its frame gets no response. For an ACK, a CTS, or a Block ACK to a BAR, the anchor is the strobe of a frame with a correct FCS. For a Block ACK after an A-MPDU, it is the strobe of the last MPDU, even when that MPDU has a wrong FCS.
+With the driver setting $W = 51$, an HT MCS 7 frame with LENGTH 30 has $n = 2$, so \port{start_tx_ack} rises 5.12\,\textmu s after $F$. At LENGTH 62, $n = 258$ and the delay is 2.62\,\textmu s. ACK, CTS, and Block ACK share this counter. \Cref{tab:xpu-resp-types} lists the triggering frames, responses, and disable bits.
+
+\paragraph{Anchor:} In cycle $F$, \port*{fcs_in_strobe} is high and the state machine is in \statein{tx_control}{IDLE}. In that cycle the state machine locks $N$ and moves to \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{321}{322}, \hwsrcr{ip/xpu/src/tx_control.v}{330}{331}, \hwsrcr{ip/xpu/src/tx_control.v}{350}{351}). The end of the frame on the air, the header strobe, and the last byte do not start the wait. The state machine ignores the strobe in every other state. For an ACK, a CTS, or a Block ACK to a BAR, the anchor is the strobe of a frame with a correct FCS. For a Block ACK after an A-MPDU, it is the strobe of the last MPDU, even when that MPDU has a wrong FCS.
 
 \paragraph{Lock:} \sig{send_ack_wait_top_scale} holds $10\,(W - r)$, which is computed in every cycle from \port{n_bit_in_last_sym} and \reg{18} (\hwsrc{ip/xpu/src/tx_control.v}{271}). The move to \state{PREP_ACK} in cycle $F$ copies it into \sig{send_ack_wait_top_scale_lock}, and that copy is $N$. $N$ therefore uses the values of $n$ and $W$ in cycle $F-1$. A later change of $n$ or a write to \reg{18} does not change a wait that is running.
 
-\paragraph{Counter:} \sig{ack_timeout_count} is a 15-bit counter that counts up (\hwsrc{ip/xpu/src/tx_control.v}{102}). Each \statein{tx_control}{IDLE} cycle clears it to 0 (\hwsrc{ip/xpu/src/tx_control.v}{284}). In each \state{PREP_ACK} cycle it adds 1 while it differs from $N$, and it holds once it equals $N$ (\hwsrc{ip/xpu/src/tx_control.v}{455}). In the cycle in which it equals $N$, the state machine sets \port{start_tx_ack} and moves to the state that serves the response (\hwsrcr{ip/xpu/src/tx_control.v}{456}{457}). \state{SEND_BLK_ACK} serves a Block ACK after an A-MPDU or to a BAR. \state{SEND_DFL_ACK} serves an ACK to a data, management, or PS-Poll frame, or a CTS to an RTS. The next state clears the pulse (\hwsrc{ip/xpu/src/tx_control.v}{464}, \hwsrc{ip/xpu/src/tx_control.v}{479}). The 2 extra cycles in $N + 2$ are cycle $F$, in which the state changes, and the cycle that registers \port{start_tx_ack}. The counter advances in every aclk cycle, with no enable and no 1\,\textmu s tick. If \sig{tx_core_is_ongoing} is high in any \state{PREP_ACK} cycle, the state machine returns to \statein{tx_control}{IDLE} without a response and clears the A-MPDU flags \sig{rx_ht_aggr_flag} and \sig{rx_ht_aggr_last_flag} (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}). The same counter times the ACK reception (\cref{sec:xpu-timing-ackrx}).
+\paragraph{Counter:} The 15-bit up counter \sig{ack_timeout_count} clears on every \statein{tx_control}{IDLE} cycle (\hwsrc{ip/xpu/src/tx_control.v}{102}, \hwsrc{ip/xpu/src/tx_control.v}{284}). In \state{PREP_ACK} it increments on every aclk cycle until it reaches $N$, then holds (\hwsrc{ip/xpu/src/tx_control.v}{455}). There is no enable or 1\,\textmu s tick. At equality, the state machine registers \port{start_tx_ack} and enters the response state (\hwsrcr{ip/xpu/src/tx_control.v}{456}{457}). The two extra cycles in $N+2$ account for entry into \state{PREP_ACK} at $F$ and registration of the start pulse.
+
+\state{SEND_BLK_ACK} handles a Block ACK after an A-MPDU or in reply to a BAR. \state{SEND_DFL_ACK} handles an ACK to a data, management, or PS-Poll frame and a CTS to an RTS. Both states clear the pulse (\hwsrc{ip/xpu/src/tx_control.v}{464}, \hwsrc{ip/xpu/src/tx_control.v}{479}). The same counter times ACK reception (\cref{sec:xpu-timing-ackrx}).
+
+\paragraph{Cancellation:} If \sig{tx_core_is_ongoing} is high in any \state{PREP_ACK} cycle, the state machine returns to \statein{tx_control}{IDLE} without responding. It clears both A-MPDU flags, \sig{rx_ht_aggr_flag} and \sig{rx_ht_aggr_last_flag} (\hwsrcr{ip/xpu/src/tx_control.v}{404}{407}).
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.56}L{0.30}@{}}
@@ -78,16 +84,20 @@ where $W$ is the field of \reg{18} for the band (\hwsrcr{ip/xpu/src/xpu.v}{337}{
 \begin{equation*}
   T_\mathrm{rx} + T_0 + n + 10\,(W - r) + 2 + T_\mathrm{tx} = T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n), \qquad e(n) = n - 10\,r,
 \end{equation*}
-in cycles. $T_0 + n$ is the latency of \module{openofdm_rx} from the end of the frame at \port[orx]{sample_in} to \port[orx]{fcs_out_strobe}, and $T_0$ is the constant of that line, 768 cycles in simulation (\cref{sec:orx-timing-ack}). $e(n)$ is the part of the growth that $r$ does not cancel:
+in cycles. For a non-aggregated frame, the receiver takes $T_0+n$ cycles from the last sample at \port[orx]{sample_in} to \port[orx]{fcs_out_strobe}. With the driver FFT window shift, simulation gives $T_0=768$ (\cref{sec:orx-timing-ack}). The residual delay $e(n)$ has two terms:
 \begin{equation*}
   e(n) = 10 \cdot \mathrm{frac}\!\left(\frac{25\,n}{256}\right) + \frac{6\,n}{256},
 \end{equation*}
-where frac is the fractional part. The first term is a sawtooth from 0 to less than 10, because $r$ rises in steps of 10 cycles while the latency rises by one cycle per bit. The second term grows to 6 cycles at $n = 256$, because $25/256$ is 2.3\,\% less than $1/10$ and $r$ falls behind $n/10$. For $n$ = 1 to 260, $e(n)$ therefore runs from 1 to 10 cycles for small $n$ and from 6 to 15 cycles near $n = 260$. The response start on the air varies by up to 0.14\,\textmu s with the number of bits in the last symbol. A Block ACK after an A-MPDU can start up to 0.24\,\textmu s earlier still, because the strobe of the last MPDU comes up to 24 cycles earlier than $T_0 + n$ (\cref{sec:orx-timing-ack}). If the driver value $W = 51$ meets the calibration target exactly, $T_\mathrm{rx} + T_\mathrm{tx} + e(n)$ is $1600 - 768 - 512 = 320$ cycles, 3.2\,\textmu s. $T_\mathrm{rx}$ is not established from the code. $T_\mathrm{tx}$ begins with 2 cycles. \module{tx_intf} registers \port{start_tx_ack} once into \port[otx]{phy_tx_start}, and \module{openofdm_tx} puts the first L-STF sample on its outputs in the cycle after the edge that samples it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}, \cref{sec:otx-start}). A simulation of \module{openofdm_tx} with the FIFO of \module{tx_intf} confirms both cycles. \todo{Latency $T_\mathrm{rx}$ from the antenna to \port[orx]{sample_in} (AD9361 receive path and \module{rx_intf}), and the rest of $T_\mathrm{tx}$, from the first L-STF sample at the output of \module{openofdm_tx}, 2 cycles after \port{start_tx_ack}, to the antenna. In \module{rx_intf}, a sample reaches \port[orx]{sample_in} 35 to 45\,ns after the \port[rxi]{adc_clk} edge that captures it (\cref{tab:rxi-cdcsim}). In \module{tx_intf}, the first L-STF sample reaches \port[txi]{dac_data} 10 to 14 cycles later, with the first-word latency of the XPM FIFO included (\cref{sec:txi-samples}). The rest is the AD9361 receive and transmit paths. Measure the AD9361 paths with a board, or measure the total on the air (\cref{sec:xpu-ackmeasure}).}
+where frac denotes the fractional part. Rounding down adds less than 10 cycles. The approximation $25/256$ falls 2.3\,\% short of $1/10$, adding another $6n/256$ cycles.
+
+\paragraph{Range of the correction:} The receiver divides $22+8\cdot\mathrm{LENGTH}$ by $N_\mathrm{DBPS}$ and reports the remainder, with a zero remainder reported as $N_\mathrm{DBPS}$ (\cref{tab:orx-ack-contract,sec:orx-stage-phylen}). Every supported divisor is even. At MCS 7 the divisor is 260, so $n$ is 2 modulo 4 and reaches at most 258. Across all supported rates, $e(n)$ ranges from 2 to 14 cycles. This term changes the response time by at most 0.12\,\textmu s at 100\,MHz. In an A-MPDU, padding after the last MPDU can advance its FCS strobe and the Block ACK by up to 24 more cycles, or 0.24\,\textmu s (\cref{sec:orx-ampdu-ack}).
+
+\paragraph{Path delays:} If $W=51$ meets the target exactly, $T_\mathrm{rx}+T_\mathrm{tx}+e(n)=1600-768-512=320$ cycles, or 3.2\,\textmu s. The first two cycles of $T_\mathrm{tx}$ are known. \module{tx_intf} registers \port{start_tx_ack} once into \port[otx]{phy_tx_start}, and \module{openofdm_tx} puts the first L-STF sample on its outputs in the cycle after the edge that samples it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{729}, \cref{sec:otx-start}). A simulation of \module{openofdm_tx} with the FIFO of \module{tx_intf} confirms both cycles. \todo{How much of the response delay comes from the AD9361 receive and transmit paths? On receive, the sample reaches \port[orx]{sample_in} 35 to 45\,ns after the \port[rxi]{adc_clk} capture edge (\cref{tab:rxi-cdcsim}). On transmit, the first L-STF sample leaves \module{openofdm_tx} 2 cycles after \port{start_tx_ack} and reaches \port[txi]{dac_data} 10 to 14 cycles later, including FIFO latency (\cref{sec:txi-samples}). A board measurement of the AD9361 paths or an over-the-air measurement of the total delay would establish the remaining contribution (\cref{sec:xpu-ackmeasure}).}
 
 \begin{figure}[H]
   \centering
   \input{figures/xpu/sifs}
-  \caption[SIFS from the end of a frame to the start of its response]{SIFS from the end of a received frame on the air to the start of its response on the air, not to scale. $W$ is the only setting. $r$ cancels the growth of the receiver latency with $n$.}
+  \caption[SIFS from the end of a frame to the start of its response]{SIFS from the end of a received frame on the air to the start of its response on the air, not to scale. $W$ is the only setting. The correction $r$ reduces the variation with $n$.}
   \label{fig:xpu-sifs}
 \end{figure}
 
@@ -104,7 +114,7 @@ where frac is the fractional part. The first term is a sawtooth from 0 to less t
   Limit & Reason \\
   \midrule
   \endhead
-  $W \ge 25$ & $W - r$ must not be negative for any frame. $r$ reaches 25 for $n = 260$, a full last symbol at HT MCS 7. Below that, $10\,(W - r)$ wraps in the 15-bit counter and the response comes $2^{15} - 10\,(r - W)$ cycles late, more than 300\,\textmu s (\hwsrc{ip/xpu/src/tx_control.v}{271}). \\
+  $W \ge 25$ & $W - r$ must not be negative for any frame. At HT MCS 7, $n = 258$ gives $r = 25$. When $W < r$, $10\,(W - r)$ wraps in the 15-bit counter and the response comes $2^{15} - 10\,(r - W)$ cycles late, more than 300\,\textmu s (\hwsrc{ip/xpu/src/tx_control.v}{271}). \\
   $W \ge 32$ & The Block ACK bitmap is copied one bit per cycle during the wait, 64 bits (\hwsrcr{ip/xpu/src/tx_control.v}{426}{437}). $N$ must be at least 63, so $W - r \ge 7$. The copy runs only in \state{PREP_ACK} (\hwsrcr{ip/xpu/src/tx_control.v}{436}{437}). With a shorter wait the upper bitmap bits are never copied and go out with stale values from the previous response or transmit result. An ACK or CTS alone needs only $W \ge 25$, but one $W$ per band serves ACK, CTS, and Block ACK. \\*
   $W$ fits SIFS & $T_\mathrm{rx} + T_0 + 10\,W + 2 + T_\mathrm{tx} + e(n) = 16$\,\textmu s. This equality is the calibration target. \\
   \bottomrule
@@ -116,7 +126,7 @@ where frac is the fractional part. The first term is a sawtooth from 0 to less t
 \subsection{Calibration of the response delay}
 \label{sec:xpu-ackmeasure}
 
-The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-sifs}). It holds only while they stay the same. A change in \module{openofdm_rx}, \module{rx_intf}, \module{tx_intf}, \module{openofdm_tx}, the AD9361 setup, or the clock needs a new value. \Cref{tab:orx-ack-changes} lists the receiver changes. The openwifi application note \drvfile[doc/app_notes/]{iq_ack_timing.md} measures the gap on the air with the IQ capture of \module{side_ch} (\cref{sec:sch-stage-iqcap}), and the openwifi wiki summarizes it (\wiki{Research-Features\#ack-timing-measurement}{ACK timing measurement}).
+The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-sifs}). It holds only while they stay the same. A change in \module{openofdm_rx}, \module{rx_intf}, \module{tx_intf}, \module{openofdm_tx}, the AD9361 setup, or the clock needs a new value. \Cref{tab:orx-ack-changes} lists the receiver changes. The openwifi application note \drvfile[doc/app_notes/]{iq_ack_timing.md} measures the gap on the air with the IQ capture of \module{side_ch} (\cref{sec:sch-stage-iqcap}), and the openwifi wiki summarizes it (\wiki[ack-timing-measurement]{Research-Features}{ACK timing measurement}).
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.76}@{}}
@@ -142,7 +152,7 @@ The driver value of $W$ includes the latencies outside this core (\cref{fig:xpu-
 \subsection{Waiting for an ACK}
 \label{sec:xpu-timing-ackrx}
 
-After a transmitted frame that needs an ACK, two timeouts apply, both counted in aclk cycles.
+After a transmission that needs an ACK, \module{tx_control} first waits for a valid header, then for the response. Both timeouts use the same aclk counter. In \cref{tab:xpu-ackrx}, $R$ denotes \reg{16} for band 1 (2.4\,GHz) and \reg{17} otherwise (\hwsrcr{ip/xpu/src/xpu.v}{341}{343}).
 
 {\small
 \begin{longtable}{@{}L{0.26}L{0.48}L{0.26}@{}}
@@ -157,16 +167,18 @@ After a transmitted frame that needs an ACK, two timeouts apply, both counted in
   \endhead
   End of the transmitted frame & \port{phy_tx_done} in \statein{tx_control}{IDLE}: to \state{RECV_ACK_WAIT_TX_BB_DONE}, where the retry bit is set. & \hwsrcr{ip/xpu/src/tx_control.v}{356}{365} \\
   End of its IQ & \sig{pulse_tx_bb_end}: to \state{RECV_ACK_WAIT_SIG_VALID}, counter starts at 0. & \hwsrc{ip/xpu/src/tx_control.v}{524} \\
-  Header of the ACK & A valid header with \port{pkt_len} 14 or 32 before the counter reaches $10 \cdot$\regf{16}{30:16}, 5650 cycles (56.5\,\textmu s) with the driver value. & \hwsrc{ip/xpu/src/tx_control.v}{544}, \hwsrc{ip/xpu/src/tx_control.v}{556} \\
-  FCS of the ACK & An ACK addressed to this station before the counter, restarted at the header, reaches $24\,\text{\textmu s} + 0.1\,\text{\textmu s} \cdot$\regf{16}{14:0}, 2530 cycles with the driver value. A Block ACK has $48\,\text{\textmu s}$ in place of 24. & \hwsrcr{ip/xpu/src/tx_control.v}{552}{555}, \hwsrc{ip/xpu/src/tx_control.v}{597} \\*
+  Header of the ACK & A valid header with \port{pkt_len} 14 or 32 before the counter reaches $10 \cdot R[30{:}16]$, 5650 cycles (56.5\,\textmu s) with the driver value. & \hwsrc{ip/xpu/src/tx_control.v}{544}, \hwsrc{ip/xpu/src/tx_control.v}{556} \\
+  FCS of the ACK & An ACK addressed to this station before the counter, restarted at the header, reaches $24\,\text{\textmu s} + 0.1\,\text{\textmu s} \cdot R[14{:}0]$, 2530 cycles with the driver value. A Block ACK has $48\,\text{\textmu s}$ in place of 24. & \hwsrcr{ip/xpu/src/tx_control.v}{552}{555}, \hwsrc{ip/xpu/src/tx_control.v}{597} \\*
   Timeout & To \statein{tx_control}{IDLE}, a retry through the backoff or the end of the frame. & \hwsrcr{ip/xpu/src/tx_control.v}{556}{573} \\
   \bottomrule
 \end{longtable}
 }
 
-The header timeout runs from the end of the baseband IQ of the transmitted frame, before the frame has left the transmit path. It must cover the rest of the transmit latency, the SIFS of the peer, 16\,\textmu s, the preamble and L-SIG of the ACK, 20\,\textmu s, and the receive latency until the header strobe. An ACK comes at 6\,Mb/s in practice. For that rate, \module{openofdm_rx} gives the header strobe only after the HT detection on the first data symbol, one more symbol of 4\,\textmu s (\cref{tab:orx-hdr-variants}). 40\,\textmu s of the 56.5\,\textmu s are air time, so 16.5\,\textmu s remain for the latencies and the margin. For comparison, the AckTimeout of \std{10.3.2.11} is aSIFSTime + aSlotTime + aRxPHYStartDelay, 45\,\textmu s with the OFDM values of \std{Table 17-24}. It ends when the PHY detects the start of the response, not at its header.
+The header timeout runs from the end of the baseband IQ of the transmitted frame, before the frame has left the transmit path. It must cover the rest of the transmit latency, the SIFS of the peer, 16\,\textmu s, the preamble and L-SIG of the ACK, 20\,\textmu s, and the receive latency until the header strobe. For a 6\,Mb/s ACK, \module{openofdm_rx} gives the header strobe only after the HT detection on the first data symbol, one more symbol of 4\,\textmu s (\cref{tab:orx-hdr-variants}). 40\,\textmu s of the 56.5\,\textmu s are air time, so 16.5\,\textmu s remain for the latencies and the margin. For comparison, the AckTimeout of \std{10.3.2.11} is aSIFSTime + aSlotTime + aRxPHYStartDelay, 45\,\textmu s with the OFDM values of \std{Table 17-24}. It ends when the PHY detects the start of the response, not at its header.
 
-The FCS timeout runs from the header strobe. The 24\,\textmu s are the six data symbols of a 14-byte frame at 6\,Mb/s (\hwsrc{ip/xpu/src/tx_control.v}{553}), and the header strobe already comes during the first of them. The driver adds 1.3\,\textmu s to this base timeout in both bands (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}). \todo{The margin left by the two ACK timeouts with the driver values. It depends on $T_\mathrm{tx}$, $T_\mathrm{rx}$, and the latency of \module{openofdm_rx} from the end of a 6\,Mb/s symbol to its header strobe and to its FCS strobe. Measure the time from \sig{pulse_tx_bb_end} to the header strobe of the ACK and from that strobe to its FCS strobe with an ILA on a board, during traffic with a peer.}
+The FCS timeout starts at the header strobe. For a 14-byte ACK, \module{tx_control} allows 24\,\textmu s, the duration of six data symbols at 6\,Mb/s (\hwsrc{ip/xpu/src/tx_control.v}{553}). The driver adds 1.3\,\textmu s in both bands (\drvsrcr[driver/xpu/]{xpu.c}{393}{394}).
+
+In the receiver simulation of \file{ag_6M_len14}, the header strobe follows the last sample of the first data symbol by 502 cycles. The FCS strobe follows the header strobe by 2280 cycles (\cref{tab:orx-simruns}). This leaves 250 cycles (2.50\,\textmu s) before the driver limit for this test vector. \todo{How much margin do the header and FCS timeouts leave during traffic with a peer? The 14-byte receiver test vector leaves 250 cycles for the FCS timeout (\cref{tab:orx-simruns,tab:xpu-simcheck}). That vector has the length of an ACK but is not an ACK frame (\cref{sec:orx-simruns}). An ILA capture of an ACK on a board would give both intervals, from \sig{pulse_tx_bb_end} to the header strobe and from there to the FCS strobe. Only the first interval includes the radio paths and the peer response delay.}
 
 \subsection{Transmit and receive switching}
 \label{sec:xpu-timing-txrf}
@@ -263,7 +275,7 @@ Sources: \hwsrcr{ip/xpu/src/xpu.v}{331}{335}, \hwsrcr{ip/xpu/src/csma_ca.v}{143}
   Block ACK bitmap & The $N + 1$ cycles of \state{PREP_ACK}, at least 261 with $W = 51$. & 64 cycles. & 197 cycles. \\
   $n$ before the FCS & Until $F-1$. & \module{openofdm_rx} has it at most $N_\mathrm{SYM} + 1$ cycles after it checks the signal field (\cref{sec:orx-stage-phylen}). & Almost the whole data field. \\
   ACK header & 56.5\,\textmu s from the end of the transmitted IQ. & 40\,\textmu s of air time plus the latencies. & Open question, \cref{sec:xpu-timing-ackrx}. \\
-  ACK FCS & 25.3\,\textmu s from the header strobe of the ACK. & About 20\,\textmu s of air time plus the latency difference. & Open question, \cref{sec:xpu-timing-ackrx}. \\*
+  ACK FCS & 25.3\,\textmu s from the header strobe of the ACK. & 22.8\,\textmu s in the 14-byte receiver test. & 2.5\,\textmu s in that test. Board margin unknown (\cref{sec:xpu-timing-ackrx}). \\*
   Level per sample & 5 cycles per sample. & 4 cycles in \module{iq_rssi_to_db}. & 1 cycle. \\
   \bottomrule
 \end{longtable}

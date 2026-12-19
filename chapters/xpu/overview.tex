@@ -2,9 +2,9 @@
 \section{Overview}
 \label{sec:xpu-overview}
 
-\texttt{xpu} is the low MAC of openwifi. It does the work that must happen within microseconds of an event on the air, which the Linux driver and \texttt{mac80211} cannot do in time. The core measures the received signal level, parses the MAC header of each received frame, and decides which frames reach the processor. To share the channel, it decides when the channel is idle and runs the 802.11 DCF backoff. \texttt{xpu} answers received frames with ACK, CTS, or Block ACK a fixed time after their FCS. For its own frames, it waits for the ACK and starts retransmissions. The core also keeps the 64-bit TSF timer.
+\sigfmt{xpu} handles MAC operations that must finish within microseconds, before the Linux driver or \texttt{mac80211} can respond. On receive, it measures signal level, parses the MAC header, and decides whether to pass the frame to the processor. It times an ACK, CTS, or Block ACK from the received FCS. On transmit, it checks whether the channel is idle, runs the 802.11 DCF backoff, waits for an ACK when required, and initiates retries. The core also maintains the 64-bit TSF timer.
 
-The core works on the outputs of \module{openofdm_rx}, on the IQ samples and AGC gain from \module{rx_intf}, and on status signals of the transmit path (\module{tx_intf} and \module{openofdm_tx}). It does not touch the decoded bytes on their way to the processor and only tells \module{rx_intf} whether to drop a frame. The driver configures the core through 27 writable AXI4-Lite registers, and five more are read-only (\cref{sec:xpu-regs}).
+The core monitors the outputs of \module{openofdm_rx}, IQ samples and AGC gain from \module{rx_intf}, and transmit status from \module{tx_intf} and \module{openofdm_tx}. Decoded bytes go directly to \module{rx_intf}, and \texttt{xpu} tells that core whether to drop the frame. The driver has access to 27 writable and five read-only AXI4-Lite registers (\cref{sec:xpu-regs}).
 
 \subsection{Functions}
 \label{sec:xpu-modes}
@@ -26,7 +26,7 @@ The core works on the outputs of \module{openofdm_rx}, on the IQ samples and AGC
 
 \begin{itemize}
   \item \textbf{Fixed response rate:} ACK, CTS, and Block ACK go out at the rate in \regf{26}{19:16}, which the driver sets to 6\,Mb/s, whatever the rate of the frame they answer (\hwsrc{ip/xpu/src/tx_control.v}{259}, \drvsrc[driver/xpu/]{xpu.c}{330}). The Duration field of a CTS or a fragment ACK subtracts the air time of a 14-byte frame at 6\,Mb/s, 44\,\textmu s, in every case (\hwsrc{ip/xpu/src/tx_control.v}{262}).
-  \item \textbf{No AIFS:} \sig{aifs} is tied to 0 and not connected (\hwsrc{ip/xpu/src/xpu.v}{384}). Every queue waits DIFS, which is SIFS plus two slots (\hwsrcr{ip/xpu/src/csma_ca.v}{143}{144}). Only the contention window differs per queue.
+  \item \textbf{No AIFS:} All queues share the same DIFS and EIFS rules (\cref{sec:xpu-stage-backoff}). When enabled, DIFS is SIFS plus two slots (\hwsrcr{ip/xpu/src/csma_ca.v}{143}{144}). The contention window can differ by queue.
   \item \textbf{One response delay per band:} The SIFS wait is one register value per band, corrected by a fixed model of the receiver decoding time (\cref{sec:xpu-timing-resp}). A receiver change that alters the decoding time needs a recalibration.
   \item \textbf{Two bands only:} Only band code 1 (2.4\,GHz) selects the 2.4\,GHz values of slot time, SIFS, and the ACK timeouts. Every other code of \regf{4}{19:16} uses the 5\,GHz values (\hwsrcr{ip/xpu/src/xpu.v}{333}{343}).
   \item \textbf{One address:} One MAC address (\reg{30}, \reg{31}) and one BSSID (\reg{28}, \reg{29}).

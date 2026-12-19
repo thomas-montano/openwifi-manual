@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:orx-timing}
 
-Cycle counts are in aclk cycles. Registered outputs are drawn changing at the rising edge that updates them. The cycle-accurate figures follow the register assignments in \srcf{dot11.v} and have not been captured from a simulation. The packet-level figures show event order and are not to scale.
+Each cycle starts on a rising edge of aclk. Registered outputs change at that edge. The cycle-accurate waveforms are derived from the register assignments in \srcf{dot11.v}, not captured from a simulation. The packet diagrams show event order and are not to scale.
 
 \subsection{Normal packet}
 \label{sec:orx-timing-normal}
@@ -161,7 +161,7 @@ Let $B$ be the cycle of the last byte of the PSDU, or of the MPDU in an A-MPDU, 
 }
 
 \leadin[18]
-End to end, \port*{fcs_out_strobe} comes $T_0 + n$ cycles after the strobe of the last sample of the frame, with $T_0 = 768$ and $n$ from \port{n_bit_in_last_sym} (\cref{sec:orx-timing-ack}). The last byte on \port{byte_out} comes 2 cycles earlier. \Cref{tab:orx-lastsym} follows the last symbol through the stages. Its cycles are the same in the runs of \cref{sec:orx-simruns} for HT MCS 0 and 7 and for 6\,Mb/s, with $n$ = 4, 6, 42, and 134:
+For the non-aggregated test frames at FFT window shift 4, \port*{fcs_out_strobe} rises $T_0 + n$ cycles after the strobe of the last sample of the frame, with $T_0 = 768$ and $n$ from \port{n_bit_in_last_sym} (\cref{sec:orx-timing-ack}). The last byte on \port{byte_out} comes 2 cycles earlier. \Cref{tab:orx-lastsym} follows the last symbol through the stages. Its cycles are the same in the runs of \cref{sec:orx-simruns} for HT MCS 0 and 7 and for 6\,Mb/s, with $n$ = 4, 6, 42, and 134:
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.62}L{0.18}@{}}
@@ -233,7 +233,7 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   Guarantee & Relied on by & Breaks when \\
   \midrule
   \endhead
-  \port*{fcs_out_strobe} comes $T_0 + n$ cycles after the last sample of the frame at \port{sample_in}: a fixed $T_0$ plus one cycle per bit of \port{n_bit_in_last_sym}. & The wait of \module{xpu}, $10\,(W - r) + 2$ cycles with $r \approx n/10$ (\hwsrcr{ip/xpu/src/xpu.v}{337}{338}). & Cycles are added or removed anywhere from \port{sample_in} to \port{fcs_out_strobe}, or the decoder no longer produces one bit per cycle. \\
+  For a non-aggregated frame, \port*{fcs_out_strobe} rises $T_0+n$ cycles after the last sample at \port{sample_in}. For an A-MPDU, pad bytes after the last MPDU can bring its \port{fcs_out_strobe} up to 24 cycles earlier (\cref{sec:orx-ampdu-ack}). & The wait of \module{xpu}, $10\,(W - r) + 2$ cycles with $r \approx n/10$ (\hwsrcr{ip/xpu/src/xpu.v}{337}{338}). & Cycles are added or removed anywhere from \port{sample_in} to \port{fcs_out_strobe}, or the decoder no longer produces one bit per cycle. \\
   \port*{n_bit_in_last_sym} is the number of bits of the last symbol, counting SERVICE, PSDU, and tail: the remainder of $22 + 8\cdot\mathrm{LENGTH}$ divided by $N_\mathrm{DBPS}$, or $N_\mathrm{DBPS}$ when the remainder is 0 (\srcr{phy_len_calculation.v}{94}{112}). & The correction $r$. & \sig{num_bits_to_decode} or the $N_\mathrm{DBPS}$ table of stage 16 changes. \\
   \port*{n_bit_in_last_sym} has its final value in the cycle before \port{fcs_out_strobe}. & \module{xpu} registers the wait one cycle before it locks it (\hwsrc{ip/xpu/src/tx_control.v}{271}). & Stage 16 takes longer than the data field. It needs $N_\mathrm{SYM} + 1$ cycles. \\
   \port*{fcs_ok}, \port*{ht_aggr}, and \port*{ht_aggr_last} are valid in the cycle of \port{fcs_out_strobe}. & The choice between no response, ACK, and Block ACK (\hwsrcr{ip/xpu/src/tx_control.v}{309}{353}). & The flags change timing relative to the strobe. \\
@@ -243,13 +243,15 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
 \end{longtable}
 }
 
-\paragraph{Why the latency grows with $n$:} The decoder handles the last symbol one bit per cycle. The deinterleaver starts its output once the whole symbol is written (stage 10), and from then on each decoder input pair and each decoded bit takes one cycle (stage 11). After the last data pair, \module{ofdm_decoder} feeds one flush pair per cycle (\srcr{ofdm_decoder.v}{279}{283}), so the 189-cycle delay of the Viterbi core stays the same. The last data byte, and \port*{fcs_out_strobe} two cycles after it, therefore come one cycle later for each bit of the PSDU in the last symbol. $n$ also counts the 6 tail bits after the PSDU, which do not delay the strobe. They shift the line by 6 cycles for every frame and leave its slope unchanged, so the latency is $T_0 + n$ with one fixed $T_0$. The pad bits after the tail are not counted and cost nothing. $T_0$ is the constant of this line. Because $n$ is never 0, no frame has the latency $T_0$.
+\paragraph{Why the latency grows with $n$:} Each additional PSDU bit in the last symbol delays the last byte by one cycle. \port*{fcs_out_strobe} follows that byte by two cycles. The deinterleaver waits for a complete symbol (stage 10), then supplies one decoder input pair per cycle (stage 11). Each pair yields one decoded bit. After the last data pair, \module{ofdm_decoder} supplies one flush pair per cycle (\srcr{ofdm_decoder.v}{279}{283}), keeping the Viterbi latency at 189 cycles.
+
+The count $n$ includes the 6 tail bits. They do not delay the strobe, so the constant $T_0$ in $T_0+n$ accounts for that fixed offset. Pad bits after the tail contribute neither to $n$ nor to the delay. Since $n$ is always positive, no frame has latency $T_0$.
 
 \paragraph{Last symbol without PSDU bits:} When $n \le 6$, the last symbol holds only tail bits, and the PSDU ends in the symbol before it. At 6\,Mb/s, $n$ is 6, 14, or 22, and $n = 6$ for every frame whose LENGTH leaves a remainder of 1 when divided by 3, such as 13. The last PSDU bits then enter the Viterbi core one symbol before the last tail bits and the flush pairs (\srcr{ofdm_decoder.v}{274}{283}). The latency is still $T_0 + n$: 774 cycles for a 6\,Mb/s frame with LENGTH 1537 and $n = 6$, and 772 cycles for HT MCS 0 frames with LENGTH 14 and $n = 4$, with long and short GI (\cref{tab:orx-simruns}). The Viterbi core therefore gives out the last PSDU bits only after further input pairs, here the tail and flush pairs at one per cycle, and \module{xpu} needs no other rule for these frames.
 
 \paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port*{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. In simulation, $T_0$ is 768 cycles with the driver value 4, and 5 cycles less for each step above it: 758 with 6 and 753 with 7 (\cref{sec:orx-simruns}). \Cref{tab:orx-lastsym} splits it into the stages.
 
-\paragraph{A-MPDU:} \module{xpu} sends the Block ACK of an A-MPDU after the FCS strobe of the MPDU with \port{ht_aggr_last}, also when that FCS is wrong (\cref{tab:xpu-resp-types}), while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port*{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port*{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
+\paragraph{A-MPDU:}\phantomsection\label{sec:orx-ampdu-ack} \module{xpu} sends the Block ACK of an A-MPDU after the FCS strobe of the MPDU with \port{ht_aggr_last}, also when that FCS is wrong (\cref{tab:xpu-resp-types}), while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port*{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port*{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
 
 {\small
 \begin{longtable}{@{}L{0.34}L{0.30}L{0.36}@{}}

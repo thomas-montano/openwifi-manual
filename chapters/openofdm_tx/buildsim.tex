@@ -209,4 +209,4 @@ The output line counts come from running the unchanged testbench and core in Ica
 \end{longtable}
 }
 
-\todo{Simulation of \sigfmt{openofdm_tx} with the XPM FIFO model of Vivado in place of the behavioral model, to confirm the underrun limit of 102 symbols and which packets lose their last sample. The XPM model alone has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:txi-xpm-cycles}), but the testbench has not run with it. Run the top-level testbench described above in XSim with \module{tx_iq_intf}, and measure on a board with an IQ capture of a long MCS 7 packet with short GI.}
+\todo{Does the behavioral limit of 102 data symbols hold with the Vivado XPM FIFO, and which packets lose the last sample? The XPM model alone has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:txi-xpm-cycles}). The integrated test needs the top-level stimulus of \cref{sec:otx-tb} with \module[txi]{tx_iq_intf} in XSim and an IQ capture of a long MCS 7 packet with short GI on a board.}

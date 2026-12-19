@@ -2,9 +2,11 @@
 \section{Overview}
 \label{sec:txi-overview}
 
-\sigfmt{tx_intf} connects the transmit DMA of the processor and the frame settings of the driver to \module{openofdm_tx}, \module{xpu}, and the AD9361 DAC interface. On the frame path it receives each frame from AXI DMA into one of four queue FIFOs and stores the settings of registers 4, 8, and 17 with it. When \module{xpu} allows a queue to send, it aggregates A-MPDUs, builds the L-SIG and HT-SIG words, writes the frame into a 1024-word frame buffer, and starts \module{openofdm_tx} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{303}{666}). On the sample path it scales the samples of \module{openofdm_tx} into a 512-sample FIFO that holds the transmitter back, and hands one sample every 50\,ns to the DAC clock domain, where a zero follows each sample (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrcr{ip/tx_intf/src/dac_intf.v}{60}{99}). A status FIFO returns the result of each frame from \module{xpu} to the driver, and an interrupt signals it (\cref{sec:txi-stage-status}).
+\sigfmt{tx_intf} queues frames from AXI DMA, feeds \module{openofdm_tx}, and delivers IQ samples to the AD9361 DAC interface. Each frame enters one of four queue FIFOs with the settings from registers 4, 8, and 17. When \module{xpu} grants a queue access to the channel, the frame controller assembles an A-MPDU if requested, builds the L-SIG and HT-SIG words, writes the 1024-word frame buffer, and starts \module{openofdm_tx} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{303}{666}).
 
-\module{xpu} decides when a frame may start and sends responses and retransmissions through the frame buffer. \sigfmt{tx_intf} never retries a frame by itself.
+The sample path scales the output of \module{openofdm_tx} and buffers it in a FIFO with a write depth of 512 samples. The FIFO level controls when the transmitter pauses. One sample crosses into the DAC clock domain every 50\,ns. A zero follows each sample (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrcr{ip/tx_intf/src/dac_intf.v}{60}{99}). An interrupt tells the driver when a frame result from \module{xpu} is available in the status FIFO (\cref{sec:txi-stage-status}).
+
+\module{xpu} controls when each transmission starts. It sends responses and retries through the same frame buffer. \sigfmt{tx_intf} initiates no retries on its own.
 
 \subsection{Functions and modes}
 \label{sec:txi-modes}

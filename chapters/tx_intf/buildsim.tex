@@ -183,7 +183,15 @@ cd boards/zed_fmcs2
 
 The repository has no testbench or unit test for \sigfmt{tx_intf}. The standalone project's simulation top is \module{tx_intf} itself, with no stimulus (\hwsrc{ip/tx_intf/tx_intf.tcl}{305}).
 
-\paragraph{Frame, sample, and status checks:} A testbench of the manual simulates the unchanged sources of \sigfmt{tx_intf} and \sigfmt{openofdm_tx} at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12, connected as in the board designs. It applies the register writes of \sigfmt{hw_init} twice, as at probe and start, and the register writes and DMA transfer of \sigfmt{openwifi_tx} for each frame (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}, \drvsrcr{sdr.c}{1382}{1456}). The XPM macros are behavioral models. A model of \module{xpu} drives the slices, a backoff of 300 cycles after \port{high_trigger}, the end of each frame, responses, and retransmissions. \port{tx_bb_is_ongoing} comes from \module{tx_on_detection} of \module{xpu} itself, with its empty parameter list removed for Icarus Verilog. aclk runs at 100\,MHz and \port{dac_clk} at 40\,MHz, with nine phases between them. The FIFO model makes a word visible right after its write edge. A second run with 2 cycles of first-word latency and 1 cycle of count latency gives the same frames and samples, with the FIFO-dependent milestones later by that latency. A build with 8192-word queue FIFOs gives the same results. Header words are compared with a reference written from the standard, frame-buffer words with the DMA words of their queue, FIFO writes with the transfers of \module{openofdm_tx}, and DAC samples with the FIFO reads.
+\paragraph{Empty status after reset:} In XSim, the routed functional netlists of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2} both return 0xFFFFFFFF for \reg{22} with no completed frame. The test starts an AXI read $2^k$ cycles after reset release for each integer $k$ from 0 to 10. The status FIFO leaves reset when \port{s00_axis_aresetn} is high and \regf{0}{7} is clear (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}). The \texttt{zcu102\_fmcs2} netlist exposes a replica of the peripheral reset as a separate input. Leaving it open makes the FIFO reset unknown and gives a read of 0. Driving both inputs together gives the empty value at every tested delay.
+
+\paragraph{Frame, sample, and status checks:} The Icarus Verilog 12 testbench connects the unchanged \sigfmt{tx_intf} and \sigfmt{openofdm_tx} sources at openwifi-hw \texttt{\HwCommitShort} as in the board designs. It applies the register writes of \sigfmt{hw_init} twice, as at probe and start, and the register writes and DMA transfer of \sigfmt{openwifi_tx} for each frame (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}, \drvsrcr{sdr.c}{1382}{1456}).
+
+Behavioral models replace the XPM macros. A model of \module{xpu} drives the slices, a backoff of 300 cycles after \port{high_trigger}, the end of each frame, responses, and retransmissions. \port{tx_bb_is_ongoing} comes from \module{tx_on_detection} of \module{xpu} itself, with its empty parameter list removed for Icarus Verilog. aclk runs at 100\,MHz and \port{dac_clk} at 40\,MHz, with nine phases between them.
+
+In the first run a FIFO word is visible immediately after the write edge. A second run with 2 cycles of first-word latency and 1 cycle of count latency gives the same frames and samples, with the FIFO-dependent milestones later by that latency. A build with 8192-word queue FIFOs gives the same results.
+
+The testbench compares header words with an independent reference based on the standard, frame-buffer words with the DMA words of their queue, FIFO writes with the transfers of \module{openofdm_tx}, and DAC samples with the FIFO reads.
 
 \Needspace{40\baselineskip}% keep the result table together
 {\small
@@ -208,7 +216,7 @@ The repository has no testbench or unit test for \sigfmt{tx_intf}. The standalon
   Queue 0 during a retransmission & \port{quit_retrans}, \state{WAIT_TX_COMP} for 5 cycles, the frame of queue 0, then the frame of queue 1. \\
   FCS strobes, slice lost & No start in a strobe cycle or the 2 after. A lost slice pulses \port{reset_backoff}, and the frame starts after the slice returns. \\
   Interrupt & Sources 0 to 4 as in \cref{reg:txi-14}, the start source 6 cycles long. \regf{14}{17} silences, \regf{14}{8} unmasks during \port{ack_tx_flag}. \\
-  Status & Entries as in \cref{tab:txi-status}. Empty FIFOs read 0xFFFFFFFF and 0. A second read of register 22 shifts registers 23 to 25 by one entry. \\
+  Status & Entries as in \cref{tab:txi-status}. Empty FIFOs read 0xFFFFFFFF and 0. A second read of register 22 leaves the other three FIFOs one entry behind. \\
   Antennas & \reg{16} at 1, 2, 19, and 0x20: antenna 0, antenna 1, both with antenna 1 one sample late, and both equal. \\
   Fuzzer & Tap delays 2 and 3 samples, gains over 128, rotation by $j$. \\
   Arbitrary IQ & Two batches written through \reg{1} reach the DAC in order after each rising edge of \regf{7}{1}. \\
@@ -221,10 +229,10 @@ The repository has no testbench or unit test for \sigfmt{tx_intf}. The standalon
 \end{longtable}
 }
 
-The testbench, its models, and its event logs are not part of the repository. \todo{Simulation of \sigfmt{tx_intf} with the XPM simulation models of Vivado in place of the behavioral models, to confirm the FIFO-dependent milestones of \cref{sec:txi-timing}, the peak of the IQ FIFO, and which frames lose their last sample. The XPM model alone has the first-word latency of 2 cycles and the count latency of 1 cycle of the second run (\cref{tab:txi-xpm-cycles}), so that run predicts the results, but the testbench has not run with the XPM models. Run the same stimulus in XSim with Vivado 2022.2.}
+The testbench, its models, and its event logs are not part of the repository. \todo{With Vivado XPM FIFOs, when do the events in \cref{sec:txi-timing} occur, how many samples accumulate in the IQ FIFO, and which frames lose their final sample? The second behavioral run predicts the answers, because its first-word latency of 2 cycles and count latency of 1 cycle match the isolated XPM model (\cref{tab:txi-xpm-cycles}). An integrated XSim run with the same stimulus and the Vivado 2022.2 XPM models would test those predictions.}
 
 \leadin[12]
-\paragraph{DAC crossing:} A second testbench of the manual simulates the unchanged \module{dac_intf} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. Upstream of it, a model of \module{csi_fuzzer} with both taps at 0 takes the next sample at every aclk edge with the read pulse high, as \file{csi_fuzzer.v} does (\hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{44}{72}). \regf{16}{1} and \regf{16}{5:4} are 0, and aclk runs at 100\,MHz. In 50 traces \port{dac_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{dac_clk} period. In 2 more traces \port{dac_clk} is 80\,ppm slow or fast:
+\paragraph{DAC crossing:} A separate testbench simulates the unchanged \module{dac_intf} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. Upstream of it, a model of \module{csi_fuzzer} with both taps at 0 takes the next sample at every aclk edge with the read pulse high, as \file{csi_fuzzer.v} does (\hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{44}{72}). \regf{16}{1} and \regf{16}{5:4} are 0, and aclk runs at 100\,MHz. In 50 traces \port{dac_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{dac_clk} period. In 2 more traces \port{dac_clk} is 80\,ppm slow or fast:
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.80}@{}}
@@ -238,7 +246,7 @@ The testbench, its models, and its event logs are not part of the repository. \t
   \midrule
   \endhead
   Samples & In every 40\,MHz trace the read pulses come every 5 cycles, and every sample reaches \port{dac_data} once, none lost or repeated. \\
-  Capture & The sample changes at the aclk edge that ends its read pulse. That edge comes 0.25 to 9.75\,ns before the \port{dac_clk} edge at which \sig{data_from_acc_stage1} takes the sample for the DAC, depending on the phase, so the margin takes every value within one aclk cycle. \\*
+  Capture & The sample changes at the aclk edge that ends its read pulse. That edge comes 0.25 to 9.75\,ns before the \port{dac_clk} edge at which \sig{data_from_acc_stage1} takes the sample for the DAC, depending on the phase, so the tested margins span nearly one aclk cycle. \\*
   Drift & With \port{dac_clk} 80\,ppm slow, one gap of 6 cycles between read pulses every 2500 samples, and no sample lost or repeated. With it 80\,ppm fast, one gap of 4 cycles every 2500 samples, and at each gap one sample is sent twice and the next one is lost. \\
   \bottomrule
 \end{longtable}

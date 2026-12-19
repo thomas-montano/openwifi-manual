@@ -4,24 +4,19 @@
 \addcontentsline{toc}{chapter}{About this manual}
 \markboth{About this manual}{About this manual}
 
-This manual describes the IP cores of the openwifi FPGA design at the register transfer level. Each core has a quick reference after the title page and one chapter. The overview, interfaces, and register map of a chapter describe the core as the driver and the neighboring cores see it. The architecture, timing, and build and simulation sections describe its RTL for an engineer who changes the core.
+Each openwifi FPGA core has a quick reference and a chapter. The quick references follow the title page and list the main ports, registers, and operating limits. For a specific signal, register, state, or module, the index groups entries by name and core. Bold page numbers lead to definitions.
 
-This manual holds reference facts about each core at its documented commit. Step-by-step procedures, such as building and deploying a bitstream, running a first simulation, tuning a link, or debugging on a board, are in the openwifi wiki at \wikihome, which follows the current code.
+The overview, interfaces, and register map describe what the driver and neighboring cores see. The architecture section traces data and control through the RTL. The timing section gives event order, latencies, and design margins. The build and simulation section covers source files, scripts, testbench inputs, and expected results.
 
-The manual is built for lookup. Start from the quick reference pages in front of the table of contents, the table of contents itself, or the index of signals, registers, states, and modules. You do not need to read a chapter from start to end.
+The title page identifies the source commits covered here. The openwifi wiki at \wikihome follows the current code and covers building and deploying a bitstream, running a first simulation, tuning a link, and debugging on a board.
 
-\section*{Sources of truth}
+\section*{How to interpret the evidence}
 
-The title page lists the commits this manual was written from. When two sources disagree, this manual follows the first one in this list:
+The RTL defines hardware behavior and takes precedence over the Tcl and shell build scripts. Register settings and write sequences come from the Linux driver. The phrase ``The openwifi wiki reports'' identifies a claim that has not been verified against the code.
 
-\begin{enumerate}
-  \item The RTL of the core, for example \file{verilog/*.v} in the \texttt{openofdm} repository.
-  \item The Tcl and shell build scripts.
-\end{enumerate}
+RTL timing counts clock edges. Simulation results depend on the stimulus and models. In particular, a behavioral FIFO and the Vivado XPM model can differ in latency and capacity. Routed results apply to the specified board design. Radio delays and peer behavior require measurements on hardware. The open questions in \cref{app:openquestions} identify the evidence still needed.
 
-Driver values, and how the driver uses each register, come from the openwifi Linux driver at the commit on the title page. The text describes behavior established by code, not source comments or change history. A sentence that starts with ``The openwifi wiki reports'' gives a fact from the openwifi wiki that was not checked against the code.
-
-Facts that the code does not establish are marked as open questions (see below). Nothing in this manual is inferred from the 802.11 standard alone. Where the standard defines a field, a code, or a rule that the hardware implements, the text cites IEEE Std 802.11-2024 and describes only what the hardware does. Where the hardware is known to differ from a cited rule, the text says so. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP, and Clause 19 for the HT PHY.
+References to IEEE Std 802.11-2024 identify the relevant field, code, or rule. The text describes the hardware and flags known differences from the cited rule. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP, and Clause 19 for the HT PHY.
 
 \section*{Notation}
 
@@ -36,10 +31,10 @@ Facts that the code does not establish are marked as open questions (see below).
   \sigfmt{dot11.v:620} & A line citation. In the PDF it links to that line at the documented commit on GitHub. \\
   \std{17.3.5.5} & Subclause 17.3.5.5 of IEEE Std 802.11-2024. A table or figure of the standard is cited by its number there, as in \std{Table 17-6}. \\
   \textasciigrave\sigfmt{CLK_SPEED_100M} & A Verilog \texttt{\textasciigrave define} macro. \\
-  aclk & The AXI clock of a core. One cycle is one rising edge of this clock. Latencies are in aclk cycles unless the chapter names another clock. \\
+  aclk & The AXI clock of a core. One cycle runs from one rising edge to the next. Latencies are in aclk cycles unless the chapter names another clock. \\
   $A$, $A{+}1$, \ldots & Cycle numbers in timing descriptions. $A{+}1$ is the cycle after $A$. \\
   0x14 & A hexadecimal number. Register offsets are byte offsets from the base address of the core. \\*
-  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The marker links to \cref{app:openquestions}, which says what is unknown, where the author looked, and what would settle it. \\
+  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The marker links to \cref{app:openquestions}, which identifies the affected core, the available evidence, and the test that would resolve the question. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -62,7 +57,7 @@ Facts that the code does not establish are marked as open questions (see below).
   What breaks in other cores if I change an output? & The change impact table at the end of the interfaces section. \\
   What does a register value read on a board mean? & The register map. For \sigfmt{openofdm_rx}, the state history table under register 20. \\
   How do I read a CSI or IQ capture? & The capture formats in the interfaces section of \sigfmt{side_ch} (\cref{sec:sch-capfmt}). \\*
-  Which file and line implements it? & The Source field of each stage, and the index. \\
+  Where is a stage implemented? & The Source field of the stage and the index. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step

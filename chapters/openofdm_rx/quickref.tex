@@ -18,8 +18,8 @@
   Function & 802.11a/g and 802.11n OFDM receiver. Turns 20 Msps baseband IQ into decoded bytes, header fields, and an FCS result. Also exports the channel estimate and equalizer output for \module{side_ch}, and a PHY length estimate for \module{xpu}. \\
   Modes & 802.11a/g at all eight rates. 802.11n HT mixed format at 20 MHz, MCS 0 to 7, one spatial stream, BCC, long or short GI, A-MPDU. \Cref{sec:orx-modes} lists the limits. \\
   Clock, reset & One clock, \port{s00_axi_aclk}, 100 MHz in the openwifi boards. \port{s00_axi_aresetn} is active low and synchronous. \\
-  Input rate & One \port{sample_in_strobe} per sample at 20 Msps, every 5 aclk cycles at 100 MHz. This is also the minimum spacing (\cref{sec:orx-budgets}). HT frames need a mean of at most 5.4 cycles, so aclk of at most 108 MHz (\cref{sec:orx-align}). \\
-  ACK timing & \port{fcs_out_strobe} comes $768 + n$ cycles after the strobe of the last sample of the frame, $n$ = \port{n_bit_in_last_sym}, in simulation (\cref{tab:orx-lastsym}). \module{xpu} starts its ACK, CTS, or Block ACK a fixed time after \port{fcs_out_strobe}, shortened by one cycle per bit of \port{n_bit_in_last_sym}. Every cycle added before \port{fcs_out_strobe} delays the response (\cref{sec:orx-timing-ack}). \\
+  Input rate & One \port{sample_in_strobe} every 5 aclk cycles at 100\,MHz and 20\,Msps. The minimum spacing is 5 cycles (\cref{sec:orx-budgets}). For HT, the 80 samples between FFT windows 4 and 5 must span at most 432 cycles, a mean of 5.4 cycles (108\,MHz at 20\,Msps, \cref{sec:orx-align}). \\
+  ACK timing & With FFT window shift 4, simulation gives $768+n$ cycles from the last sample strobe to \port{fcs_out_strobe}, where $n$ = \port{n_bit_in_last_sym}. In an A-MPDU, pad bytes after the last MPDU can bring its \port{fcs_out_strobe} up to 24 cycles earlier (\cref{sec:orx-ampdu-ack}). \module{xpu} shortens its response wait in 10-cycle steps (\cref{sec:xpu-timing-resp}). Each extra cycle before the strobe delays the response. \\
   Registers & AXI4-Lite, 7-bit byte address, 32 slots of 32 bits, 13 implemented (\cref{sec:orx-regs}). Device tree compatible string \texttt{sdr,openofdm\_rx}. Base 0x83C30000 on Zynq-7000 boards, 0xA0020000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & Xilinx FFT 9.1, Viterbi Decoder 9.1 (licensed), Complex Multiplier 6.0, Divider Generator 5.1, Block Memory Generator 8.4. \\*
   Source & \texttt{open-sdr/openofdm}, branch \texttt{dot11zynq}, commit \texttt{\OfdmCommitShort}. Top level \srcf{openofdm_rx.v}. \\
@@ -27,6 +27,7 @@
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 
+\leadin
 \textbf{Ports} (full tables in \cref{sec:orx-ports})
 \begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
   \toprule

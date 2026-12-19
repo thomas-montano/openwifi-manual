@@ -2,9 +2,11 @@
 \section{Overview}
 \label{sec:otx-overview}
 
-\sigfmt{openofdm_tx} turns one frame of the \module{tx_intf} frame buffer into the baseband IQ samples of an 802.11a/g or HT-mixed packet. It reads the L-SIG word, the HT-SIG word, and the PSDU from the buffer, appends the FCS, and scrambles and encodes the bits. It then punctures, interleaves, and maps them, inserts pilots, runs a 64-point IFFT, adds the guard interval, and puts the preambles from ROM in front (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{115}{828}). \module{tx_intf} starts each packet with \port{phy_tx_start}, paces the output with \port{result_iq_hold}, and buffers the samples for the DAC at 20\,Msps. \module{xpu} and \module{side_ch} follow the packet through \port{phy_tx_started} and \port{phy_tx_done}.
+\sigfmt{openofdm_tx} converts a frame in the \module{tx_intf} buffer to baseband IQ samples for an 802.11a/g or HT-mixed packet. It reads L-SIG, HT-SIG for HT packets, and the PSDU. For a non-aggregated frame it generates the FCS. The core scrambles and encodes the bits, then punctures, interleaves, and maps them to subcarriers. It inserts pilots, runs a 64-point IFFT, and adds the guard interval. Preambles from ROM precede the generated symbols (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{115}{828}).
 
-The output is bit exact with IEEE Std 802.11 except for the pad bits and, for HT Length of 1024 bytes or more, the second HT-SIG symbol (\cref{sec:otx-limits}). The core has no status output besides its two strobes. The driver writes three registers (\cref{sec:otx-regs}).
+\module{tx_intf} starts each packet with \port{phy_tx_start}, paces the output with \port{result_iq_hold}, and buffers the samples for the DAC at 20\,Msps. \module{xpu} and \module{side_ch} follow the packet through \port{phy_tx_started} and \port{phy_tx_done}.
+
+The output is bit exact with IEEE Std 802.11 except for the pad bits and, when HT Length is at least 1024 bytes, the second HT-SIG symbol (\cref{sec:otx-limits}). The two strobes are the only status outputs. The driver writes three registers (\cref{sec:otx-regs}).
 
 \subsection{Functions and modes}
 \label{sec:otx-modes}
@@ -22,10 +24,10 @@ The output is bit exact with IEEE Std 802.11 except for the pad bits and, for HT
 
 \begin{itemize}
   \item \textbf{One stream at 20\,MHz:} No 40\,MHz, STBC, LDPC, greenfield, or second spatial stream, and no DSSS. The core reads only HT-SIG bits [2:0] of the MCS. MCS 8 to 15 are sent with the modulation and coding of MCS 0 to 7, under an HT-SIG that announces the higher MCS (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{282}{292}).
-  \item \textbf{Throughput with short GI:} At MCS 5 to 7 with short GI the core produces a symbol every 378 cycles, but the DAC consumes one every 360 cycles. A packet of more than 102 data symbols empties the \module{tx_intf} FIFO, for example a PSDU of more than 3312 bytes at MCS 7 (\cref{sec:otx-budgets}).
+  \item \textbf{Throughput with short GI:} At MCS 5 to 7 with short GI the core produces a symbol every 378 cycles, but the DAC consumes one every 360 cycles. In the behavioral simulation, a packet of more than 102 data symbols empties the \module{tx_intf} FIFO, for example a PSDU of more than 3312 bytes at MCS 7 (\cref{sec:otx-budgets}).
   \item \textbf{Pad bits:} The data scrambler stops during the six tail bits, so the pad bits are scrambled with a sequence six bits behind the one of \std{17.3.5.3}. The PSDU and the tail are exact (\cref{sec:otx-stage-scr}).
   \item \textbf{Second HT-SIG symbol:} The encoder is cleared after HT-SIG bit 23, but \std{19.3.9.4.3} encodes the 48 HT-SIG bits as one stream. HT-SIG2 differs from the standard when HT Length is 1024 bytes or more (\cref{sec:otx-stage-enc}).
-  \item \textbf{Length range:} The 10-bit word address limits the PSDU to 8176 bytes. A PSDU of fewer than 5 bytes, or of 0 bytes with aggregation, never ends (\cref{sec:otx-fsm1}).
+  \item \textbf{Length range:} The 10-bit word address allows 8176 bytes of data before wraparound. A PSDU of fewer than 5 bytes, or of 0 bytes with aggregation, never ends (\cref{sec:otx-fsm1}).
   \item \textbf{Long packets:} The output turns from the data FIFO to the CP FIFO only when bits [15:8] of the 21-bit sample count \sig{pkt_iq_sent} are not all 0, which fails again from sample 65\,536 on (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{722}). Four guard intervals are then missed. In simulation, a legacy packet with more than 1019 data symbols, or an HT packet with more than 1015, has wrong guard intervals from that symbol on. With long GI, a legacy packet of 1023 data symbols or more, or an HT packet of 1019 or more, never ends. This is a LENGTH of 3064 bytes or more at 6\,Mb/s, or an HT Length of 3306 bytes or more at MCS 0 and 6615 bytes or more at MCS 1 (\cref{sec:otx-fail}). The driver sends an A-MPDU for MCS 0 at MCS 1 (\drvsrcr{sdr.c}{1165}{1166}).
   \item \textbf{No status read back:} Register 20 reads a net that nothing drives. The core has no counters or state registers (\cref{reg:otx-20}).
   \item \textbf{Test:} The shipped testbench drives \module{dot11_tx} without backpressure and has no checker (\cref{sec:otx-tb}).
@@ -41,14 +43,14 @@ The output is bit exact with IEEE Std 802.11 except for the pad bits and, for HT
   \midrule
   \endhead
   Clocks & \port{clk} and \port{s00_axi_aclk} must be one clock. Register fields reach the datapath without synchronizers. & \cref{sec:otx-reset} \\
-  Throughput & Short GI at MCS 5 to 7 empties the \module{tx_intf} FIFO in a packet of more than 102 data symbols, and the DAC then sends zeros. & \cref{sec:otx-budgets} \\
+  Throughput & With short GI at MCS 5 to 7, the DAC consumes samples faster than the transmitter supplies them. In the behavioral simulation, a packet of more than 102 data symbols empties the FIFO, which then feeds zeros to the DAC. & \cref{sec:otx-budgets} \\
   Start & \port{phy_tx_start} must be high in a cycle with \port{result_iq_hold} low. Otherwise the core hangs and repeats two samples until a reset. & \cref{sec:otx-fail} \\
   End & The last sample is lost when \port{result_iq_hold} is high in the cycle of \port{phy_tx_done}. & \cref{sec:otx-end} \\
   End & \port{phy_tx_done} marks the last sample handed to \module{tx_intf}, about 21\,\textmu s before the end of the packet at the DAC. & \cref{tab:otx-impact} \\
   Registers & A write to \reg{1} takes effect at the next reset of the datapath, at the latest after the next packet. & \cref{reg:otx-1} \\
   Registers & \reg{20} returns an undriven net, which reads 0 in the board designs. & \cref{reg:otx-20} \\
   Ports & \port{phy_tx_started} has no reset. It is unknown in simulation until the first packet. & \cref{tab:otx-ports-core} \\
-  Frame buffer & Word 1 is read only for HT. A PSDU beyond 8176 bytes wraps the word address to the header words. & \cref{sec:otx-words} \\
+  Frame buffer & Word 1 is read only for HT. After 8176 bytes of data, the next read wraps to address 0. & \cref{sec:otx-words} \\
   Frame buffer & The core needs the word one cycle after its address. A read latency of 2 cycles corrupts the data. & \cref{sec:otx-conventions} \\
   Header & An unknown RATE code is sent as 6\,Mb/s and passes the HT test. MCS bits [6:3] are ignored. & \cref{sec:otx-stage-hdr} \\
   Standard & Pad bits and, for HT Length of 1024 bytes or more, HT-SIG2 differ from the standard. & \cref{sec:otx-limits} \\

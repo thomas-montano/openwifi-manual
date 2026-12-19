@@ -175,7 +175,11 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
 \end{longtable}
 }
 
-\paragraph{Packet path and DMA timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms \cref{tab:rxi-dma-header,tab:rxi-dma-payload,tab:rxi-packresidue,tab:rxi-packet-timing,tab:rxi-irqmodes} and the drop and timeout sequences of \cref{sec:rxi-drop,sec:rxi-timeout} (\cref{tab:rxi-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{335}, \drvsrcr{sdr.c}{1720}{1722}). The testbench drives the filter decision of \module{xpu} and the receiver outputs as \module{openofdm_rx} times them. An S2MM model raises \port{s2mm_intr} 40 cycles after the final beat. The DMA FIFO and the other XPM macros are behavioral models. Models with different FWFT and count latencies give the same results, except for the time from the last payload word to the final beat, which grows with the FWFT latency. The sample and AGC paths and the behavior at FIFO full are not covered (\cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure}).
+\paragraph{Packet path and DMA timing:} A simulation of the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 confirms \cref{tab:rxi-dma-header,tab:rxi-dma-payload,tab:rxi-packresidue,tab:rxi-packet-timing,tab:rxi-irqmodes} and the drop and timeout sequences of \cref{sec:rxi-drop,sec:rxi-timeout} (\cref{tab:rxi-simcheck}). The simulation uses the generated files of \file{zed_fmcs2} at 100\,MHz and the register values of the driver (\drvsrcr[driver/rx_intf/]{rx_intf.c}{179}{335}, \drvsrcr{sdr.c}{1720}{1722}).
+
+The testbench drives the filter decision of \module{xpu} and the receiver outputs as \module{openofdm_rx} times them. An S2MM model raises \port{s2mm_intr} 40 cycles after the final beat.
+
+Behavioral models replace the DMA FIFO and other XPM macros. Models with different FWFT and count latencies give the same results, except for the time from the last payload word to the final beat, which grows with the FWFT latency. The sample and AGC paths and the behavior at FIFO full are not covered (\cref{sec:rxi-stage-adc,sec:rxi-stage-agc,sec:rxi-backpressure}).
 
 \Needspace{34\baselineskip}% keep the result table together
 {\small
@@ -204,8 +208,8 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
 \end{longtable}
 }
 
-\leadin[14]
-\paragraph{ADC and AGC crossings:}\phantomsection\label{sec:rxi-cdcsim} A second testbench of the manual simulates the unchanged \module{adc_intf}, \module{gpio_status_rf_to_bb}, and \module{mv_avg_dual_ch} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. They are connected as in \file{rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{309}{336}), with \regf{3}{8} and \regf{11}{2:0} at 0, aclk at 100\,MHz, and \port{adc_valid} high in every cycle, as in the unit test. In 50 traces \port{adc_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{adc_clk} period. In 2 more traces \port{adc_clk} is 80\,ppm slow or fast. Each time runs from an \port{adc_clk} edge to the aclk edge that starts the output cycle:
+\leadin[29]
+\paragraph{ADC and AGC crossings:}\phantomsection\label{sec:rxi-cdcsim} A separate testbench simulates the unchanged \module{adc_intf}, \module{gpio_status_rf_to_bb}, and \module{mv_avg_dual_ch} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. They are connected as in \file{rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{309}{336}), with \regf{3}{8} and \regf{11}{2:0} at 0, aclk at 100\,MHz, and \port{adc_valid} high in every cycle, as in the unit test. In 50 traces \port{adc_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{adc_clk} period. In 2 more traces \port{adc_clk} is 80\,ppm slow or fast. Each time runs from an \port{adc_clk} edge to the aclk edge that starts the output cycle:
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.80}@{}}
@@ -219,9 +223,9 @@ There is no testbench for \module{rx_intf} as a whole. The standalone project's 
   \midrule
   \endhead
   Sample & \sig{data_to_bb_valid} is high for one cycle, which starts 35 to 45\,ns after the \port{adc_clk} edge at which \sig{adc_data_shift} takes the sample, at the 4th or 5th aclk edge after it. \sig{data_to_bb} does not change in that cycle. Successive strobes carry every second \port{adc_clk} sample, none lost or repeated. \\
-  Strobe spacing & 5 cycles at 40\,MHz. With \port{adc_clk} 80\,ppm slow, one gap of 6 cycles every 2500 samples, and with it 80\,ppm fast, one gap of 4 cycles. Each of these gaps comes when the phase of \port{adc_clk} has moved by one aclk cycle. \\
+  Strobe spacing & 5 cycles at 40\,MHz. With \port{adc_clk} 80\,ppm slow, one gap of 6 cycles every 2500 samples, and with \port{adc_clk} 80\,ppm fast, one gap of 4 cycles. Each of these gaps comes when the phase of \port{adc_clk} has moved by one aclk cycle. \\
   Raw AGC & \port{gpio_status_bb_raw} takes a value 65 to 75\,ns after the \port{adc_clk} edge at which the FIFO writes it, at the 7th or 8th aclk edge. Every value is read once, so a value that lasts one \port{adc_clk} cycle stays on \port{gpio_status_bb_raw} for 2 or 3 cycles. \\
-  Filtered AGC & \port{gpio_status_bb} first changes 3 cycles after the first strobe at which \port{gpio_status_bb_raw} holds the new value, and takes the new average 3 cycles after the 32nd such strobe. A raw value enters the average only if a strobe falls on it. A lock bit of one \port{adc_clk} cycle reached bit 7 in 21 of the 52 traces. \\*
+  Filtered AGC & \port{gpio_status_bb} first changes 3 cycles after the first strobe at which \port{gpio_status_bb_raw} holds the new value, and takes the new average 3 cycles after the 32nd such strobe. A raw value enters the average only if a strobe falls on it. A lock pulse lasting one \port{adc_clk} cycle reaches bit 7 in 21 of the 52 traces. \\*
   After reset & \port{gpio_status_bb_raw} is 0 until 22.8 to 24.0 \port{adc_clk} cycles after \port{adc_rst} falls, so the strobes before then write 0 into the gain average. Bit 7 of \port{gpio_status_bb} clears 3 cycles after the 32nd strobe after \port{m00_axis_aresetn} rises, or after the 33rd when the first strobe comes 2 or 3 cycles after the rise, so that strobe is not counted. \\
   \bottomrule
 \end{longtable}

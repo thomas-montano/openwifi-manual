@@ -2,9 +2,11 @@
 \section{Overview}
 \label{sec:rxi-overview}
 
-\sigfmt{rx_intf} connects the AD9361 receive interface to the openwifi baseband and connects decoded frames to the processor. On the sample path it selects an antenna or the transmit IQ loopback and mutes the selected antenna during transmission. It applies a programmable left shift, decimates the ADC valid stream by two, and delivers two IQ streams with a common strobe. The core also transports and averages the AD9361 gain and lock status for \module{xpu}. On the frame path it packs bytes from \module{openofdm_rx}, adds a timestamp and receive metadata, waits for the address-filter decision of \module{xpu}, and sends accepted frames to the S2MM port of AXI DMA (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{266}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{423}{524}).
+\sigfmt{rx_intf} carries IQ samples from the AD9361 to the baseband and decoded frames from \module{openofdm_rx} to the processor. The sample path selects an antenna or the transmit IQ loopback. During transmission it mutes the selected antenna. It applies a programmable left shift, takes every second valid ADC sample, and delivers two IQ streams with a common strobe (\hwsrcr{ip/rx_intf/src/rx_intf.v}{237}{266}). It also transfers and averages the AD9361 gain and lock status for \module{xpu}.
 
-The two paths run in parallel. The byte-packing and DMA latency does not add to the latency from a sample to \port[orx]{fcs_out_strobe}. The sample path is part of that receiver latency and therefore belongs to the ACK timing calibration of \module{xpu} (\cref{sec:xpu-timing-resp}).
+The frame path packs decoded bytes and adds a timestamp and receive metadata. It waits for the address filter in \module{xpu} before sending accepted frames to the S2MM port of AXI DMA (\hwsrcr{ip/rx_intf/src/rx_intf.v}{423}{524}).
+
+The two paths run in parallel. Only the sample path contributes to the delay from an incoming sample to \port[orx]{fcs_out_strobe}. The ACK timing calibration in \module{xpu} therefore includes the sample path delay and excludes byte packing and DMA transfer time (\cref{sec:xpu-timing-resp}).
 
 \subsection{Functions and modes}
 \label{sec:rxi-modes}

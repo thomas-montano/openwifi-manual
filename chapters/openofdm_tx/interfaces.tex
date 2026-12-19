@@ -165,14 +165,14 @@ The core reads 64-bit words from the frame buffer of \module{tx_intf}, or from \
   {}[23:8] & HT Length & PSDU length in bytes, FCS included (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{293}). \\
   {}[27] & Aggregation & 1: the PSDU is sent as stored, without an FCS from the core (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{294}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{326}{329}). \\
   {}[31] & Short GI & 1: 8-sample guard interval for the data symbols (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{295}). \\
-  {}[7], [26:24], [30:28], [33:32] & CBW, Smoothing, Not Sounding, Reserved, STBC, FEC, ESS & Sent, ignored. \module{tx_intf} writes 0 for CBW, STBC, FEC, and ESS, and 1 for the other three (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{612}). \\
+  {}[7], [26:24], [30:28], [33:32] & CBW, Smoothing, Not Sounding, Reserved, STBC, FEC, Ness & Sent, ignored. \module{tx_intf} writes 0 for CBW, STBC, FEC, and Ness, and 1 for the other three (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{612}). \\
   {}[41:34] & CRC, C7 in bit 34 & Sent, not checked. \module{tx_intf} computes it (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{640}). \\*
   {}[47:42] & Tail & Sent. Must be 0. \\
   \bottomrule
 \end{longtable}
 }
 
-From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{:}8m]$ with $m = k \bmod 8$. Bit 0 of each byte is sent first (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{164}, \std{17.3.5.5}). Without aggregation the core reads the PSDU except its last 4 bytes and sends its own FCS instead. The address counter has 10 bits and no limit check, so a PSDU of more than $8 \cdot 1022 = 8176$ bytes wraps to word 0 and sends the header words as data (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{358}{359}).
+From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{:}8m]$ with $m = k \bmod 8$. Bit 0 of each byte is sent first (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{164}, \std{17.3.5.5}). For a non-aggregated frame, the core generates the final 4 bytes (FCS) and reads only the preceding bytes from memory. After 1022 data words (8176 bytes), the unchecked 10-bit read address wraps to word 0 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{358}{359}). The result depends on when \module{tx_intf} overwrites the header locations and subsequent words (\cref{sec:txi-fb-wrap}).
 
 \subsection{Strobe and valid conventions}
 \label{sec:otx-conventions}

@@ -2,12 +2,12 @@
 \section{Register map}
 \label{sec:rxi-regs}
 
-The register file is \hwfile{ip/rx_intf/src/rx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{134}{135}, \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{321}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64\,KB board window.
+Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{134}{135}, \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{321}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/rx_intf/src/rx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
 
 Writable registers reset to 0 on \port{s00_axi_aresetn} and read back what was written (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{293}{317}). Register 31 copies its input every cycle. Unimplemented slots read 0 and ignore writes (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{686}{720}). Byte strobes apply to every writable register.
 
 \begin{warnbox}
-Reset values do not give normal receive DMA. Start mode 0 skips the packet controller, a zero maximum length rejects every valid header in start mode 5, and a timeout of 0 ends every filter wait and every transfer within about 1\,\textmu s. A system without the openwifi driver needs the working values of \cref{sec:rxi-init} before releasing \regf{0}{4}.
+Three reset values prevent normal receive DMA. Start mode 0 bypasses the packet controller. In start mode 5, a maximum length of 0 rejects every valid header. A timeout of 0 ends each filter wait and transfer within about 1\,\textmu s. Without the openwifi driver, the settings in \cref{sec:rxi-init} must be in place before \regf{0}{4} releases the AXI master and FIFO.
 \end{warnbox}
 
 \leadin

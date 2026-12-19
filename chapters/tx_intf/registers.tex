@@ -2,9 +2,9 @@
 \section{Register map}
 \label{sec:txi-regs}
 
-The register file is \hwfile{ip/tx_intf/src/tx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template. Address bits [6:2] select one of 32 slots of 32 bits, so the byte offset of register $n$ is $4n$ (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{140}{141}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{298}). Only bits [6:0] of the address are decoded, so the 128-byte map repeats through the 64\,KB board window.
+Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{140}{141}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{298}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/tx_intf/src/tx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
 
-Writable registers reset to 0 on \port{s00_axi_aresetn} and read back what was written, with byte strobes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{300}{325}). Registers 21 to 26 copy their inputs every cycle and ignore writes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{753}{785}). A read of register 22, 23, 24, or 25 also pops a status FIFO (\cref{reg:txi-22}). Slots 3, 18 to 20, and 27 to 31 are in comments, so they ignore writes and read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}).
+Writable registers reset to 0 on \port{s00_axi_aresetn} and store the bytes selected by the write strobes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{300}{325}). Registers 21 to 26 copy their inputs every cycle and ignore writes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{753}{785}). A read of register 22, 23, 24, or 25 also pops a status FIFO (\cref{reg:txi-22}). Unimplemented slots 3, 18 to 20, and 27 to 31 ignore writes and read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}).
 
 \begin{warnbox}
 Reset values give no transmission. \regf{2}{3} at 0 starts no queued frame, and \reg{13} at 0 sends zeros. \reg{15} at 0 allows no A-MPDU subframe (\cref{reg:txi-15}). A system without the openwifi driver needs the values of \cref{sec:txi-init}.
@@ -125,7 +125,7 @@ The FIFO holds 514 samples (\cref{tab:txi-xpm-cycles}). In the simulation the sa
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The start fires when the write address equals the threshold, not when it passes it. A queued frame writes addresses 0, then 1 for HT, then 2 to the word count plus 1, and the address then rests at the word count plus 2. A threshold above that, or a threshold of 1 for a legacy frame, never starts the frame, and the controller waits in \state{DO_TX} until a reset. A CTS-to-self counts the address up to 2000, so the start fires for the CTS and again 1024 cycles later (\cref{sec:txi-stage-cts}).
+A queued frame starts only on an exact match between the write address and a nonzero threshold. For $D$ data words, the controller writes address 0, address 1 for HT only, and addresses 2 through $D+1$. It stops at $D+2$. Unless the address wraps, a threshold above $D+2$ or a threshold of 1 for a legacy frame leaves the controller in \state{DO_TX} until reset. During CTS-to-self the counter reaches 2000, so the address matches the threshold twice, 1024 cycles apart (\cref{sec:txi-stage-cts,sec:txi-fb-wrap}).
 
 \paragraph{Driver use:} 0x28, start enabled with threshold 2 (\drvsrc[driver/tx_intf/]{tx_intf.c}{353}). The frame then starts in the cycle after word 2 is written.
 
@@ -427,7 +427,9 @@ The simulation reads the undriven bits as high impedance, and the routed board d
 \subsection{Registers 22 to 25 (0x58 to 0x64): transmit status}
 \regdef{22}\regdef{23}\regdef{24}\regdef{25}
 
-Each register is the output of its own status FIFO, which has a write depth of 64 and holds 66 entries (\cref{tab:txi-xpm-cycles}). \port{tx_try_complete} writes one entry into all four one cycle later, and a read of a register pops only its own FIFO (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{94}{267}). An empty FIFO reads 0xFFFFFFFF in register 22 and 0 in the others (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{60}{63}).
+Each status register reads a separate FIFO with a write depth of 64 and a capacity of 66 entries (\cref{tab:txi-xpm-cycles}). One cycle after \port{tx_try_complete}, all four FIFOs receive one entry. A read pops only the selected FIFO (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{94}{267}).
+
+The AXI slave clears \reg{22} to 0 on reset, then samples the status output on every clock edge (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{759}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{774}). The status logic clears \sig{empty_reg1} to 0 on reset, then samples \sig{empty1} (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{75}{92}). Once the empty flags propagate, an empty FIFO reads 0xFFFFFFFF in \reg{22} and 0 in the other three registers (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{60}{63}, \cref{sec:txi-tb}).
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.27}L{0.09}L{0.50}@{}}
@@ -456,7 +458,7 @@ Each register is the output of its own status FIFO, which has a write depth of 6
 }
 
 \begin{warnbox}
-Read registers 22, 23, 24, and 25 once each for every entry. A missing read leaves the other FIFOs one entry ahead, so later entries mix two frames. The simulation shows it after a second read of register 22.
+Read registers 22, 23, 24, and 25 once each for every entry. Skipping a register leaves its FIFO one entry behind. Reading \reg{22} twice advances its FIFO one entry ahead of the other three. In either case, the next group of reads mixes two frames.
 \end{warnbox}
 
 \paragraph{Driver use:} The transmit interrupt reads all four registers in a loop until register 22 reads 0xFFFFFFFF (\drvsrcr{sdr.c}{695}{715}). It reads registers 23 to 25 before it tests register 22. An entry written between the read of register 22 and the read of register 23 therefore loses its parts in registers 23 to 25, and the FIFOs drift apart. It restores bit 9 of the slots when the stored exponent is above 10, and completes the \sigfmt{pkt_cnt} descriptors that end at the returned index (\drvsrcr{sdr.c}{708}{711}, \drvsrcr{sdr.c}{755}{758}).

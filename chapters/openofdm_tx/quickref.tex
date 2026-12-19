@@ -17,10 +17,10 @@
   \endhead
   Function & Turns one frame of the \module{tx_intf} frame buffer into the IQ samples of an 802.11a/g or HT-mixed packet: FCS, scrambler, BCC, puncturing, interleaving, mapping, pilots, 64-point IFFT, guard interval, and preambles from ROM. \\
   Modes & Legacy 6 to 54\,Mb/s. HT MCS 0 to 7, 20\,MHz, one stream, long or short GI. With the HT-SIG Aggregation bit the PSDU is sent without an FCS from the core (\cref{sec:otx-modes}). \\
-  Input & 64-bit words: L-SIG in word 0, HT-SIG in word 1, PSDU from word 2. Read latency 1. At most 8176 PSDU bytes (\cref{sec:otx-words}). \\
+  Input & 64-bit words: L-SIG in word 0, HT-SIG in word 1, PSDU from word 2. Read latency 1. 8176 data bytes before wraparound (\cref{sec:otx-words}). \\
   Output & 16-bit signed I and Q, one transfer per cycle with valid high and \port{result_iq_hold} low. IFFT output is $\frac{1}{32}\sum X_k e^{j2\pi kn/64}$ with 0x4000 for a BPSK point. \\
   Timing & First L-STF sample in the cycle after the edge that samples \port{phy_tx_start}, \port{phy_tx_started} one cycle later without hold. \port{phy_tx_done} in the cycle of the last sample, about 21\,\textmu s before the end at the DAC. FSM2 needs $N_\mathrm{CBPS} + 66$ cycles per symbol (\cref{sec:otx-timing}). \\
-  Traps & Short GI at MCS 5 to 7 underruns the \module{tx_intf} FIFO beyond 102 symbols. A start pulse under hold hangs the core. The last sample is lost if hold is high in the cycle of \port{phy_tx_done}. More than 1019 legacy or 1015 HT data symbols give wrong guard intervals. With long GI, 1023 or 1019 data symbols or more never end (\cref{sec:otx-gotchas}). \\
+  Traps & With short GI at MCS 5 to 7, the behavioral FIFO model underruns beyond 102 data symbols. A start pulse under hold hangs the core. The last sample is lost if hold is high in the cycle of \port{phy_tx_done}. More than 1019 legacy or 1015 HT data symbols give wrong guard intervals. With long GI, 1023 or 1019 data symbols or more never end (\cref{sec:otx-gotchas}). \\
   Clocks, resets & \port{clk} and \port{s00_axi_aclk} must be the same 100\,MHz clock. Synchronous resets: \port{phy_tx_arestn}, \regf{0}{0}, and a self-reset after every packet (\cref{sec:otx-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 32 slots. Registers 0 to 2 writable, 20 read only and undriven. Device tree compatible string \texttt{sdr,openofdm\_tx}. Base 0x83C10000 on Zynq-7000 boards, 0xA0030000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & None. No Xilinx IP and no XPM, so the core simulates in any Verilog simulator. \\*
