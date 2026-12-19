@@ -130,6 +130,12 @@
 \newcommand{\creflastgroupconjunction}{, and\nobreakspace}
 \usepackage{bookmark}
 
+% Give every longtable its own PDF destination. An uncaptioned table
+% returns its printed number to the next table, which needs a new anchor.
+\newcounter{owtableanchor}
+\AddToHook{env/longtable/before}{\stepcounter{owtableanchor}}
+\renewcommand*{\theHtable}{ow.\arabic{owtableanchor}}
+
 \hypersetup{pdftitle={openwifi FPGA Reference Manual},
             pdfauthor={Thomas Montano},
             pdfsubject={openwifi FPGA IP cores}}
@@ -472,7 +478,8 @@
 \NewDocumentCommand{\drvsrc}{O{driver/}mm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
 \NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
 \NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
-\NewDocumentCommand{\wiki}{mm}{\href{\WikiURL/#1/}{#2}}
+% \wiki[fragment]{page}{text} links to a heading on a wiki page.
+\NewDocumentCommand{\wiki}{omm}{\IfNoValueTF{#1}{\href{\WikiURL/#2/}{#3}}{\href{\WikiURL/#2/\##1}{#3}}}
 % \std{locator}: a citation of IEEE Std 802.11-2024 (\StdEdition). The locator
 % is a subclause, table, or figure number as the standard prints it, for
 % example \std{17.3.5.5}, \std{Table 17-6}, or \std{Clause 19}. It prints
@@ -494,7 +501,7 @@
 \newcounter{todo}
 \makeatletter
 % Each entry is a group, so the core it sets with \owsetcorelocal stays local.
-\newcommand*{\l@todo}[2]{\par\addvspace{4pt}\begingroup\noindent\hangindent=2.2em\hangafter=1
+\newcommand*{\l@todo}[2]{\par\addvspace{4pt}\begingroup\interlinepenalty=10000\noindent\hangindent=2.2em\hangafter=1
   #1\nobreak\hfill\nobreak\hbox{\enspace p.\,#2}\par\endgroup}
 % Entries of this list contain source links of their own, and PDF links
 % cannot nest, so only the page numbers link here.
@@ -505,7 +512,7 @@
   \refstepcounter{todo}%
   \hypertarget{todo:\thetodo}{}%
   \hyperlink{toq:\thetodo}{\color{owtodo}\textbf{[Q\thetodo]}}%
-  \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\hypertarget{toq:\thetodo}{}\protect\textbf{Q\thetodo.}\enspace #1}%
+  \addcontentsline{toq}{todo}{\protect\owsetcorelocal{\owcp}\protect\hypertarget{toq:\thetodo}{}\protect\textbf{Q\thetodo.}\enspace\protect\sigfmt{\owcore}\quad #1}%
 }
 
 % \owrelease: the release tag, for example v1.0. CI defines it before
