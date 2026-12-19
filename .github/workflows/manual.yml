@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  # The same image as the local build in AGENTS.md.
+  # The Podman example in guides/verification.md uses this image.
   TEXLIVE_IMAGE: docker.io/texlive/texlive:latest-full
   PDF: openwifi-fpga-manual.pdf
 

@@ -215,7 +215,7 @@
 % Row separators. In a longtable, \\ draws a light hairline under the row it
 % ends, so table sources need no markup for it. There is no hairline when the
 % next row starts with &, because that row continues a group (see the table
-% rules in AGENTS.md), when a rule or the end of a head or foot follows, or
+% rules in guides/latex.md), when a rule or the end of a head or foot follows, or
 % after \\[<length>]. After \\* the hairline keeps the no-break of the star. A
 % page break falls after the hairline, so a page that splits a table ends with
 % one. The hairline is a row across all columns, the way booktabs draws its
@@ -524,7 +524,7 @@
 
 % \owsource: the commit of the manual source itself, for example 938d979,
 % or 938d979-dirty when the working tree has uncommitted changes. CI and the
-% build command in AGENTS.md define it before main.tex is read, with
+% build command in guides/verification.md define it before main.tex is read, with
 % latexmk -usepretex='\def\owsource{...}' and git describe. A build that
 % leaves it empty, such as an editor build, says that it is not recorded.
 \providecommand*{\owsource}{}

@@ -1,6 +1,5 @@
-# latexmk configuration of the manual. latexmk reads this file in every build
-# from this folder: CI, the build command in AGENTS.md and an editor that
-# builds with latexmk.
+# latexmk reads this configuration when run from the repository root.
+# See guides/verification.md for the build commands.
 
 # The index. A bold page is the definition of an entry (see \owix in
 # main.tex). If the same entry also has a plain reference on that page,
