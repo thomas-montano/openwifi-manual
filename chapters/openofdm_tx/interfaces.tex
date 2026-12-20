@@ -131,7 +131,7 @@ The core reads 64-bit words from the frame buffer of \module{tx_intf}, or from \
 
 {\small
 \begin{longtable}{@{}L{0.11}L{0.20}L{0.69}@{}}
-  \caption[Word 0, L-SIG]{Word 0, L-SIG. Bits [23:0] are sent unscrambled as the SIGNAL field of \std{Table 17-6}.}\label{tab:otx-word0}\\
+  \caption[Word 0, L-SIG]{Word 0, L-SIG. The core sends bits [23:0] unscrambled (\std{17.3.4.1}) in the SIGNAL field layout of \std{Figure 17-5}.}\label{tab:otx-word0}\\
   \toprule
   Bits & Field & Use in the core \\
   \midrule
@@ -140,7 +140,7 @@ The core reads 64-bit words from the frame buffer of \module{tx_intf}, or from \
   Bits & Field & Use in the core \\
   \midrule
   \endhead
-  {}[3:0] & RATE, R1 in bit 0 & Sets the rate of a legacy packet: 1011 6, 1111 9, 1010 12, 1110 18, 1001 24, 1101 36, 1000 48, 1100 54\,Mb/s. Any other code is treated as 1011 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{240}{250}). \\
+  {}[3:0] & RATE, R1 in bit 0 & Sets the rate of a legacy packet (\std{Table 17-6}): 1011 6, 1111 9, 1010 12, 1110 18, 1001 24, 1101 36, 1000 48, 1100 54\,Mb/s. Any other code is treated as 1011 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{240}{250}). \\
   {}[4] & Reserved & Sent. \\
   {}[16:5] & LENGTH, LSB in bit 5 & PSDU length in bytes of a legacy packet, FCS included (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{251}). Sent in all packets. \\
   {}[17] & Parity & Sent, not checked. \\

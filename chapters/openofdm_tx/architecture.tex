@@ -223,7 +223,7 @@
 
 Bin 0 and all guard bins carry zeros. The guard bins are 27 to 37 for legacy and SIGNAL symbols and 29 to 35 for HT data. Pilots go to bins 7, 21, 43, and 57. The \sig{mod_addr} tables place 48 legacy or 52 HT data points in the order of \std{17.3.5.10} and \std{19.3.11.11} (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{569}{606}).
 
-Legacy pilots are $p_n \cdot (1, 1, 1, -1)$ on subcarriers $-21, -7, 7, 21$. HT data pilots rotate the pattern $(1, 1, 1, -1)$ by one position per symbol and multiply it by $p_{n+3}$, as \std{19.3.11.10} and \std{Table 19-19} give for one stream (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{527}{562}). For the two HT-SIG symbols the data points swap I and Q, which rotates BPSK by $90^\circ$ (QBPSK, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{469}{470}).
+Legacy pilots are $p_n \cdot (1, 1, 1, -1)$ on subcarriers $-21, -7, 7, 21$. For one HT stream, the pilot pattern $(1, 1, 1, -1)$ rotates by one position per data symbol (\std{19.3.11.10}, \std{Table 19-19}). In HT-mixed format, data symbol $n$ uses polarity $p_{n+3}$, with $n=0$ for the first data symbol (\std{19.3.11.11.3}, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{527}{562}). For the two HT-SIG symbols the data points swap I and Q, which rotates BPSK by $90^\circ$ (QBPSK, \hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{469}{470}).
 
 \stagefield{Inputs} \sig{mod_IQ}, \sig{pilot_scram_state}, \sig{PKT_TYPE}, \sig{ofdm_cnt_FSM2}.
 
