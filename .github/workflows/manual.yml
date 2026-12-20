@@ -26,14 +26,29 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # An official release must have its row in the revision history, so
-      # that the PDF, the tag and the history name the same release.
+      # The first data row is the newest release. Compare the tag literally
+      # in its Edition cell so examples in comments cannot satisfy the check.
       - name: Check the tag against the revision history
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          if ! grep -qF -- "$GITHUB_REF_NAME," chapters/backmatter/revisions.tex; then
-            echo "No row of chapters/backmatter/revisions.tex names $GITHUB_REF_NAME."
-            echo "Write '$GITHUB_REF_NAME, <date>' in the Edition cell of the newest row, then tag again."
+          if ! awk -F '&' '
+            {
+              sub(/^[[:space:]]+/, "")
+              gsub(/\\%/, "")
+              sub(/%.*/, "")
+            }
+            /^\\endhead/ { body = 1; next }
+            /^\\(bottomrule|end\{longtable\})/ { exit }
+            body && NF {
+              prefix = ENVIRON["GITHUB_REF_NAME"] ","
+              date = substr($1, length(prefix) + 1)
+              row = NF >= 3 && /\\\\\*?[[:space:]]*$/
+              found = row && index($1, prefix) == 1 && date ~ /[^[:space:]]/
+              exit
+            }
+            END { exit !found }
+          ' chapters/backmatter/revisions.tex; then
+            echo "Expected '$GITHUB_REF_NAME, <date>' in the newest Edition cell of chapters/backmatter/revisions.tex."
             exit 1
           fi
 
