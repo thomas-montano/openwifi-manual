@@ -241,7 +241,11 @@ Only one word differs. For HT MCS 0 with short GI and 3000 bytes ($N=926$), L-SI
 
 \stagefield{Purpose} Send a CTS to the own address before a frame with \regf{4}{31}, then the frame after a SIFS.
 
-\stagefield{Algorithm} \state{DO_CTS_TOSELF} runs a counter from 0 to 2000, 20\,\textmu s, and uses it as the write address (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{481}{496}). Its first 4 cycles write the CTS: an L-SIG with LENGTH 14 and the RATE of \regf{4}{7:4} or \regf{4}{3:0} to words 0 and 1, then the frame control 0x00C4, the Duration of \regf{4}{23:8}, and the receiver address \port{mac_addr} to words 2 and 3. The FCS comes from \module{openofdm_tx}. The start fires when the counter equals the threshold, and again 1024 cycles later, when the 10-bit address wraps to the threshold. At 6\,Mb/s the second start comes while \module{openofdm_tx} still sends the CTS and has no effect. At 54\,Mb/s \module{openofdm_tx} has finished the CTS by then and sends it a second time, directly after the first (simulated). At 2000 the counter sets \port{cts_toself_rf_is_ongoing} and waits until the IQ FIFO is empty. \state{WAIT_SIFS} then counts the SIFS of \reg{6}, and the controller enters \state{DO_TX} with the read enable set (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{498}{504}).
+\stagefield{Algorithm} \state{DO_CTS_TOSELF} counts from 0 to 2000 in 20\,\textmu s and uses the low 10 bits as the write address (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{481}{496}). Its first 4 cycles write the CTS: an L-SIG with LENGTH 14 and the RATE of \regf{4}{7:4} or \regf{4}{3:0} to words 0 and 1, then the frame control 0x00C4, the Duration of \regf{4}{23:8}, and the receiver address \port{mac_addr} to words 2 and 3. The FCS comes from \module{openofdm_tx}.
+
+With the driver threshold of 2, the write address matches at counts 2 and 1026 (\cref{reg:txi-2}). Each match triggers \port{phy_tx_start} (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{729}{734}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{242}).
+
+At count 2000 the controller sets \port{cts_toself_rf_is_ongoing} and waits until the IQ FIFO is empty. \state{WAIT_SIFS} then counts the SIFS of \reg{6}, and the controller enters \state{DO_TX} with the read enable set (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{498}{504}).
 
 This path skips \state{CHECK_AGGR} and the header states, with three consequences, all confirmed by the simulation of \cref{sec:txi-tb}:
 
@@ -259,9 +263,9 @@ This path skips \state{CHECK_AGGR} and the header states, with three consequence
 
 \stagefield{Latency} CTS start 4 cycles after the entry into \state{DO_CTS_TOSELF} with the driver threshold. The frame enters \state{DO_TX} the SIFS of \reg{6} plus 1 cycle after the IQ FIFO empties, 1601 cycles with the driver value.
 
-\stagefield{Throughput} One CTS per protected frame.
+\stagefield{Throughput} In simulation with the driver threshold, \module{openofdm_tx} ignores the second start at 6\,Mb/s because it is still sending the CTS. At 54\,Mb/s the first CTS has finished, so the transmitter sends it again immediately (\cref{tab:txi-cts-timing}).
 
-\stagefield{Configuration} \reg{4}, \reg{6}.
+\stagefield{Configuration} \reg{2}, \reg{4}, \reg{6}.
 
 \stagefield{Source} \hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{481}{504}, \hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{254}{255}.
 

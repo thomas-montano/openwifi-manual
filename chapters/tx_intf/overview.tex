@@ -27,7 +27,7 @@ The sample path scales the output of \module{openofdm_tx} and buffers it in a FI
 \label{sec:txi-limits}
 
 \begin{itemize}
-  \item \textbf{CTS-to-self:} The frame after the CTS is written from word 0 without its L-SIG and HT-SIG, with the word count of the previous frame. The words it leaves in its queue shift every later frame of that queue. A CTS at 54\,Mb/s goes out twice (\cref{sec:txi-stage-cts}).
+  \item \textbf{CTS-to-self:} The frame after the CTS is written from word 0 without its L-SIG and HT-SIG, with the word count of the previous frame. The words it leaves in its queue shift every later frame of that queue. With the driver threshold, simulation shows two transmissions of the CTS at 54\,Mb/s (\cref{sec:txi-stage-cts}).
   \item \textbf{One transmit stream:} Both antennas carry the same stream. \port{iq1_for_check} is 0 (\hwsrc{ip/tx_intf/src/tx_intf.v}{248}).
   \item \textbf{No DSSS:} Rate codes 0 to 3 of register 17 are sent as 6\,Mb/s, and codes 12 to 15 give the RATE 0000 (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{257}{275}).
   \item \textbf{L-SIG with short GI:} The 16-bit dividend overflows above 910 data symbols, so the L-SIG LENGTH is wrong for an HT Length of 2955 bytes or more at MCS 0, or 5913 bytes or more at MCS 1 (\cref{sec:txi-stage-hdr}).

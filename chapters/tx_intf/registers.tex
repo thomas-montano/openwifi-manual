@@ -125,7 +125,9 @@ The FIFO holds 514 samples (\cref{tab:txi-xpm-cycles}). In the simulation the sa
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-A queued frame starts only on an exact match between the write address and a nonzero threshold. For $D$ data words, the controller writes address 0, address 1 for HT only, and addresses 2 through $D+1$. It stops at $D+2$. Unless the address wraps, a threshold above $D+2$ or a threshold of 1 for a legacy frame leaves the controller in \state{DO_TX} until reset. During CTS-to-self the counter reaches 2000, so the address matches the threshold twice, 1024 cycles apart (\cref{sec:txi-stage-cts,sec:txi-fb-wrap}).
+A queued frame starts only on an exact match between the write address and a nonzero threshold. For $D$ data words, the controller writes address 0, address 1 for HT only, and addresses 2 through $D+1$. It stops at $D+2$. Unless the address wraps, a threshold above $D+2$ or a threshold of 1 for a legacy frame leaves the controller in \state{DO_TX} until reset (\cref{sec:txi-fb-wrap}).
+
+During CTS-to-self, the 10-bit address follows the low bits of a counter that runs from 0 to 2000 at 100\,MHz (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{15}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{109}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{246}, \hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{481}{487}). Thresholds 1 to 976 match at two counts, 1024 cycles apart. Thresholds 977 to 1023 match only once. At threshold 976, the second match persists while the counter holds at 2000 and the controller waits for the IQ FIFO to empty (\cref{sec:txi-stage-cts}).
 
 \paragraph{Driver use:} 0x28, start enabled with threshold 2 (\drvsrc[driver/tx_intf/]{tx_intf.c}{353}). The frame then starts in the cycle after word 2 is written.
 

@@ -16,7 +16,7 @@
   \midrule
   \endhead
   Function & Real-time low MAC: signal level, MAC header parsing, receive filter, CCA and NAV, DCF backoff, ACK, CTS, and Block ACK responses, ACK wait and retransmission, TSF timer, time slices, TX LO switching. \\
-  Response delay & \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, with $W$ from \reg{18} (51, so 5.1\,\textmu s) and $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}. Calibrated to SIFS, 16\,\textmu s, on the air (\cref{sec:xpu-timing-resp}). \\
+  Response delay & \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, with $W$ from \reg{18} (51, so 5.1\,\textmu s) and $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}. The target is 16\,\textmu s after the last OFDM symbol. At 5\,GHz this is SIFS. At 2.4\,GHz it includes a 6\,\textmu s signal extension and a 10\,\textmu s SIFS (\cref{sec:xpu-timing-resp}). \\
   Clock, reset & \port{s00_axi_aclk}, 100\,MHz. \port{s00_axi_aresetn} active low, synchronous. \reg{0} resets single submodules. \\
   Time bases & 10\,ns cycles, 0.1\,\textmu s register units (\vdef{COUNT_SCALE}), 1\,\textmu s pulse \port{tsf_pulse_1M}. \\
   Registers & AXI4-Lite, 8-bit byte address, 64 slots, 32 implemented (\cref{sec:xpu-regs}). Device tree compatible string \texttt{sdr,xpu}. Base 0x83C40000 on Zynq-7000 boards, 0xA0070000 on \texttt{zcu102\_fmcs2}. \\

@@ -1,4 +1,4 @@
-% SIFS from the end of a received frame on the air to the start of its
+% Delay from the end of the last OFDM symbol to the start of the
 % response on the air, not to scale. Only the xpu wait is a setting
 % (slv_reg18, tx_control.v:271, 455-457). The other parts are fixed
 % latencies of the receive and transmit paths.
@@ -19,7 +19,7 @@
 % end points above the bar
 \node[lab,anchor=south west] at (0,0.6)  {end of the last symbol on the air};
 \node[lab,anchor=south east] at (15,0.6) {response starts on the air};
-\draw[brace] (0,1.05) -- node[lab,above=5pt]{SIFS: 16\,\textmu s in both bands} (15,1.05);
+\draw[brace] (0,1.05) -- node[lab,above=5pt]{Response delay from the last OFDM symbol: 16\,\textmu s in both bands} (15,1.05);
 
 % internal milestones below the bar
 \foreach \x/\t in {3/{last sample of the frame\\at \texttt{sample\_in}}, 7/{\texttt{fcs\_out\_strobe},\\cycle $F$}, 11/{\texttt{start\_tx\_ack},\\cycle $F + N + 2$}}{
