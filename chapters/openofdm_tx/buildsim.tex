@@ -94,7 +94,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passe
 \subsection{Sub-IP}
 \label{sec:otx-subip}
 
-\sigfmt{openofdm_tx} has no \file{.xci} file, no Xilinx IP core, and no XPM macro. The FIFOs and memories are inferred from \module{dpram}, \module{ram_simo}, and the case statements. The whole core therefore simulates in any Verilog simulator.
+\sigfmt{openofdm_tx} has no \file{.xci} file, no Xilinx IP core, and no XPM macro. The FIFOs and memories are inferred from \module{dpram}, \module{ram_simo}, and the case statements. The core therefore needs no Xilinx simulation library. Icarus Verilog 12 runs it with the testbench of the repository (\cref{tab:otx-vectors}).
 
 \subsection{Resource use and timing slack}
 \label{sec:otx-resources}

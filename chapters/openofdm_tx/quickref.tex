@@ -9,7 +9,7 @@
   Traps & With short GI at MCS 5 to 7, the behavioral FIFO model underruns beyond 102 data symbols. A start pulse under hold hangs the core. The last sample is lost if hold is high in the cycle of \port{phy_tx_done}. More than 1019 legacy or 1015 HT data symbols give wrong guard intervals. With long GI, 1023 or 1019 data symbols or more never end (\cref{sec:otx-gotchas}). \\
   Clocks, resets & \port{clk} and \port{s00_axi_aclk} must be the same 100\,MHz clock. Synchronous resets: \port{phy_tx_arestn}, \regf{0}{0}, and a self-reset after every packet (\cref{sec:otx-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 4 of 32 slots implemented (32 bits each). RW: 0--2. RO: 20, undriven (\cref{sec:otx-regs}). Device tree compatible string \texttt{sdr,openofdm\_tx}. Base 0x83C10000 on Zynq-7000 boards, 0xA0030000 on \texttt{zcu102\_fmcs2}. \\
-  Sub-IP & None. No Xilinx IP and no XPM, so the core simulates in any Verilog simulator. \\*
+  Sub-IP & No Xilinx IP cores or XPM macros (\cref{sec:otx-subip}). \\*
   Source & \texttt{open-sdr/openwifi-hw}, commit \texttt{\HwCommitShort}, \file{ip/openofdm_tx}. Top level \hwfile{ip/openofdm_tx/src/openofdm_tx.v}. \\
 \end{quickfacts}
 
@@ -35,7 +35,8 @@
   \hwfile{ip/openofdm_tx/src/dot11_tx.v} & Datapath, FSM1 to FSM3, FIFOs, output. \\
   \hwfile{ip/openofdm_tx/src/punc_interlv_lut.v}, \hwfile{ip/openofdm_tx/src/modulation.v} & Puncturing, interleaving, and constellation tables. \\
   \hwfile{ip/openofdm_tx/src/ifftmain.v} & Generated 64-point IFFT. \\
-  \hwfile{ip/openofdm_tx/openofdm_tx.tcl} & Standalone project and generated include file. \\*
+  \hwfile{ip/openofdm_tx/openofdm_tx.tcl} & Standalone project and generated include file. \\
+  \hwfile{ip/openofdm_tx/src/dot11_tx_tb.v} & Testbench for \module{dot11_tx} with ready tied high (\cref{sec:otx-tb}). \\*
   \drvfile[]{driver/openofdm_tx/openofdm_tx.c}, \drvfile[]{driver/hw_def.h} & Linux register setup. \\
 \end{quicksources}
 
