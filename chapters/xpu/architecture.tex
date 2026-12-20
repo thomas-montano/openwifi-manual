@@ -29,7 +29,7 @@
   \sig{iq_rssi_half_db} & 9-bit signed, 0.5\,dB steps. A piecewise quadratic function of the mean amplitude $x = (\overline{|I|} + \overline{|Q|})/2$, in five segments split at $x$ = 155, 516, 1733, and 5790. & \hwsrcr{ip/xpu/src/iq_rssi_to_db.v}{89}{118} \\
   AD9361 gain & 7 bits, dB, \port{gpio_status}[6:0]. & \hwsrc{ip/rx_intf/src/gpio_status_rf_to_bb.v}{40} \\
   Times in registers & Unsigned microseconds, or unsigned 0.1\,\textmu s where \cref{tab:xpu-timebases} says so. & \\
-  Response correction $r$ & $\lfloor 25\,n/256 \rfloor$ in 0.1\,\textmu s for $n$ = \port{n_bit_in_last_sym}, 0 to 25. & \hwsrcr{ip/xpu/src/xpu.v}{337}{338} \\
+  Response correction $r$ & $\lfloor 25\,n/256 \rfloor$ in 0.1\,\textmu s, 0 to 25, for $n$ = \port{n_bit_in_last_sym}, which the receiver reports up to 258 (\cref{sec:xpu-timing-resp}). & \hwsrcr{ip/xpu/src/xpu.v}{337}{338} \\
   NAV, backoff timers & 15-bit and 13-bit unsigned microseconds. & \hwsrc{ip/xpu/src/csma_ca.v}{97}, \hwsrcr{ip/xpu/src/csma_ca.v}{119}{120} \\
   Contention window & Exponent $e$, 4 bits. The random backoff is $e$ random bits, 0 to $2^e - 1$ slots. & \hwsrcr{ip/xpu/src/csma_ca.v}{259}{299} \\
   MAC fields & Little endian: the first byte on the air in bits [7:0]. Addresses are 48 bits with address byte 0 in [7:0]. & \hwsrcr{ip/xpu/src/phy_rx_parse.v}{102}{157} \\*
@@ -514,3 +514,23 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 }
 
 States 1 to 3 have no timeout. A frame that ends before the address the state waits for leaves the filter there, and the filter ignores the header of the next frame. It moves on when an address of a later frame becomes valid, and it then decides for that frame without its length check (\cref{sec:xpu-gotchas}).
+
+\subsection{Constraints on a new or changed stage}
+\label{sec:xpu-constraints}
+
+\begin{itemize}
+  \item Keep at least 5 cycles between level samples. \module{iq_rssi_to_db} uses 4 of them, and the moving averages detect each write from the XPM write count, so they need idle cycles between strobes (\cref{sec:xpu-stage-rssi}).
+  \item Keep the scale and offset of \port{rssi_half_db}, or update the power threshold \regf[orx]{2}{10:0} of \module{openofdm_rx}, the channel busy threshold \regf{8}{10:0}, and the level triggers of \module{side_ch} to match (\cref{tab:xpu-impact}).
+  \item Give a new filter state an exit for a frame that ends before the byte it waits for. States 1 to 3 have none, so a short frame leaves the filter waiting and the next frame skips the length check (\cref{sec:xpu-fsm-filter}). Keep one pulse of \port{block_rx_dma_to_ps_valid} per frame, with \port{block_rx_dma_to_ps} valid in the same cycle, as \module{rx_intf} expects.
+  \item Recalibrate $W$ in \reg{18} after adding latency between the FCS strobe and \port{start_tx_ack}, in \module{openofdm_rx} before its FCS strobe, or between \module{tx_intf} and the DAC. Such latency moves the start of every response. Keep $W$ at 32 or more (\cref{tab:xpu-wlimits}, \cref{sec:xpu-ackmeasure}).
+  \item Replace the factor $25/256$ of the correction $r$ (\hwsrc{ip/xpu/src/xpu.v}{337}) for a receiver with another decoding rate or a clock other than 100\,MHz. The factor assumes that \module{openofdm_rx} decodes one bit per cycle at 100\,MHz, and \sigfmt{NUM_CLK_PER_US} does not scale it (\cref{sec:xpu-timing-resp}).
+  \item Keep $N$ at 63 or more. The copy of the Block ACK bitmap runs only in \state{PREP_ACK} and takes 64 cycles, one bit per cycle. A longer bitmap needs a longer minimum wait (\cref{tab:xpu-wlimits}, \cref{tab:xpu-budgets}).
+  \item Account for lost responses when adding a state to \module{tx_control}. Only an FCS strobe in \statein{tx_control}{IDLE} starts a response, so a frame that ends while the new state is active gets none (\cref{sec:xpu-stage-txctl}).
+  \item Serve the response words at the \port{bram_addr} values of \cref{tab:xpu-respwords}, one cycle after the address. \module{tx_intf} passes the address of \module{openofdm_tx} and the words through without a register, so this delay is the read latency 1 of the frame buffer (\hwsrcr{ip/xpu/src/tx_control.v}{467}{497}, \hwsrc{ip/tx_intf/src/tx_intf.v}{251}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{248}).
+  \item Keep \port{ack_tx_flag} high for the whole response and \port{retrans_in_progress} for the whole retransmission. \module{tx_intf} selects its frame source and its write port with these levels. It starts no queued frame while \port{ack_tx_flag} is high, and no frame of queues 1 to 3 while \port{retrans_in_progress} is high. A frame of queue 0 pulses \port{quit_retrans} instead, which ends the retransmission (\cref{tab:xpu-impact}, \cref{sec:txi-stage-queue}).
+  \item Put the new result on \port{tx_status} by the cycle after \port{tx_try_complete}, in the layout of \cref{tab:xpu-ports-txout}. \module{tx_intf} writes it into its status FIFO in that cycle.
+  \item Keep the state codes of \cref{tab:xpu-txstates}, or update triggers 16 and 24 of \module{side_ch} and the ACK timing measurement to match. Both compare \port{tx_control_state} with fixed codes (\cref{tab:xpu-impact}).
+  \item Fit latency added in \module{openofdm_rx} between the header and FCS strobes of an ACK into the margin of the ACK FCS timeout, 2.5\,\textmu s in the 14-byte receiver test (\cref{tab:xpu-budgets}).
+  \item Count aclk cycles for a wait that must be exact to less than 1\,\textmu s. A wait counted on \port{tsf_pulse_1M} lasts between $k-1$ and $k$\,\textmu s (\cref{sec:xpu-conventions}).
+  \item Keep reset value 0 of a new register backward compatible, because the driver writes only the registers it knows (\cref{sec:xpu-addreg}). Every write to it also reloads the time slices of the queues named in [21:20] of \reg{20} to \reg{22} (\cref{reg:xpu-20}).
+\end{itemize}
