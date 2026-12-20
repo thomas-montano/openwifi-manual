@@ -7,7 +7,7 @@ Each cycle starts on a rising edge of aclk. Registered outputs change at that ed
 \subsection{Normal packet}
 \label{sec:orx-timing-normal}
 
-\Cref{fig:orx-wave-packet} shows the port activity for a legacy packet with a RATE other than 6 Mb/s. \Cref{tab:orx-milestones} gives the exact rule for each event.
+\Cref{fig:orx-wave-packet} shows the port activity for a legacy packet with a RATE other than 6\,Mb/s. \Cref{tab:orx-milestones} gives the exact rule for each event.
 
 \begin{figure}[H]
   \centering
@@ -33,7 +33,7 @@ Each cycle starts on a rising edge of aclk. Registered outputs change at that ed
   \port*{demod_is_ongoing} rises & 1 cycle after \port{long_preamble_detected}. & \src{dot11.v}{690} \\
   \port*{phase_offset_taken} valid & With \port{long_preamble_detected}. & \srcr{sync_long.v}{423}{428} \\
   L-SIG bytes & After the L-SIG symbol has passed the FFT, the equalizer, and the decoder. & \cref{sec:orx-latency} \\
-  Header strobe & Legacy, RATE not 6 Mb/s: 3 cycles after the third L-SIG byte. Other cases in \cref{tab:orx-hdr-variants}. & \cref{sec:orx-timing-header} \\
+  Header strobe & Legacy, RATE not 6\,Mb/s: 3 cycles after the third L-SIG byte. Other cases in \cref{tab:orx-hdr-variants}. & \cref{sec:orx-timing-header} \\
   \port*{phy_len_valid} & 1 cycle after the start cycle $S$ for one symbol, otherwise $N_\mathrm{SYM} + 1$ cycles after it. $S$ is the cycle of the legacy header strobe, or the first cycle after \state{S_CHECK_HT_SIG} for HT (\cref{sec:orx-stage-phylen}). & \srcr{phy_len_calculation.v}{94}{112} \\
   \port*{fcs_out_strobe} & 2 cycles after the last byte of the PSDU or MPDU. & \cref{sec:orx-timing-fcs} \\*
   \port*{demod_is_ongoing} falls & 2 cycles after \port{fcs_out_strobe}. & \src{dot11.v}{629} \\
@@ -44,12 +44,12 @@ Each cycle starts on a rising edge of aclk. Registered outputs change at that ed
 \subsection{Header valid relative to the SIGNAL field}
 \label{sec:orx-timing-header}
 
-For a legacy packet with a RATE other than 6 Mb/s, \port*{pkt_header_valid} and \port*{pkt_header_valid_strobe} are high together for exactly one cycle, $A{+}3$, where $A$ is the cycle in which the third L-SIG byte is on \port{byte_out} with \port{byte_out_strobe} high. \port*{pkt_len} and \port*{pkt_rate} hold the L-SIG values from $A{+}2$ (\cref{fig:orx-wave-header}).
+For a legacy packet with a RATE other than 6\,Mb/s, \port*{pkt_header_valid} and \port*{pkt_header_valid_strobe} are high together for exactly one cycle, $A{+}3$, where $A$ is the cycle in which the third L-SIG byte is on \port{byte_out} with \port{byte_out_strobe} high. \port*{pkt_len} and \port*{pkt_rate} hold the L-SIG values from $A{+}2$ (\cref{fig:orx-wave-header}).
 
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_header}
-  \caption[Header valid for a legacy packet]{Header valid for a legacy packet with a RATE other than 6 Mb/s. \sigfmt{byte_count} increments the cycle after each byte (\srcr{dot11.v}{720}{742}). \state{S_CHECK_SIGNAL} sets the flags (\srcr{dot11.v}{775}{778}) and \state{S_DECODE_DATA} clears them (\srcr{dot11.v}{1109}{1110}).}
+  \caption[Header valid for a legacy packet]{Header valid for a legacy packet with a RATE other than 6\,Mb/s. \sigfmt{byte_count} increments the cycle after each byte (\srcr{dot11.v}{720}{742}). \state{S_CHECK_SIGNAL} sets the flags (\srcr{dot11.v}{775}{778}) and \state{S_DECODE_DATA} clears them (\srcr{dot11.v}{1109}{1110}).}
   \label{fig:orx-wave-header}
 \end{figure}
 
@@ -67,8 +67,8 @@ In every case the header strobe falls in the first cycle of \state{S_DECODE_DATA
   Packet & Header strobe & Source \\
   \midrule
   \endhead
-  Legacy, RATE not 6 Mb/s & Cycle $A{+}3$, as above. & \srcr{dot11.v}{763}{779} \\
-  Legacy, RATE 6 Mb/s & 1 cycle after the QBPSK test decides legacy. A clean legacy symbol needs 10 equalizer outputs, and mixed comparisons can take up to 16 (stage 8). The header therefore comes about one symbol later than for other legacy rates. & \srcr{dot11.v}{799}{824} \\
+  Legacy, RATE not 6\,Mb/s & Cycle $A{+}3$, as above. & \srcr{dot11.v}{763}{779} \\
+  Legacy, RATE 6\,Mb/s & 1 cycle after the QBPSK test decides legacy. A clean legacy symbol needs 10 equalizer outputs, and mixed comparisons can take up to 16 (stage 8). The header therefore comes about one symbol later than for other legacy rates. & \srcr{dot11.v}{799}{824} \\
   HT, not aggregated & 1 cycle after \state{S_HT_LTS} has counted 64 FFT outputs of the HT-LTF. & \srcr{dot11.v}{985}{1000} \\*
   HT, aggregated & 1 cycle after the fourth byte of each valid delimiter with a nonzero length. \port*{pkt_len} is the MPDU length. & \srcr{dot11.v}{1015}{1044} \\
   \bottomrule
@@ -80,7 +80,7 @@ In every case the header strobe falls in the first cycle of \state{S_DECODE_DATA
 \begin{figure}[H]
   \centering
   \input{figures/openofdm_rx/wave_ht}
-  \caption[Header timing for legacy 6 Mb/s and HT]{Header timing for legacy 6 Mb/s and non-aggregated HT, not to scale. The QBPSK test in state 5 selects the path. The header strobe follows that test for legacy 6 Mb/s, or the HT-LTF for HT (\srcr{dot11.v}{790}{825}, \srcr{dot11.v}{969}{1002}).}
+  \caption[Header timing for legacy 6\,Mb/s and HT]{Header timing for legacy 6\,Mb/s and non-aggregated HT, not to scale. The QBPSK test in state 5 selects the path. The header strobe follows that test for legacy 6\,Mb/s, or the HT-LTF for HT (\srcr{dot11.v}{790}{825}, \srcr{dot11.v}{969}{1002}).}
   \label{fig:orx-wave-ht}
 \end{figure}
 
@@ -190,11 +190,11 @@ For the non-aggregated test frames at FFT window shift 4, \port*{fcs_out_strobe}
 \subsection{Budgets}
 \label{sec:orx-budgets}
 
-A budget is a deadline that the rest of openwifi sets for this core. A change that adds cycles must fit the margin, or change the side that sets the deadline. The numbers are for the 100 MHz clock of the openwifi boards.
+A budget is a deadline that the rest of openwifi sets for this core. A change that adds cycles must fit the margin, or change the side that sets the deadline. The numbers are for the 100\,MHz clock of the openwifi boards.
 
 {\small
 \begin{longtable}{@{}L{0.14}L{0.34}L{0.32}L{0.20}@{}}
-  \caption{Budgets at 100 MHz.}\label{tab:orx-budgets}\\
+  \caption{Budgets at 100\,MHz.}\label{tab:orx-budgets}\\
   \toprule
   Budget & Available & Used by the core & Margin \\
   \midrule
@@ -203,7 +203,7 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
   Budget & Available & Used by the core & Margin \\
   \midrule
   \endhead
-  Sample spacing & 5 cycles per sample at 20 Msps (\hwsrc{ip/board_def.v}{11}). & 5 cycles, by the L-LTF correlator (stage 3). & None. \\
+  Sample spacing & 5 cycles per sample at 20\,Msps (\hwsrc{ip/board_def.v}{11}). & 5 cycles, by the L-LTF correlator (stage 3). & None. \\
   HT-STF skip & \state{S_CHECK_HT_SIG} between the last bin of window 5 leaving \module{rot_after_fft} and the first bin of window 6 reaching the equalizer (\cref{sec:orx-align}). & \state{S_CHECK_HT_SIG} 717 cycles after the first FFT input of window 4, 33 cycles after the first limit. & The HT-SIG path can be up to 32 cycles faster or up to 303 cycles slower, in simulation. The mean strobe spacing can grow to 5.4 cycles. \\
   FFT input & 400 cycles per symbol, 360 with short GI. & 65 cycles per window (stage 4). & 335 cycles with long GI, 295 with short GI. \\
   Decoder & 400 cycles per symbol, 360 with short GI. & The deinterleaver input, which spans most of the 64-cycle equalizer pass, then $N_\mathrm{DBPS} + 1$ output cycles (stage 10), 261 at MCS 7. & 33 cycles at MCS 7 with short GI, from the last deinterleaver output of a symbol to the first point of the next, in simulation. \\
@@ -215,7 +215,7 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
 
 \paragraph{Adding latency:} Every cycle added between \port{sample_in} and \port{fcs_out_strobe} delays the ACK by one cycle. \Cref{sec:orx-timing-ack} gives the rules.
 
-\paragraph{Adding cycles per sample or per symbol:} Stage 3 has no spare cycle at 100 MHz. The decoder has the smallest per-symbol margin, at MCS 7 with short GI. If a stage needs more than a symbol time, the next symbol arrives before it is done. The equalizer then drops the new bins (stage 7), and the deinterleaver writes them over the symbol it is still reading (stage 10).
+\paragraph{Adding cycles per sample or per symbol:} Stage 3 has no spare cycle at 100\,MHz. The decoder has the smallest per-symbol margin, at MCS 7 with short GI. If a stage needs more than a symbol time, the next symbol arrives before it is done. The equalizer then drops the new bins (stage 7), and the deinterleaver writes them over the symbol it is still reading (stage 10).
 
 \subsection{\texorpdfstring{ACK timing contract with \texttt{xpu}}{ACK timing contract with xpu}}
 \label{sec:orx-timing-ack}

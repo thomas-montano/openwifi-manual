@@ -112,7 +112,7 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} The driver writes $(64 \ll 16) \,|\, \mathit{th}$ with $\mathit{th} = 2\,(c + d)$, where $d$ is the threshold in dBm and $c$ is the RSSI correction, 153 in the 2.4 GHz band and 145 in the 5 GHz band (\drvsrcr{sdr.c}{188}{190}, \drvsrcr{sdr.c}{203}{222}). $d$ defaults to $-95$ dBm (\drvsrc{hw_def.h}{253}). The write happens after every RF tuning (\drvsrc{sdr.c}{263}) and when driver register \texttt{drv\_rx 0} is set (\drvsrcr{sdrctl_intf.c}{316}{317}). The default gives 0x00400064 at 5 GHz and 0x00400074 at 2.4 GHz. \sigfmt{hw_init} does not write this register.
+\paragraph{Driver use:} The driver writes $(64 \ll 16) \,|\, \mathit{th}$ with $\mathit{th} = 2\,(c + d)$, where $d$ is the threshold in dBm and $c$ is the RSSI correction, 153 in the 2.4\,GHz band and 145 in the 5\,GHz band (\drvsrcr{sdr.c}{188}{190}, \drvsrcr{sdr.c}{203}{222}). $d$ defaults to $-95$ dBm (\drvsrc{hw_def.h}{253}). The write happens after every RF tuning (\drvsrc{sdr.c}{263}) and when driver register \texttt{drv\_rx 0} is set (\drvsrcr{sdrctl_intf.c}{316}{317}). The default gives 0x00400064 at 5\,GHz and 0x00400074 at 2.4\,GHz. \sigfmt{hw_init} does not write this register.
 
 \begin{lstlisting}[style=shell]
 # make the receiver ignore signals below -85 dBm (driver register drv_rx 0)
@@ -207,13 +207,13 @@ Each register below has a field table. ``Drives'' names the RTL signal the field
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[16:0] & \sig{phase_offset_abs_th} (\src{openofdm_rx.v}{199}) & 0 & Watchdog event 0 when the absolute CFO value in use exceeds this value at \port{long_preamble_detected} (\srcr{signal_watchdog.v}{204}{210}). One LSB is about 6.2 kHz (\cref{tab:orx-formats}). \\
+  {}[16:0] & \sig{phase_offset_abs_th} (\src{openofdm_rx.v}{199}) & 0 & Watchdog event 0 when the absolute CFO value in use exceeds this value at \port{long_preamble_detected} (\srcr{signal_watchdog.v}{204}{210}). One LSB is about 6.2\,kHz (\cref{tab:orx-formats}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-\paragraph{Driver use:} 11 (\drvsrc{hw_def.h}{258}, \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{109}), about 68 kHz. \srcf{dot11_tb.v} uses 22 (\src{dot11_tb.v}{709}).
+\paragraph{Driver use:} 11 (\drvsrc{hw_def.h}{258}, \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{109}), about 68\,kHz. \srcf{dot11_tb.v} uses 22 (\src{dot11_tb.v}{709}).
 
 % ------------------------------------------------------------------ reg 19
 \subsection{Register 19 (0x4C): CFO override}
@@ -275,7 +275,7 @@ Each state change shifts the history, so the states of a failed packet are overw
   2, 3, 0 & Abort while decoding the L-SIG. & Watchdog event 0, 1, or 2. Counters 0 to 2, \reg{21}. \\
   3, 4, 14, 0 & L-SIG check failed. & Low SNR or bad timing. The status code names the failed check (\cref{tab:orx-status}). \\
   5, 6, 7, 15, 0 & HT-SIG CRC failed. & Low SNR, or a non-HT packet misdetected as HT. \\
-  7, 8, 15, 0 & HT-SIG unsupported. & The sender uses 40 MHz, MCS above 7, STBC, or LDPC (\cref{sec:orx-limits}). \\
+  7, 8, 15, 0 & HT-SIG unsupported. & The sender uses 40\,MHz, MCS above 7, STBC, or LDPC (\cref{sec:orx-limits}). \\
   11, 16, 0 & A-MPDU delimiter search gave up. Retries stay in state 11 and add no entry (\src{dot11.v}{293}). & Bit errors in the payload. \\*
   12, 16, 0 & Packet decoded to the end. & The FCS result is on \port{fcs_ok}. Frame filtering follows in \module{xpu} and the driver. \\
   \bottomrule
@@ -389,7 +389,7 @@ The openwifi driver brings the receiver up with the writes below, in this order.
   4 & \reg{5} & 0x00000304 & FFT window shift 4, equalizer monitor threshold 48. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{108} \\
   5 & \reg{18} & 0x0000000B & CFO watchdog threshold 11. & \drvsrc[driver/openofdm_rx/]{openofdm_rx.c}{109} \\
   6 & \reg{0} & 0 eight times, 0xFFFFFFFF 32 times, 0 eight times & Holds the receiver in reset during the 32 writes, then releases it. & \drvsrcr[driver/openofdm_rx/]{openofdm_rx.c}{112}{117} \\*
-  7 & \reg{2} & 0x00400064 at 5 GHz, 0x00400074 at 2.4 GHz & DC watchdog threshold 64 and power threshold. Written after every RF tuning, not by \sigfmt{hw_init}. Until then \regf{2}{23:16} is 0 and the receiver stays in reset. & \drvsrc{sdr.c}{263}, \cref{reg:orx-2} \\
+  7 & \reg{2} & 0x00400064 at 5\,GHz, 0x00400074 at 2.4\,GHz & DC watchdog threshold 64 and power threshold. Written after every RF tuning, not by \sigfmt{hw_init}. Until then \regf{2}{23:16} is 0 and the receiver stays in reset. & \drvsrc{sdr.c}{263}, \cref{reg:orx-2} \\
   \bottomrule
 \end{longtable}
 }

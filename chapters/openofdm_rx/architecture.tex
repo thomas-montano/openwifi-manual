@@ -44,7 +44,7 @@
   Equalizer output, \port{equalizer} & 16-bit signed I and Q. The intended unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. Confirming this scale depends on the complex-product question below. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
   Soft bit & 3 bits, offset binary. Soft values use 0 for a confident 1 and 7 for a confident 0. With \regf{4}{0} = 0, hard decisions use 0 for bit 0 and 7 for bit 1. & \srcr{demodulate.v}{354}{362}, \srcr{demodulate.v}{532}{547}, \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
   LLR weight & 34-bit unsigned $\lfloor 4\,|H|^2 / \max(1, \lfloor \sigma^2/128 \rfloor) \rfloor$. & \srcr{ofdm_decoder.v}{93}{101} \\*
-  \port{rssi_half_db} & 11-bit signed, 0.5 dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
+  \port{rssi_half_db} & 11-bit signed, 0.5\,dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
   \bottomrule
 \end{longtable}
 }
@@ -134,7 +134,7 @@ In parallel, during the 22-sample skip and the search, \module{fifo_sample_delay
 
 \stagefield{Latency} \module{stage_mult} 5 cycles (\srcr{stage_mult.v}{171}{177}). \module{phase} 40 cycles: 2 for magnitude and octant, 36 for the divider, 2 for the LUT and the output register (\srcr{phase.v}{47}{87}, \file{div_gen_div_gen_0_0.xci}).
 
-\stagefield{Throughput} At least 5 cycles per sample, which is the whole budget at 100 MHz (\cref{sec:orx-budgets}). A strobe starts the first pass of \module{stage_mult}, the next three cycles run passes 2 to 4, and the fifth returns the sequencer to idle. A strobe in any of those four cycles breaks the correlation (\srcr{sync_long.v}{534}{632}). One more pass would break 20 Msps at 100 MHz.
+\stagefield{Throughput} At least 5 cycles per sample, which is the whole budget at 100\,MHz (\cref{sec:orx-budgets}). A strobe starts the first pass of \module{stage_mult}, the next three cycles run passes 2 to 4, and the fifth returns the sequencer to idle. A strobe in any of those four cycles breaks the correlation (\srcr{sync_long.v}{534}{632}). One more pass would break 20\,Msps at 100\,MHz.
 
 \stagefield{Configuration} \regf{5}{3:0}, \reg{19}.
 
@@ -160,7 +160,7 @@ The first two windows are the two L-LTF copies, back to back. Before every later
 
 \stagefield{Latency} Rotator 7 cycles (\srcr{rotate.v}{53}{82}). FFT 212 cycles from the first input sample of a window on \sig{fft_in_stb} to the first bin on \sig{fft_valid}, 149 cycles from the last input sample. The 64 bins leave in 64 consecutive cycles, and \sig{sync_long_out_strobe} is \sig{fft_valid} registered once (\src{sync_long.v}{515}). These are simulation measurements, the same for every window of every run of \cref{sec:orx-simruns}, and for the \texttt{zynquplus} core in a run of the default vector in the project for \texttt{zcu102\_fmcs2}.
 
-\stagefield{Throughput} A window loads 64 samples in 64 consecutive cycles, after one cycle that checks the start condition (\srcr{sync_long.v}{447}{499}): 65 of the 400 cycles of a symbol at 100 MHz. A window starts whenever more than 88 samples wait, so after a backlog, windows follow each other every 65 cycles. In the runs of \cref{sec:orx-simruns}, every window after window 0 starts 1 cycle after a sample strobe, so no backlog builds up. Window 1 starts 303 cycles after window 0, 5 cycles less for each step of \regf{5}{3:0} above 4, and every later window one symbol time after the one before it: 400 cycles, or 360 with short GI.
+\stagefield{Throughput} A window loads 64 samples in 64 consecutive cycles, after one cycle that checks the start condition (\srcr{sync_long.v}{447}{499}): 65 of the 400 cycles of a symbol at 100\,MHz. A window starts whenever more than 88 samples wait, so after a backlog, windows follow each other every 65 cycles. In the runs of \cref{sec:orx-simruns}, every window after window 0 starts 1 cycle after a sample strobe, so no backlog builds up. Window 1 starts 303 cycles after window 0, 5 cycles less for each step of \regf{5}{3:0} above 4, and every later window one symbol time after the one before it: 400 cycles, or 360 with short GI.
 
 \stagefield{Configuration} \regf{5}{3:0}. The short GI choice follows the HT-SIG.
 
@@ -256,7 +256,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 \subsection{Stage 8: HT detection}
 \label{sec:orx-stage-htdetect}
 
-\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6 Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK. An HT-mixed format PPDU always has RATE 6 Mb/s in its L-SIG (\std{10.27.4}), and its HT-SIG is the BPSK of the L-SIG rotated by $90^\circ$ (\std{19.3.9.4.3}). The 6 Mb/s condition applies only to L-SIG, not to the HT payload. \state{S_HT_SIGNAL} obtains the actual rate from the HT-SIG MCS field (\src{dot11.v}{863}).
+\stagefield{Purpose} Decide whether the symbol after an L-SIG with RATE 6\,Mb/s is an HT-SIG, which is QBPSK, or legacy data, which is BPSK. An HT-mixed format PPDU always has RATE 6\,Mb/s in its L-SIG (\std{10.27.4}), and its HT-SIG is the BPSK of the L-SIG rotated by $90^\circ$ (\std{19.3.9.4.3}). The 6\,Mb/s condition applies only to L-SIG, not to the HT payload. \state{S_HT_SIGNAL} obtains the actual rate from the HT-SIG MCS field (\src{dot11.v}{863}).
 
 \stagefield{Algorithm} For each equalized data subcarrier the state machine compares $|Q|$ with $|I|$ of the previous output. It counts $|Q| \ge |I|$ and $|Q| < |I|$ separately. The symbol is HT at 8 or more of the first kind, and legacy at more than 8 of the second kind (\srcr{dot11.v}{799}{824}). The decoder is fed from the delayed copy of the equalizer output rotated by $-90^\circ$, so that a QBPSK HT-SIG reaches it as BPSK. A legacy decision switches the feed back to unrotated (\srcr{dot11.v}{822}{823}).
 
@@ -316,7 +316,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Latency} One symbol. Output starts after the whole symbol is written.
 
-\stagefield{Throughput} The input takes the 48 or 52 points of a symbol, one per strobe. The output then reads $N_\mathrm{DBPS} + 1$ LUT entries, one per cycle, after 2 cycles to fetch the base address (\srcr{deinterleave.v}{183}{227}): 25 cycles at 6 Mb/s, 217 at 54 Mb/s, and 261 at MCS 7 (\file{deinter_lut.coe}). During the output phase the write address follows the read address (\src{deinterleave.v}{212}), so the points of the next symbol must arrive after it ends.
+\stagefield{Throughput} The input takes the 48 or 52 points of a symbol, one per strobe. The output then reads $N_\mathrm{DBPS} + 1$ LUT entries, one per cycle, after 2 cycles to fetch the base address (\srcr{deinterleave.v}{183}{227}): 25 cycles at 6\,Mb/s, 217 at 54\,Mb/s, and 261 at MCS 7 (\file{deinter_lut.coe}). During the output phase the write address follows the read address (\src{deinterleave.v}{212}), so the points of the next symbol must arrive after it ends.
 
 \stagefield{Configuration} \regf{4}{0}.
 
@@ -469,7 +469,7 @@ wrapped into $[-\pi, \pi]$ (\srcr{equalizer.v}{619}{685}, \src{equalizer.v}{170}
 
 \stagefield{Latency} \port{phy_len_valid} rises at $S{+}1$ for a one-symbol packet and at $S + N_\mathrm{SYM} + 1$ otherwise. Cycle $S$ registers the bit count, and each later cycle subtracts $N_\mathrm{DBPS}$ or sets \port{phy_len_valid} when the remainder fits (\srcr{phy_len_calculation.v}{94}{112}).
 
-\stagefield{Throughput} Once per packet, at most $N_\mathrm{SYM} + 1$ cycles after $S$, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100 MHz.
+\stagefield{Throughput} Once per packet, at most $N_\mathrm{SYM} + 1$ cycles after $S$, far less than the $400\,N_\mathrm{SYM}$ cycles the data field lasts at 100\,MHz.
 
 \stagefield{Configuration} None.
 
@@ -575,7 +575,7 @@ The receive state machine is the clocked block at \srcr{dot11.v}{544}{1188}, the
   1 & \statedef{S_SYNC_SHORT} (\srcr{dot11.v}{650}{668}) & Waits for \port{short_preamble_detected}. & To 0 when \sig{power_trigger} falls. To 2 on a short preamble, with \module{sync_long} reset and enabled. \\
   2 & \statedef{S_SYNC_LONG} (\srcr{dot11.v}{670}{706}) & Counts input samples. & To 0 after more than 320 samples. To 3 on \port{long_preamble_detected}: sets \port{demod_is_ongoing}, \port{pkt_rate} = 0x0B, 24 bits to decode, resets and enables the equalizer and the decoder. \\
   3 & \statedef{S_DECODE_SIGNAL} (\srcr{dot11.v}{708}{743}) & Feeds the equalized L-SIG to the decoder and collects 3 bytes. & To 4 after 3 bytes: sets \port{pkt_len}, \port{pkt_rate}, and $22 + 8\cdot\mathrm{LENGTH}$ bits to decode. \\
-  4 & \statedef{S_CHECK_SIGNAL} (\srcr{dot11.v}{745}{781}) & Checks parity, reserved bit, tail, and RATE, in that order. & To 14 on a failure, with the header strobe. To 5 for RATE 6 Mb/s. Otherwise to 12 with the header strobe. \\
+  4 & \statedef{S_CHECK_SIGNAL} (\srcr{dot11.v}{745}{781}) & Checks parity, reserved bit, tail, and RATE, in that order. & To 14 on a failure, with the header strobe. To 5 for RATE 6\,Mb/s. Otherwise to 12 with the header strobe. \\
   5 & \statedef{S_DETECT_HT} (\srcr{dot11.v}{790}{825}) & QBPSK test on the next symbol (\cref{sec:orx-stage-htdetect}). & To 6 for HT. To 12 for legacy, with the header strobe. \\
   6 & \statedef{S_HT_SIGNAL} (\srcr{dot11.v}{827}{874}) & Collects 6 HT-SIG bytes from rotated samples. & To 7 after 6 bytes: sets \port{pkt_rate} = \texttt{\{1, MCS\}}, \port{pkt_len}, data bits to decode. \\
   7 & \statedef{S_CHECK_HT_SIG_CRC} (\srcr{dot11.v}{876}{905}) & Runs the 34 HT-SIG bits through the CRC-8, 36 cycles. & To 15 on a mismatch, with the header strobe. Otherwise to 8. \\
@@ -790,7 +790,7 @@ The watchdog enable and the CSI-over-noise reset compare state codes by order, n
   3 & \sigfmt{E_WRONG_RSVD} & L-SIG reserved bit set. \\
   4 & \sigfmt{E_WRONG_TAIL} & L-SIG tail not zero. \\
   8 & \sigfmt{E_UNSUPPORTED_MCS} & HT MCS above 7. \\
-  9 & \sigfmt{E_UNSUPPORTED_CBW} & HT 40 MHz. \\
+  9 & \sigfmt{E_UNSUPPORTED_CBW} & HT 40\,MHz. \\
   10 & \sigfmt{E_HT_WRONG_RSVD} & HT-SIG reserved bit is 0. \\
   11 & \sigfmt{E_UNSUPPORTED_STBC} & HT STBC not zero. \\
   12 & \sigfmt{E_UNSUPPORTED_FEC} & HT LDPC. \\

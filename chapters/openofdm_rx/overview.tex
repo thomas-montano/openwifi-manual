@@ -24,14 +24,14 @@ The \texttt{dot11zynq} branch configures the core through AXI4-Lite registers.
   Mode & RATE or MCS & \sigfmt{pkt_rate} & Modulation & Code rate & $N_\mathrm{DBPS}$ \\
   \midrule
   \endhead
-  Legacy 6 Mb/s  & 1011 & 0x0B & BPSK   & 1/2 & 24 \\
-  Legacy 9 Mb/s  & 1111 & 0x0F & BPSK   & 3/4 & 36 \\
-  Legacy 12 Mb/s & 1010 & 0x0A & QPSK   & 1/2 & 48 \\
-  Legacy 18 Mb/s & 1110 & 0x0E & QPSK   & 3/4 & 72 \\
-  Legacy 24 Mb/s & 1001 & 0x09 & 16-QAM & 1/2 & 96 \\
-  Legacy 36 Mb/s & 1101 & 0x0D & 16-QAM & 3/4 & 144 \\
-  Legacy 48 Mb/s & 1000 & 0x08 & 64-QAM & 2/3 & 192 \\
-  Legacy 54 Mb/s & 1100 & 0x0C & 64-QAM & 3/4 & 216 \\
+  Legacy 6\,Mb/s  & 1011 & 0x0B & BPSK   & 1/2 & 24 \\
+  Legacy 9\,Mb/s  & 1111 & 0x0F & BPSK   & 3/4 & 36 \\
+  Legacy 12\,Mb/s & 1010 & 0x0A & QPSK   & 1/2 & 48 \\
+  Legacy 18\,Mb/s & 1110 & 0x0E & QPSK   & 3/4 & 72 \\
+  Legacy 24\,Mb/s & 1001 & 0x09 & 16-QAM & 1/2 & 96 \\
+  Legacy 36\,Mb/s & 1101 & 0x0D & 16-QAM & 3/4 & 144 \\
+  Legacy 48\,Mb/s & 1000 & 0x08 & 64-QAM & 2/3 & 192 \\
+  Legacy 54\,Mb/s & 1100 & 0x0C & 64-QAM & 3/4 & 216 \\
   HT MCS 0 & 0 & 0x80 & BPSK   & 1/2 & 26 \\
   HT MCS 1 & 1 & 0x81 & QPSK   & 1/2 & 52 \\
   HT MCS 2 & 2 & 0x82 & QPSK   & 3/4 & 78 \\
@@ -49,7 +49,7 @@ Supported features, with the RTL that implements them:
 \begin{itemize}
   \item \textbf{L-SIG checks:} Even parity, reserved bit zero, tail bits zero, and R4 set (\srcr{dot11.v}{745}{762}). A failed check ends the packet with \state{S_SIGNAL_ERROR}. \std{17.3.4.4} defines these bits and says that a receiver ignores the reserved bit. This core rejects a packet that has it set.
   \item \textbf{HT detection:} On the symbol after L-SIG, by counting equalized subcarriers with $|Q| \ge |I|$ (\srcr{dot11.v}{790}{825}). The HT-SIG is BPSK rotated by $90^\circ$, QBPSK (\std{19.3.9.4.3}).
-  \item \textbf{HT-SIG checks:} CRC-8, MCS at most 7, 20 MHz, reserved bit set, no STBC, BCC, no extension spatial streams, tail bits zero (\srcr{dot11.v}{876}{943}). Short GI is accepted. \std{19.3.9.4.3} defines the fields and \std{19.3.9.4.4} the CRC.
+  \item \textbf{HT-SIG checks:} CRC-8, MCS at most 7, 20\,MHz, reserved bit set, no STBC, BCC, no extension spatial streams, tail bits zero (\srcr{dot11.v}{876}{943}). Short GI is accepted. \std{19.3.9.4.3} defines the fields and \std{19.3.9.4.4} the CRC.
   \item \textbf{A-MPDU:} Delimiter CRC-8 and signature 0x4E, zero-length delimiters, padding between MPDUs, one FCS result per MPDU, and \port{ht_aggr_last} on the last MPDU (\srcr{dot11.v}{1004}{1164}). \std{9.7} defines the A-MPDU format.
   \item \textbf{Channel smoothing:} 3-subcarrier smoothing of the channel estimate. It applies to legacy packets, and to HT packets when the HT-SIG smoothing bit or \regf{1}{0} is set. \regf{1}{4} turns it off for both (\srcr{equalizer.v}{528}{583}, \srcr{equalizer.v}{744}{749}).
   \item \textbf{Soft decoding:} 3-bit soft input to the Viterbi decoder, from LLRs weighted by $|H|^2/\sigma^2$ per subcarrier (\srcr{ofdm_decoder.v}{116}{149}, \srcr{demodulate.v}{509}{632}).
@@ -59,7 +59,7 @@ Supported features, with the RTL that implements them:
 \label{sec:orx-limits}
 
 \begin{itemize}
-  \item \textbf{HT features outside the list above:} 40 MHz, MCS above 7, STBC, LDPC, and extension spatial streams end in \state{S_HT_SIG_ERROR} with a pulse on \port{ht_unsupport} (\srcr{dot11.v}{912}{943}).
+  \item \textbf{HT features outside the list above:} 40\,MHz, MCS above 7, STBC, LDPC, and extension spatial streams end in \state{S_HT_SIG_ERROR} with a pulse on \port{ht_unsupport} (\srcr{dot11.v}{912}{943}).
   \item \textbf{No HT greenfield:} After the L-LTF the state machine always decodes an L-SIG (\srcr{dot11.v}{689}{705}), so a packet without L-SIG, the HT-greenfield format of \std{19.3.9.5}, is not decoded.
   \item \textbf{No 802.11b, 802.11ac, or 802.11ax:} There is no DSSS or CCK receiver, and no VHT or HE signal field parser.
   \item \textbf{One receive stream:} \port{sample_in} carries one antenna (\sigfmt{sample0} of \module{rx_intf}).
@@ -86,7 +86,7 @@ These traps can change a build, a register write, or a packet result. The linked
   Interface & \port{short_preamble_detected} is not gated by the receive state. An unsupported HT-SIG has no header strobe. & \cref{tab:orx-hdr-outcomes} \\
   Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-package}, \cref{sec:orx-standalone} \\
   Simulation & Add the carrier-frequency metadata line to every vector that lacks it. & \cref{sec:orx-vectors} \\
-  RTL & The HT-STF skip depends on decoder progress and needs a mean strobe spacing of at most 5.4 cycles, so aclk of at most 108 MHz. The FCS reset is asynchronous. & \cref{sec:orx-align}, \cref{sec:orx-reset} \\
+  RTL & The HT-STF skip depends on decoder progress and needs a mean strobe spacing of at most 5.4 cycles, so aclk of at most 108\,MHz. The FCS reset is asynchronous. & \cref{sec:orx-align}, \cref{sec:orx-reset} \\
   Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
   ACK timing & Every cycle added before \port{fcs_out_strobe} delays the ACK of \module{xpu}. Recalibrate its register 18 after the change. & \cref{sec:orx-timing-ack}, \cref{tab:orx-ack-changes} \\
   \bottomrule
@@ -124,7 +124,7 @@ These traps can change a build, a register write, or a packet result. The linked
   \port*{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
   \port*{para_valid}, \port*{para_rx_sensitivity_th} & Not connected. \\
   \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
-  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100 MHz in \texttt{zed\_fmcs2}, \texttt{zcu102\_fmcs2}, \texttt{adrv9364z7020}, and \texttt{antsdr}. The \file{system.bd} of \texttt{zcu102\_fmcs2} stores only the feedback multiplier, 30.000 for the 40 MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100 MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10 ns (\cref{sec:orx-resources}). \\
+  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100\,MHz in \texttt{zed\_fmcs2}, \texttt{zcu102\_fmcs2}, \texttt{adrv9364z7020}, and \texttt{antsdr}. The \file{system.bd} of \texttt{zcu102\_fmcs2} stores only the feedback multiplier, 30.000 for the 40\,MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100\,MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10\,ns (\cref{sec:orx-resources}). \\
   \port*{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
   \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} and \module{xpu}. \\
   \port*{pkt_header_valid}, \port*{pkt_header_valid_strobe}, \port*{pkt_len}, \port*{pkt_rate}, \port*{ht_unsupport} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\

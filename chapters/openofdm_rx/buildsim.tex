@@ -239,12 +239,12 @@ On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig{pkt_rate}
 \end{longtable}
 }
 
-The testbench reads one line of the IQ file per sample: every 5 clocks at 100 MHz, 10 at 200 MHz, 12 at 240 MHz, and 20 at 400 MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}).
+The testbench reads one line of the IQ file per sample: every 5 clocks at 100\,MHz, 10 at 200\,MHz, 12 at 240\,MHz, and 20 at 400\,MHz (\srcr{dot11_tb.v}{277}{316}). It ends the run with \texttt{\$finish} 300 samples after the end of the file (\srcr{dot11_tb.v}{332}{406}).
 
 \subsection{Test vectors}
 \label{sec:orx-vectors}
 
-\file{testing_inputs/simulated/} holds generated packets, named by mode, rate, length, and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54 Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files cover a good packet and three failure cases: wrong L-SIG, wrong HT-SIG, and unsupported HT.
+\file{testing_inputs/simulated/} holds generated packets, named by mode, rate, length, and padding, for example \file{ag_54M_len1537_pre100_post200_openwifi.txt} for legacy 54\,Mb/s with 1537 bytes and \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.txt} for HT MCS 7, short GI, no aggregation, 14 bytes. The four \file{iq_11n_mcs7_gi0_100B_*} files cover a good packet and three failure cases: wrong L-SIG, wrong HT-SIG, and unsupported HT.
 
 \srcf{dot11_tb.v} reads the \file{*_openwifi.txt} files with one sample per line, I and Q as decimal integers. A line that does not hold exactly two numbers is a metadata line, whose eighth number sets \sigfmt{Fc_in_MHz} (\srcr{dot11_tb.v}{288}{301}).
 
@@ -255,7 +255,7 @@ Only the default vector, \file{ht_mcs7_gi1_aggr0_len14_pre100_post200_openwifi.t
 \subsection{Simulation settings and scripts}
 \label{sec:orx-runsim}
 
-The simulation top of the project is \module{dot11_tb} (\src[]{openofdm_rx.tcl}{385}). The default run time of the project is 1000 ns (\src[]{openofdm_rx.tcl}{408}), much less than one packet, so a complete run needs \texttt{run all}, which ends at the \texttt{\$finish} of the testbench. The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
+The simulation top of the project is \module{dot11_tb} (\src[]{openofdm_rx.tcl}{385}). The default run time of the project is 1000\,ns (\src[]{openofdm_rx.tcl}{408}), much less than one packet, so a complete run needs \texttt{run all}, which ends at the \texttt{\$finish} of the testbench. The dump files land in \file{openofdm_rx/openofdm_rx.sim/sim_1/behav/xsim/}.
 
 \leadin
 \srcf[]{openofdm_rx_sim_iq_file.tcl} reruns an open simulation on another vector, which it takes in \texttt{argv}. It appends a new \vdef{SAMPLE_FILE} line to the macro file, relaunches the simulation, and runs $\lfloor \mathit{lines}/20 \rfloor + 1$ microseconds. Then it copies all dump files into a directory named after the input file without \file{.txt}, which it deletes first (\srcr[]{openofdm_rx_sim_iq_file.tcl}{9}{35}):
@@ -281,8 +281,8 @@ For the default vector, \file{fcs_out.txt} must hold exactly one line that ends 
 A run at \texttt{\OfdmCommitShort} writes this byte stream and the line \texttt{1072 1} to \file{fcs_out.txt} (\cref{sec:orx-simruns}). The openwifi wiki records the same byte stream with the line \texttt{1056 1} (\wiki{FPGA-Simulation}{FPGA Simulation}). With the bit positions of \cref{tab:orx-sigfields}, the bytes decode as follows and pass every check of the RTL:
 
 \begin{itemize}
-  \item \texttt{8b 01 02} is the L-SIG: RATE 1011 (6 Mb/s), reserved 0, LENGTH 12, parity 1 with an even count over bits 0 to 17, tail 0.
-  \item \texttt{07 0e 00} is HT-SIG1: MCS 7, 20 MHz, LENGTH 14.
+  \item \texttt{8b 01 02} is the L-SIG: RATE 1011 (6\,Mb/s), reserved 0, LENGTH 12, parity 1 with an even count over bits 0 to 17, tail 0.
+  \item \texttt{07 0e 00} is HT-SIG1: MCS 7, 20\,MHz, LENGTH 14.
   \item \texttt{86 f0 01} is HT-SIG2: not sounding 1, reserved 1, short GI 1, CRC 0x7C. The CRC computed with the algorithm of \srcf{ht_sig_crc.v} over the 34 bits is also 0x7C.
   \item \texttt{00} to \texttt{09} is the 10-byte payload and \texttt{46 d7 6c 45} its FCS. The CRC-32 of bytes 0x00 to 0x09 is 0x456CD746.
 \end{itemize}

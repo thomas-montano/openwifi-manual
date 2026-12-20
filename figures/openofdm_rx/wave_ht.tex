@@ -1,7 +1,7 @@
 % Packet-level comparison of legacy 6 Mb/s and non-aggregated HT reception.
 % Event order from dot11.v, not cycle scale. State 9 is the optional HT-STF skip.
 {\raggedright
-\textbf{(a) Legacy 6 Mb/s: HT detection precedes the header strobe}\par\smallskip
+\textbf{(a) Legacy 6\,Mb/s: HT detection precedes the header strobe}\par\smallskip
 \begin{tikztimingtable}[packet wave,yscale=1.1]
   antenna (air)              & 1U 4D{L-STF} 4D{L-LTF} 3D{L-SIG} 5D{first DATA symbol} 6D{remaining DATA} 1U \\
   state                      & 1D{0} 3D{1} 4D{2} 3D{3} 1D{4} 5D{5} 5D{12} 1D{16} 1D{0} \\
