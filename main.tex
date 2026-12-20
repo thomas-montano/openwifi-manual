@@ -312,7 +312,8 @@
   \phantomsection\label{qr:\owcore}%
   \addcontentsline{toc}{chapter}{Quick reference: #1}%
   \markboth{Quick reference: #1}{Quick reference: #1}%
-  {\huge\bfseries Quick reference: \texttt{#1}\par}%
+  {\huge\bfseries Quick reference: \texttt{#1}\hfill
+    {\small\normalfont\cref{ch:\owcore}\quad\hyperref[sec:lookup]{Lookup by core}}\par}%
   \begin{center}\input{figures/\owcore/#2}\end{center}%
   \footnotesize
   \setlength{\tabcolsep}{4pt}%
@@ -339,14 +340,14 @@
 \NewDocumentEnvironment{quickports}{b}{%
   \leadin
   \textbf{Ports} (full tables in \cref{sec:\owcp-ports})
-  \owquicktable{L{0.15}L{0.62}L{0.23}}{Group & Ports & Peer in openwifi}{#1}}{}
+  \owquicktable{L{0.15}L{0.62}L{0.23}}{Group & Selected ports & Peer in openwifi}{#1}}{}
 \NewDocumentEnvironment{quickregisters}{m b}{%
   \clearpage
   \textbf{Registers} (full map in \cref{sec:\owcp-regs}). Driver values come from #1.
   \owquicktable{L{0.13}L{0.09}L{0.14}L{0.40}L{0.24}}{Reg & Offset & Access & Function & Driver value}{#2}}{}
 \NewDocumentEnvironment{quicksources}{b}{%
   \leadin
-  \textbf{Source files}
+  \textbf{Source files} (build and simulation in \cref{sec:\owcp-build})
   \owquicktable{L{0.38}L{0.62}}{File & Contents}{#1}}{}
 
 % ---------------------------------------------------------------- code

@@ -15,7 +15,7 @@
 \begin{quickports}
   DMA & AXI4-Stream slave \sigfmt{s00_axis_*}. & \sigfmt{axi_dma_0} MM2S \\
   Transmitter & In: \port{bram_addr}, \port{rf_i_from_acc}, \port{rf_q_from_acc}, \port{rf_iq_valid_from_acc}, \port{tx_start_from_acc}, \port{tx_end_from_acc}. Out: \port{phy_tx_start}, \port{tx_hold}, \port{data_to_acc}. & \module{openofdm_tx} \\
-  Low MAC & In: \port{slice_en}, \port{backoff_done}, \port{tx_control_state_idle}, \port{ack_tx_flag}, \port{start_tx_ack}, \port{retrans_in_progress}, \port{start_retrans}, \port{tx_try_complete}, \port{tx_status}, and 11 more. Out: \port{high_trigger}, \port{reset_backoff}, \port{quit_retrans}, \port{tx_iq_fifo_empty}, and 8 more. & \module{xpu} \\
+  Low MAC & In: \port{slice_en}, \port{backoff_done}, \port{tx_control_state_idle}, \port{ack_tx_flag}, \port{start_tx_ack}, \port{retrans_in_progress}, \port{start_retrans}, \port{tx_try_complete}, and \port{tx_status} (\cref{tab:txi-ports-xpuin}). Out: \port{high_trigger}, \port{reset_backoff}, \port{quit_retrans}, and \port{tx_iq_fifo_empty} (\cref{tab:txi-ports-xpuout}). & \module{xpu} \\
   DAC & In: \port{dac_clk}, \port{dac_rst}, \port{dac_ready}. Out: \port{dac_data}, \port{dac_valid}. & AD9361 interface \\
   TX IQ samples & Out: \port{iq0_for_check}, \port{iq1_for_check}, \port{iq_valid_for_check}, \port{tx_pkt_iq_to_dac_ongoing}. & \module{rx_intf}, \module{side_ch} \\
   Receiver & In: \port{fcs_in_strobe}. & \module{openofdm_rx} \\

@@ -13,10 +13,10 @@
 \end{quickfacts}
 
 \begin{quickports}
-  Receiver & In: \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{phase_offset_taken}, \port{pkt_header_valid_strobe}, \port{pkt_rate}, \port{pkt_len}, \port{fcs_in_strobe}, \port{fcs_ok}, and 6 more. & \module{openofdm_rx} \\
+  Receiver & In: \port{csi}, \port{csi_valid}, \port{equalizer}, \port{equalizer_valid}, \port{ofdm_symbol_eq_out_pulse}, \port{phase_offset_taken}, \port{pkt_header_valid_strobe}, \port{pkt_rate}, \port{pkt_len}, \port{fcs_in_strobe}, and \port{fcs_ok} (\cref{tab:sch-ports-orx}). & \module{openofdm_rx} \\
   Samples & In: \port{sample0_in}, \port{sample1_in}, \port{sample_in_strobe}, \port{gpio_status}. & \module{rx_intf} \\
-  Low MAC & In: \port{FC_DI}, \port{addr1}, \port{addr2} with valid flags, \port{tsf_runtime_val}, \port{rssi_half_db}, \port{tx_control_state}, and 9 more. & \module{xpu} \\
-  Transmitter & In: \port{tx_intf_iq0}, \port{tx_intf_iq_valid}, \port{openofdm_tx_iq0}, \port{openofdm_tx_iq_valid}, \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, \port{tx_pkt_need_ack}, and 3 more. & \module{tx_intf}, \module{openofdm_tx} \\
+  Low MAC & In: \port{FC_DI}, \port{addr1}, \port{addr2} with valid flags, \port{tsf_runtime_val}, \port{rssi_half_db}, and \port{tx_control_state} (\cref{tab:sch-ports-xpu}). & \module{xpu} \\
+  Transmitter & In: \port{tx_intf_iq0}, \port{tx_intf_iq_valid}, \port{openofdm_tx_iq0}, \port{openofdm_tx_iq_valid}, \port{phy_tx_start}, \port{phy_tx_started}, \port{phy_tx_done}, and \port{tx_pkt_need_ack} (\cref{tab:sch-ports-iq}). & \module{tx_intf}, \module{openofdm_tx} \\
   DMA & AXI4-Stream master \sigfmt{m00_axis_*}. Slave \sigfmt{s00_axis_*} without a load, TREADY undriven. & \sigfmt{axi_dma_0} S2MM, \sigfmt{axi_dma_1} MM2S \\*
   Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*}. & PS, through \sigfmt{axi_interconnect_1} \\
 \end{quickports}
