@@ -109,7 +109,8 @@ The target is plain technical English of the kind found in a vendor IP product g
 
 ### Voice and content
 
-- Text is descriptive, in the present tense: "The state machine leaves `S_SYNC_SHORT` when the power trigger falls." The manual has no step-by-step procedures (see "Reference or procedure"). Use the imperative and "you" only in a warning: "Delete the file before you switch boards." Never use "we".
+- Text is descriptive, in the present tense: "The state machine leaves `S_SYNC_SHORT` when the power trigger falls." The manual has no step-by-step procedures (see "Reference or procedure"). Use the imperative in warnings and in the constraints on a new or changed stage. Use "you" only in warnings, as in "Delete the file before you switch boards." Never use "we".
+- Start each stage constraint with an instruction, after the bold label if there is one. Explain why it matters and link to the relevant section, table, or source lines. For example, "Recalibrate register 18 of `xpu` after adding latency before `openofdm_rx`. The extra cycles delay the ACK (`\cref{sec:xpu-ackmeasure}`)."
 - State limitations, failure modes, and traps directly. Put the ones that can break a build or waste a day in a `warnbox`.
 - Every claim that is not obvious cites its file and line with the `\src` family of macros.
 - Write hexadecimal as `0x14`, bit fields as `[23:16]`, and cycle counts in clock cycles of the core. Put a thin space before units (`5.1\,\textmu s`).
