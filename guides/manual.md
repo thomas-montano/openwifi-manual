@@ -42,7 +42,7 @@ Use `\std` for the subclause, table, or figure that defines a field, code, or ru
 
 Every core chapter has these parts, in this order. Change the outline only where the core gives a reason, and say so in the report.
 
-1. **Quick reference:** In `quickref.tex`, 1 to 2 pages. Block diagram, key facts, port summary, register summary with driver values, and source locations.
+1. **Quick reference:** Use the [quick reference format](#quick-reference-format) in `quickref.tex`.
 2. **Overview:** Function, supported modes, limitations, gotchas (one table of traps verified against the implementation or identified as open questions, each row pointing to its detail), and position in the openwifi chain with the board-level connection of every port.
 3. **Interfaces:** Clocking and reset (every clock, every clock domain crossing, every reset source and what it clears), port tables (name, direction, width, clock, reset value, description), parameters, macros, strobe and valid conventions, how a packet or transaction ends as seen on the ports, and the change impact on neighboring cores (one table: for each output, which consumers depend on it and what they assume).
 4. **Register map:** A summary table, then for each register its offset, access, reset value, every bit field, the RTL signal each field drives, and when the driver writes it, and the values it uses. Include one example of register access with `sdrctl` for a category or a field the driver rewrites. Tables that interpret values read on a board, where a register needs one. The initialization sequence of the driver. At the end, the free slots and the edit points of a new register, through to the driver.
@@ -55,6 +55,16 @@ There is no developer guide section. Its reference content is spread over the pa
 The appendices are shared by all chapters: glossary, open questions, and revision history.
 
 Report missing parts of an existing chapter unless the task includes filling those gaps.
+
+## Quick reference format
+
+Use `quickreference` from `main.tex`. Its arguments are the escaped core name and the name of the connection diagram file without `.tex`. The four table environments below take body rows only. Keep the diagram, key facts, and ports on the first page. The register summary and source files share the second page.
+
+- **Connection diagram:** Use the same TikZ figure in the quick reference and the overview. The `core connections` style puts the featured core in green, other openwifi cores in blue, and external components in dashed boxes. Put the driver above the core. Label each arrow and use the same terms at both ends. Identify repeated blocks by role. Internal datapaths belong in Architecture.
+- **Key facts:** Start `quickfacts` with Function and the rows specific to the core, such as modes or data formats. Finish with Timing, Traps, `Clocks, resets`, Registers, Sub-IP, and Source. Link to the timing details, gotchas, reset description, and register map. Include the AXI address width, implemented slots, access ranges, compatible string, and board base addresses.
+- **Ports:** Group `quickports` rows by function or peer. List inputs before outputs and identify each stream as master or slave. Give widths where they explain data packing. Keep the AXI4-Lite bus last.
+- **Registers:** Pass the driver citations and any conditions on the values to `quickregisters`. List implemented registers in offset order, one per row. Put read and write side effects in Access. Give hexadecimal driver words eight digits. List unimplemented slots in the last row.
+- **Source files:** Start `quicksources` with the top level and AXI register file. Follow with the processing modules, project files, and any testbenches. Finish with the driver and tools. Link files at the pinned revisions with `\srcf`, `\hwfile`, or `\drvfile`.
 
 ## Writing rules
 

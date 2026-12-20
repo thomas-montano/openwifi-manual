@@ -4,7 +4,7 @@
 
 - `main.tex`: preamble, layout rules, all macros, source commits, title page, and the `\IPCores` list that pulls in every chapter. Read its comments before you change a layout rule.
 - `chapters/<core>/chapter.tex`: one chapter. It `\input`s the section files `overview`, `interfaces`, `registers`, `architecture`, `timing`, and `buildsim`.
-- `chapters/<core>/quickref.tex`: the quick reference of the core, 1 to 2 pages, placed right after the title page.
+- `chapters/<core>/quickref.tex`: the [two-page quick reference](manual.md#quick-reference-format) of the core, placed in the group after the title page.
 - `chapters/frontmatter/about.tex`: conventions and the lookup guide, shared by all cores.
 - `chapters/backmatter/`: the glossary, in alphabetical order, and the open questions appendix, which is generated.
 - `figures/<core>/`: one TikZ or tikz-timing file per figure.
@@ -32,6 +32,7 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 | `\src[dir]{file}{line}`, `\srcr[dir]{file}{from}{to}`, `\srcf[dir]{file}` | Citation into openofdm at `\OfdmCommit`. `dir` defaults to `verilog/`. Pass `[]` for the repository root. |
 | `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. |
 | `\drvsrc[dir]{file}{line}`, `\drvsrcr[dir]{file}{from}{to}` | Citation into the openwifi repository at `\DrvCommit`. `dir` defaults to `driver/`. |
+| `\drvfile[dir]{file}` | Link to a file at `\DrvCommit`. The directory defaults to `driver/`. Use `\drvfile[]{driver/sdr.c}` to print the full path. |
 | `\wiki[fragment]{Page-Name}{text}` | Link to a page of the openwifi wiki, or with `fragment` to a heading on that page. |
 | `\wikihome` | The address of the openwifi wiki, printed in full. Used once, in "About this manual". |
 | `\std{locator}` | Citation of IEEE Std 802.11-2024, such as `\std{17.3.5.5}` or `\std{Table 17-6}`. Prints "802.11-2024, 17.3.5.5". No link. |
