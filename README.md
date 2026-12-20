@@ -1,18 +1,37 @@
 # openwifi FPGA Reference Manual
 
-Reference manual for the IP cores of the [openwifi](https://github.com/open-sdr/openwifi) FPGA design: `openofdm_rx`, the 802.11a/g/n OFDM receiver, `xpu`, the real-time MAC core, `rx_intf`, the receive sample and DMA interface, `openofdm_tx`, the 802.11a/g/n OFDM transmitter, `tx_intf`, the transmit frame and DAC interface, and `side_ch`, the side channel for CSI and IQ capture. It documents the RTL at the fixed commits listed on its title page.
-
-Chapter sources are in `chapters/`, with figures in `figures/`.
+The manual documents six IP cores in the [openwifi FPGA design](https://github.com/open-sdr/openwifi-hw). The title page identifies the exact receiver, hardware, and [driver](https://github.com/open-sdr/openwifi) revisions. The receiver revision differs from the one recorded by the hardware submodule.
 
 ## Get the PDF
 
-Download it from [Releases](../../releases). The latest release is always at `https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf`. The [development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf) is rebuilt from every push to `main`. The title page of a released PDF names its release. A PDF built anywhere else says "Draft".
+[Download the development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf). A successful build of the current `main` commit updates this PDF. Its title page says "Draft" and identifies the manual commit.
+
+[Releases](../../releases) lists published versions. The [latest release PDF](https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf) becomes available with the first official release. Its title page includes the release tag.
+
+## Find a topic
+
+Each core has a two-page quick reference after the title page. The **About this manual** bookmark leads to the notation and lookup tables. The index groups names by core and marks definitions in bold. Appendix B lists open questions and the evidence needed to resolve them.
+
+| Chapter source | Reference topics |
+| --- | --- |
+| [`openofdm_rx`](chapters/openofdm_rx/) | 802.11a/g/n OFDM reception, decoding, and FCS timing |
+| [`xpu`](chapters/xpu/) | Real-time MAC, channel access, filtering, and ACK timing |
+| [`rx_intf`](chapters/rx_intf/) | Receive samples, metadata, and DMA transfers |
+| [`openofdm_tx`](chapters/openofdm_tx/) | 802.11a/g/n OFDM transmission and symbol timing |
+| [`tx_intf`](chapters/tx_intf/) | Transmit queues, frame assembly, and DAC output |
+| [`side_ch`](chapters/side_ch/) | CSI and IQ capture, triggers, and data formats |
+
+The [openwifi wiki](https://thomas-montano.github.io/OpenWifi-Wiki/) covers setup, simulation, and deployment.
 
 ## Build
+
+Run the following command from the repository root with a LaTeX distribution, Perl, and `latexmk` installed.
 
 ```bash
 latexmk -pdf main.tex
 ```
+
+This produces `main.pdf` with the index. The [verification guide](guides/verification.md) gives the clean build command that records the manual commit, the automated gate, and the manual checks. [Chapter sources](chapters/) and [figures](figures/) follow the [writing](guides/manual.md) and [LaTeX](guides/latex.md) guides.
 
 ## License
 
