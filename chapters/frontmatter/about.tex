@@ -4,60 +4,94 @@
 \addcontentsline{toc}{chapter}{About this manual}
 \markboth{About this manual}{About this manual}
 
-Each openwifi FPGA core has a quick reference and a chapter. The quick references follow the title page and list the main ports, registers, and operating limits. For a specific signal, register, state, or module, the index groups entries by name and core. Bold page numbers lead to definitions.
+Each core has a two-page quick reference. The first page shows the connections and main ports. The second lists the registers, the values the Linux driver writes, and the source files. The register map in each chapter gives the reset values and the order of the writes.
 
-The overview, interfaces, and register map describe what the driver and neighboring cores see. The architecture section traces data and control through the RTL. The timing section gives event order, latencies, and design margins. The build and simulation section covers source files, scripts, testbench inputs, and expected results.
+The \hyperref[sec:lookup]{tables on page~\pageref*{sec:lookup}} link to sections by core and packet event. The index lists signals, ports, states, and modules by name. Registers appear under ``registers'', sorted by core and number. Bold page numbers mark definitions. The \hyperref[app:glossary]{glossary} explains abbreviations.
 
-The title page identifies the source commits covered here. The openwifi wiki at \wikihome follows the current code and covers building and deploying a bitstream, running a first simulation, tuning a link, and debugging on a board.
+The title page lists the source commits. The receiver revision differs from the one openwifi-hw records for its submodule (\cref{sec:orx-tree}). If a build script and the RTL disagree, the RTL defines the hardware behavior.
 
-\section*{How to interpret the evidence}
+Simulation results depend on the testbench and its models. In the transmit simulation, changing the FIFO model delays the first DAC sample by 2 cycles (\cref{tab:txi-simcheck}). Routed timing applies to the specified board design. Radio delays and peer responses require board measurements.
 
-The RTL defines hardware behavior and takes precedence over the Tcl and shell build scripts. Register settings and write sequences come from the Linux driver. The phrase ``The openwifi wiki reports'' identifies a claim that has not been verified against the code.
-
-RTL timing counts clock edges. Simulation results depend on the stimulus and models. In particular, a behavioral FIFO and the Vivado XPM model can differ in latency and capacity. Routed results apply to the specified board design. Radio delays and peer behavior require measurements on hardware. The open questions in \cref{app:openquestions} identify the evidence still needed.
-
-References to IEEE Std 802.11-2024 identify the relevant field, code, or rule. The text describes the hardware and flags known differences from the cited rule. The chapters cite Clause 9 for frame formats, Clause 10 for channel access and acknowledgment, Clause 11 for the TSF, Clause 17 for the OFDM PHY, Clause 18 for the ERP, and Clause 19 for the HT PHY.
+The openwifi wiki (\mbox{\wikihome}) covers builds, deployment, simulation, tuning, and board debugging. ``The openwifi wiki reports'' identifies information drawn solely from the wiki.
 
 \section*{Notation}
 
+% Keep the linked examples out of the index.
+{\small\owindexfalse
 \begin{longtable}{@{}L{0.30}L{0.70}@{}}
   \toprule
   Notation & Meaning \\
   \midrule
   \endhead
-  \sigfmt{pkt_len} & An RTL signal, port, Verilog module, or file. Port names link to their row in the port tables. \\
-  \sigfmt{slv_reg4[15:12]} & Bits 15 down to 12 of AXI register 4. Register names link to the register map. \\
-  \sigfmt{S_DECODE_DATA} & A state of the receive state machine. State names link to the state table. \\
-  \sigfmt{dot11.v:620} & A line citation. In the PDF it links to that line at the documented commit on GitHub. \\
+  \port[orx]{pkt_len} & Typewriter text identifies signals, ports, modules, and files. A port links to its definition in the relevant core. \\
+  \regf[orx]{4}{15:12} & Bits 15 down to 12 of AXI register 4. The field links to the register map. \\
+  \state[orx]{S_DECODE_DATA} & A receiver state. The link opens the state table. \\
+  \src{dot11.v}{620} & The link opens the cited line on GitHub at the documented commit. \\
   \std{17.3.5.5} & Subclause 17.3.5.5 of IEEE Std 802.11-2024. A table or figure of the standard is cited by its number there, as in \std{Table 17-6}. \\
   \textasciigrave\sigfmt{CLK_SPEED_100M} & A Verilog \texttt{\textasciigrave define} macro. \\
-  aclk & The AXI clock of a core. One cycle runs from one rising edge to the next. Latencies are in aclk cycles unless the chapter names another clock. \\
-  $A$, $A{+}1$, \ldots & Cycle numbers in timing descriptions. $A{+}1$ is the cycle after $A$. \\
-  0x14 & A hexadecimal number. Register offsets are byte offsets from the base address of the core. \\*
-  {\color{owtodo}\textbf{[Q3]}} & Open question 3. The marker links to \cref{app:openquestions}, which identifies the affected core, the available evidence, and the test that would resolve the question. \\
+  aclk & The AXI clock. Latencies use this clock unless specified otherwise. \\
+  $A$, $A{+}1$, \ldots & Consecutive cycles, each from one rising clock edge to the next. \\
+  0x14 & Hexadecimal. Register offsets count bytes from the core base address. \\*
+  \hyperlink{toq:3}{\color{owtodo}\textbf{[Q3]}} & Open question 3. The marker links to the evidence and proposed test in \hyperref[app:openquestions]{Appendix~\ref*{app:openquestions}}. The page number there links back to the chapter. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
 
-\section*{Finding an answer quickly}
+\clearpage
+\phantomsection\label{sec:lookup}
+\pdfbookmark[1]{Lookup by core and packet event}{lookup}
+\section*{Lookup by core}
 
-\begin{longtable}{@{}L{0.46}L{0.54}@{}}
+Each page number links to the corresponding section. The register map includes readback examples such as the receiver state history (\cref{tab:orx-debug-history}).
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{0.28}C{0.16}C{0.07}C{0.11}C{0.16}C{0.11}C{0.11}@{}}
   \toprule
-  Question & Where to look \\
+  Topic & \sigfmt{openofdm_rx} & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
   \midrule
   \endhead
-  What does a register or bit do? & Quick reference register summary, then the register map section of the core. \\
-  When does a strobe assert relative to the packet? & The timing section of the core. \\
-  What is the fixed-point format of a value? & The number format table in the architecture section, then the stage that produces the value. \\
-  How many cycles can a change add? & The budgets in the timing section, and the Throughput field of each stage. \\
-  Which traps can break a build or a register write? & The gotchas table in the overview of the core. \\
-  How do I start the core without the openwifi driver? & The initialization sequence at the end of the register map. \\
-  How do I add a register? & Free slots and edit points at the end of the register map. \\
-  What must a new or changed stage keep? & The constraints at the end of the architecture section. \\
-  What breaks in other cores if I change an output? & The change impact table at the end of the interfaces section. \\
-  What does a register value read on a board mean? & The register map. For \sigfmt{openofdm_rx}, the state history table under register 20. \\
-  How do I read a CSI or IQ capture? & The capture formats in the interfaces section of \sigfmt{side_ch} (\cref{sec:sch-capfmt}). \\*
-  Where is a stage implemented? & The Source field of the stage and the index. \\
+  Quick reference & \pageref{qr:openofdm_rx} & \pageref{qr:xpu} & \pageref{qr:rx_intf} & \pageref{qr:openofdm_tx} & \pageref{qr:tx_intf} & \pageref{qr:side_ch} \\
+  Gotchas & \owtopicpages{gotchas} \\
+  Board connections & \owtopicpages{chain} \\
+  Clocks and resets & \owtopicpages{reset} \\
+  Port tables & \owtopicpages{ports} \\
+  Output dependencies & \owtopicpages{impact} \\
+  Register map & \owtopicpages{regs} \\
+  Driver initialization & \owtopicpages{init} \\
+  Free slots and edit points & \owtopicpages{addreg} \\
+  Number formats & \owtopicpages{formats} \\
+  Processing stages & \pageref{sec:orx-stage-power} & \pageref{sec:xpu-stage-rssi} & \pageref{sec:rxi-stage-adc} & \pageref{sec:otx-stage-hdr} & \pageref{sec:txi-stage-dma} & \pageref{sec:sch-stage-track} \\
+  Stage constraints & \pageref{sec:orx-addstage} & \pageref{sec:xpu-constraints} & \pageref{sec:rxi-constraints} & \pageref{sec:otx-constraints} & \pageref{sec:txi-constraints} & \pageref{sec:sch-constraints} \\
+  Packet timing & \owtopicpages{timing} \\
+  Timing budgets & \owtopicpages{budgets} \\
+  Build & \owtopicpages{build} \\*
+  Testbenches & \owtopicpages{tb} \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+
+The Source field of each stage identifies its implementation. The Throughput field gives the cycles per item. The timing budgets and output dependencies identify limits on changes to a stage.
+
+\section*{Lookup by packet event}
+
+{\small
+\begin{longtable}{@{}L{0.23}L{0.77}@{}}
+  \toprule
+  Event & Sections along the packet path \\
+  \midrule
+  \endhead
+  Packet detection & ADC samples (\cref{sec:rxi-sample-timing}), receiver milestones (\cref{sec:orx-timing-normal}), and header timing (\cref{sec:orx-timing-header}). \\
+  Receive DMA & MAC filter decision (\cref{sec:xpu-stage-filter}), byte packing (\cref{sec:rxi-pack-timing}), and transfer or drop (\cref{sec:rxi-packet,sec:rxi-drop}). \\
+  Receive errors & PHY failures (\cref{sec:orx-timing-fail}), filter and TLAST timeouts (\cref{sec:rxi-timeout}), and FIFO backpressure (\cref{sec:rxi-backpressure}). \\
+  ACK transmission & FCS result (\cref{sec:orx-timing-fcs}), response delay (\cref{sec:xpu-timing-resp}), and sample path to the DAC (\cref{sec:txi-samples}). \\
+  Queued transmission & DMA input (\cref{sec:txi-stage-dma}), channel access (\cref{sec:xpu-timing-access}), frame start (\cref{sec:txi-start}), and first PHY samples (\cref{sec:otx-start}). \\
+  Transmit completion & Last PHY sample (\cref{sec:otx-end}), end at the DAC (\cref{sec:txi-end}), ACK wait (\cref{sec:xpu-timing-ackrx}), and status interrupt (\cref{sec:txi-stage-status}). \\
+  Transmit errors & Frame and DMA failures (\cref{sec:txi-fail}) and PHY failure paths (\cref{sec:otx-fail}). \\*
+  CSI or IQ capture & Capture timing (\cref{sec:sch-csi-timing,sec:sch-iq-timing}), DMA readout (\cref{sec:sch-dma-timing}), and word formats (\cref{sec:sch-capfmt}). \\
+  \bottomrule
+\end{longtable}
+\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}

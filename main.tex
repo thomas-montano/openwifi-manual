@@ -7,7 +7,8 @@
 %   1. Create chapters/<core>/ with two files:
 %        chapters/<core>/chapter.tex   the chapter, \input-ing its sections
 %        chapters/<core>/quickref.tex  the two-page quick reference
-%   2. Add one \IPCore line below, in chapter order.
+%   2. Add one \IPCore line below, in chapter order. Extend \owtopicpages
+%      and the lookup table in chapters/frontmatter/about.tex in that order.
 % The quick reference of every core is placed right after the title page,
 % and every chapter is pulled in with \include.
 
@@ -296,6 +297,12 @@
 % fractions of one table add up to 1, so a table never exceeds \linewidth.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
+
+% \owtopicpages{suffix} supplies the six linked page numbers for a common
+% topic in the front matter. Topics with distinct labels use \pageref there.
+\newcommand*{\owtopicpages}[1]{%
+  \pageref{sec:orx-#1} & \pageref{sec:xpu-#1} & \pageref{sec:rxi-#1} &
+  \pageref{sec:otx-#1} & \pageref{sec:txi-#1} & \pageref{sec:sch-#1}}
 
 % Quick references. Pass the escaped core name and the figure file stem to
 % quickreference. Its compact title leaves room for the ports on page one.
