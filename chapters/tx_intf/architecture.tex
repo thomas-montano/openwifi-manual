@@ -430,14 +430,14 @@ This path skips \state{CHECK_AGGR} and the header states, with three consequence
 \label{sec:txi-constraints}
 
 \begin{itemize}
-  \item Write exactly one configuration entry per DMA transfer, and let \state{DO_TX} read exactly the words of its frame. Every later frame of a queue depends on both counts.
+  \item Write exactly one configuration entry per DMA transfer, and let \state{DO_TX} read exactly the words of its frame. Every later frame of a queue depends on both counts (\cref{sec:txi-stage-cfg,sec:txi-stage-buf}).
   \item Keep the frame buffer layout of \cref{sec:txi-words} and read latency 1 on port B. \module{openofdm_tx} and \module{xpu} both read it with that latency (\cref{tab:otx-impact}).
   \item Start \module{openofdm_tx} with a pulse that contains a cycle with \port{tx_hold} low, after word 0 is written and early enough for word 2 (\cref{sec:otx-conventions}).
-  \item Let the controller wait for both the divisions and the CRC before it writes the headers. It now leaves on the CRC alone, with a margin of one cycle.
-  \item Any latency added between \module{openofdm_tx} and the DAC adds to the response time of \module{xpu}. Recalibrate \reg[xpu]{18} after such a change (\cref{sec:xpu-ackmeasure}).
-  \item Keep the IQ FIFO deep enough for the hold threshold plus the samples in flight, and the read rate at exactly 20\,Msps. \module{xpu} derives the baseband activity from the edges of \port{tx_iq_fifo_empty}.
-  \item Keep the start conditions of stage 3. They keep queued frames away from responses and from the cycles after an FCS strobe.
-  \item Write one status entry per \port{tx_try_complete} with all four parts, in the layout that \file{sdr.c} decodes.
-  \item A setting that belongs to one frame must travel through the configuration FIFOs, or it changes the frames already queued.
-  \item Keep I in [15:0] and Q in [31:16] at \port{iq0_for_check}, which \module{rx_intf} and \module{side_ch} assume.
+  \item Let the controller wait for both the divisions and the CRC before it writes the headers. It now leaves on the CRC alone, with a margin of one cycle (\cref{tab:txi-hdr-timing}).
+  \item Recalibrate \reg[xpu]{18} after adding latency between \module{openofdm_tx} and the DAC. Such latency adds to the response time of \module{xpu} (\cref{sec:xpu-ackmeasure}).
+  \item Keep the IQ FIFO deep enough for the hold threshold plus the samples in flight, and the read rate at exactly 20\,Msps. \module{xpu} derives the baseband activity from the edges of \port{tx_iq_fifo_empty} (\cref{tab:txi-budgets}).
+  \item Preserve the queue start conditions. They prevent queued frames from starting during a response or in the cycles after an FCS strobe (\cref{sec:txi-stage-queue}).
+  \item Write one status entry per \port{tx_try_complete} with all four parts, in the layout that \file{sdr.c} decodes (\cref{reg:txi-22}).
+  \item Pass a setting that belongs to one frame through the configuration FIFOs. Otherwise it changes the frames already queued (\cref{sec:txi-stage-cfg}).
+  \item Keep I in [15:0] and Q in [31:16] at \port{iq0_for_check}, which \module{rx_intf} and \module{side_ch} assume (\cref{tab:txi-impact}).
 \end{itemize}

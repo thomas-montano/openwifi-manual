@@ -374,13 +374,13 @@ The first sample is the one written \regf{11}{13:0} strobes before the write add
 \label{sec:sch-constraints}
 
 \begin{itemize}
-  \item Write every capture whole and with the size the driver computes, $58 + 52E$ or $1 + L$ words. A capture of another size shifts every later capture of the stream.
-  \item Check the room for the whole capture before the first word, against \reg{21}, as both state machines do. No logic checks the full flag of the output FIFO.
-  \item Keep the room limit, the constant of \reg{21}, at 8188 words or less, so that one transfer fits a UDP datagram of \sigfmt{side_ch_ctl}.
-  \item Keep the word layout of \cref{tab:sch-csiformat} and \cref{tab:sch-iqword}, or change \file{side_ch.h}, \file{side_ch_ctl.c}, and the host scripts with it.
-  \item Keep the start of a transfer on the write of \reg{2} and TLAST on its last beat. The driver programs the S2MM length from the same count.
-  \item Qualify a new IQ source with its real transfer condition. A strobe that stays high repeats samples and can add a word to a capture.
-  \item Keep a new trigger in IQ mode and registered. Edge detectors must update in IQ mode, unlike the copy of \port{addr2_valid} that trigger 25 uses.
-  \item Reset a new frame-based condition at the packet start, or document that it may pass on a later frame, as the existing tests do.
-  \item Keep the core free of outputs to other cores. Its neighbors then cannot depend on it.
+  \item Write every capture whole and with the size the driver computes, $58 + 52E$ or $1 + L$ words. A capture of another size shifts every later capture of the stream (\cref{tab:sch-impact}).
+  \item Check the room for the whole capture before the first word, against \reg{21}, as both state machines do. No logic checks the full flag of the output FIFO (\cref{sec:sch-rtlconv}).
+  \item Keep the room limit, the constant of \reg{21}, at 8188 words or less, so that one transfer fits a UDP datagram of \sigfmt{side_ch_ctl} (\cref{tab:sch-budgets}).
+  \item Keep the word layout of \cref{tab:sch-csiformat} and \cref{tab:sch-iqword}, or update \file{side_ch.h}, \file{side_ch_ctl.c}, and the host scripts to match.
+  \item Keep the start of a counted transfer on the write of \reg{2} and TLAST on its last beat. The driver programs the S2MM length from the same count (\cref{tab:sch-dma-timing}).
+  \item Qualify a new IQ source with its real transfer condition. A strobe that stays high repeats samples and can add a word to a capture (\cref{sec:sch-iq-timing}).
+  \item Keep a new trigger in IQ mode and registered. Let edge detectors update in IQ mode, unlike the copy of \port{addr2_valid} that trigger 25 uses (\cref{tab:sch-triggers}).
+  \item Reset a new frame-based condition at the packet start, or document that it may pass on a later frame, as the existing tests do (\cref{sec:sch-stage-csi}).
+  \item Keep the core free of outputs to other cores. Its neighbors then cannot depend on it (\cref{sec:sch-impact}).
 \end{itemize}
