@@ -1,80 +1,48 @@
-% Quick reference for rx_intf. Placed right after the title page by main.tex.
-\chapter*{Quick reference: \texorpdfstring{\texttt{rx\_intf}}{rx\_intf}}
-\phantomsection
-\label{qr:rx_intf}
-\addcontentsline{toc}{chapter}{Quick reference: rx\_intf}
-\markboth{Quick reference: rx\_intf}{Quick reference: rx\_intf}
+\begin{quickreference}{rx\_intf}{blockdiagram}
 
-\begin{center}
-\input{figures/rx_intf/blockdiagram}
-\end{center}
-
-{\footnotesize
-\begin{longtable}{@{}L{0.17}L{0.83}@{}}
-  \toprule
-  Item & Value \\
-  \midrule
-  \endhead
+\begin{quickfacts}
   Function & Brings two antennas of AD9361 IQ to the receive baseband, selects the antenna and loopback source, and transports AGC status. Packs decoded bytes into 64-bit words, adds receive metadata, waits for the \module{xpu} filter decision, and sends accepted frames to AXI DMA. \\
   Sample path & Two 32-bit outputs, each I in [31:16] and Q in [15:0], with one \port{sample_strobe}. \module{openofdm_rx} consumes \port{sample0}. \\
-  DMA buffer & Two metadata words, then \port{pkt_len} frame bytes, then zero padding to a 64-bit boundary. The last frame byte carries FCS result in bit 7 and a 7-bit sequence number. $\lceil\mathit{pkt\_len}/8\rceil+2$ beats (\cref{sec:rxi-packet}). \\
+  DMA buffer & Two metadata words, then \port{pkt_len} frame bytes, then zero padding to a 64-bit boundary. The last frame byte carries the FCS result in bit 7 and a 7-bit sequence number. $\lceil\mathit{pkt\_len}/8\rceil+2$ beats (\cref{sec:rxi-packet}). \\
+  Timing & At 20\,Msps with a fixed ADC clock phase, \port{sample_strobe} pulses every 5 cycles at 100\,MHz (\cref{tab:rxi-cdcsim}). \\
+  Traps & TSTRB stays high for every byte, including padding. \port{pkt_len} gives the frame length (\cref{sec:rxi-gotchas}). \\
   Clocks, resets & \port{adc_clk} with active-high \port{adc_rst}. \port{m00_axis_aclk} and \port{s00_axi_aclk}, which must be the same 100\,MHz clock, with separate active-low resets. Five register-controlled submodule resets (\cref{sec:rxi-reset}). \\
-  Registers & AXI4-Lite, 7-bit byte address, 32 slots. Registers 0 to 13 and 16 are writable, register 31 is read only (\cref{sec:rxi-regs}). Device tree compatible string \texttt{sdr,rx\_intf}. Base 0x83C20000 on Zynq-7000 boards, 0xA0040000 on \texttt{zcu102\_fmcs2}. \\
+  Registers & AXI4-Lite, 7-bit byte address, 16 of 32 slots implemented (32 bits each). RW: 0--13 and 16. RO: 31 (\cref{sec:rxi-regs}). Device tree compatible string \texttt{sdr,rx\_intf}. Base 0x83C20000 on Zynq-7000 boards, 0xA0040000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & No Xilinx IP cores. XPM CDC and FIFO macros only. The DMA FIFO is 8192 by 64 bits and holds 8194 words. \\*
   Source & \texttt{open-sdr/openwifi-hw}, commit \texttt{\HwCommitShort}, \file{ip/rx_intf}. Top level \hwfile{ip/rx_intf/src/rx_intf.v}. \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+\end{quickfacts}
 
-\textbf{Ports} (full tables in \cref{sec:rxi-ports})
-\begin{longtable}{@{}L{0.15}L{0.62}L{0.23}@{}}
-  \toprule
-  Group & Ports & Peer in openwifi \\
-  \midrule
-  \endhead
+\begin{quickports}
   ADC, AGC & In: \port{adc_clk}, \port{adc_rst}, \port{adc_data}, \port{adc_valid}, \port{gpio_status_rf}. Out: \port{gpio_status_bb}, \port{gpio_status_bb_raw}. & AD9361 interface, \module{xpu}, \module{side_ch} \\
   Baseband IQ & In: \port{iq0_from_tx_intf}, \port{iq1_from_tx_intf}, \port{iq_valid_from_tx_intf}. Out: \port{sample0}, \port{sample1}, \port{sample_strobe}. & \module{tx_intf}, \module{openofdm_rx}, \module{xpu}, \module{side_ch} \\
-  Receiver results & \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{ht_unsupport}, \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{byte_in}, \port{byte_in_strobe}, \port{byte_count}, \port{fcs_in_strobe}, \port{fcs_ok}, \port{phase_offset_taken}. & \module{openofdm_rx} \\
-  Low MAC & \port{mute_adc_out_to_bb}, \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \port{tsf_runtime_val}, \port{tsf_pulse_1M}. & \module{xpu} \\
-  DMA, interrupt & AXI4-Stream \sigfmt{m00_axis_*}, \port{s2mm_intr}, \port{rx_pkt_intr}. & \sigfmt{axi_dma_1}, PS \\
-  Debug, LED & \port{trigger_out0} to \port{trigger_out7}, \port{fcs_ok_led}. & Open, LED on two boards \\*
+  Receiver & In: \port{pkt_header_valid}, \port{pkt_header_valid_strobe}, \port{ht_unsupport}, \port{pkt_rate}, \port{pkt_len}, \port{ht_aggr}, \port{ht_aggr_last}, \port{ht_sgi}, \port{byte_in}, \port{byte_in_strobe}, \port{byte_count}, \port{fcs_in_strobe}, \port{fcs_ok}, \port{phase_offset_taken}. & \module{openofdm_rx} \\
+  Low MAC & In: \port{mute_adc_out_to_bb}, \port{block_rx_dma_to_ps}, \port{block_rx_dma_to_ps_valid}, \port{rssi_half_db_lock_by_sig_valid}, \port{gpio_status_lock_by_sig_valid}, \port{tsf_runtime_val}, \port{tsf_pulse_1M}. & \module{xpu} \\
+  DMA, interrupt & AXI4-Stream master \sigfmt{m00_axis_*}. In: \port{s2mm_intr}. Out: \port{rx_pkt_intr}. & \sigfmt{axi_dma_1} S2MM, PS \\
+  Debug, LED & Out: \port{trigger_out0} to \port{trigger_out7}, \port{fcs_ok_led}. & Open, LED on two boards \\*
   Bus & \port{s00_axi_aclk}, \port{s00_axi_aresetn}, AXI4-Lite \sigfmt{s00_axi_*}. & PS, through \sigfmt{axi_interconnect_1} \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+\end{quickports}
 
-\textbf{Registers} (full map in \cref{sec:rxi-regs}). Normal driver values come from \drvsrcr[driver/rx_intf/]{rx_intf.c}{289}{335}.
-\begin{longtable}{@{}L{0.13}L{0.08}L{0.08}L{0.45}L{0.26}@{}}
-  \toprule
-  Reg & Offset & Access & Function & Driver value \\
-  \midrule
-  \endhead
-  \reg{0} & 0x00 & RW & [8], [7], [5], [4], [3] submodule resets & pulsed at init, [4] holds DMA \\
+\begin{quickregisters}{\drvsrc[driver/rx_intf/]{rx_intf.c}{179}, \drvsrcr[driver/rx_intf/]{rx_intf.c}{289}{335}, \drvsrc{sdr.c}{1559}, and \drvsrcr{sdr.c}{1720}{1722}}
+  \reg{0} & 0x00 & RW & [8:7], [5:3] submodule resets & pulsed at init, [4] holds DMA \\
   \reg{1} & 0x04 & RW & [7:0] debug triggers & not written \\
-  \reg{2} & 0x08 & RW & Receive interrupt source and override & 0 running, 0x100 stopped \\
+  \reg{2} & 0x08 & RW & Receive interrupt source and override & 0 running, 0x00000100 stopped \\
   \reg{3} & 0x0C & RW & [8] TX IQ loopback source & not written \\
   \reg{4} & 0x10 & RW & No effect & 0 \\
   \reg{5} & 0x14 & RW & Start mode, automatic length, endless mode, reset enable & 0x00010025 \\
   \reg{6} & 0x18 & RW & External start, maximum frame length & 0x06A40000 \\
   \reg{7} & 0x1C & RW & [0] data of start modes 0 to 2 & 0 \\
-  \reg{8}, \reg{9} & 0x20, 0x24 & RW & Manual DMA lengths. \reg{8} has no load & 8, 8, automatic length used \\
+  \reg{8} & 0x20 & RW & Manual DMA length, no load & 8 \\
+  \reg{9} & 0x24 & RW & Manual DMA length in beats & 8, automatic length used \\
   \reg{10} & 0x28 & RW & Stored, no load & 0x00000100 \\
   \reg{11} & 0x2C & RW & [2:0] ADC left shift & 4 \\
   \reg{12} & 0x30 & RW & Filter and TLAST timeout, recovery disable & 7000 \\
   \reg{13} & 0x34 & RW & S2MM interrupt delay in 0.1\,\textmu s units & 300, about 30\,\textmu s \\
   \reg{16} & 0x40 & RW & [0] antenna pair swap & 0 or 1 from antenna selection \\
-  14, 15, 17 to 30 & & & Not implemented & \\*
-  \reg{31} & 0x7C & RO & Bit 31 is 0, other bits undriven, read 0 & read only \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+  \reg{31} & 0x7C & RO & Bit 31 is 0, other bits undriven, read 0 & read only \\*
+  14--15, 17--30 & & & Not implemented & \\
+\end{quickregisters}
 
-\textbf{Where things are}
-\begin{longtable}{@{}L{0.36}L{0.64}@{}}
-  \toprule
-  File & Contents \\
-  \midrule
-  \endhead
+\begin{quicksources}
   \hwfile{ip/rx_intf/src/rx_intf.v} & Top level, antenna and loopback muxes, CDC, all instances. \\
   \hwfile{ip/rx_intf/src/rx_intf_s_axi.v} & AXI4-Lite register file. \\
   \hwfile{ip/rx_intf/src/adc_intf.v}, \hwfile{ip/rx_intf/src/rx_iq_intf.v} & ADC transfer and baseband sample delivery. \\
@@ -83,8 +51,7 @@
   \hwfile{ip/rx_intf/src/rx_intf_pl_to_m_axis.v} & Metadata, filter wait, recovery, and interrupt delay. \\
   \hwfile{ip/rx_intf/src/rx_intf_m_axis.v} & AXI4-Stream master and DMA FIFO. \\
   \hwfile{ip/rx_intf/rx_intf.tcl} & Standalone project creation and generated files. \\*
-  \file{driver/rx_intf/rx_intf.c}, \file{driver/hw_def.h}, \file{driver/sdr.c} & Linux register setup and DMA buffer parser. \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
+  \drvfile[]{driver/rx_intf/rx_intf.c}, \drvfile[]{driver/hw_def.h}, \drvfile[]{driver/sdr.c} & Linux register setup and DMA buffer parser. \\
+\end{quicksources}
+
+\end{quickreference}

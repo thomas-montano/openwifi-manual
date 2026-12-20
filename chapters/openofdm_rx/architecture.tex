@@ -2,7 +2,14 @@
 \section{Architecture}
 \label{sec:orx-arch}
 
-\srcf{dot11.v} instantiates every stage and holds the receive state machine. The stages pass samples with a data bus and a one-cycle strobe. The state machine controls the stages and parses the decoded bytes, but does not process samples itself (\cref{sec:orx-fsm}). \Cref{fig:orx-datapath} shows the stages in signal-flow order. The numbers match \cref{sec:orx-stage-power} to \cref{sec:orx-stage-watchdog}.
+\srcf{dot11.v} instantiates every stage and holds the receive state machine. The stages pass samples with a data bus and a one-cycle strobe. The state machine controls the stages and parses the decoded bytes, but does not process samples itself (\cref{sec:orx-fsm}). \Cref{fig:orx-blocks} shows the receiver and its control paths. \Cref{fig:orx-datapath} shows the stages in signal-flow order. The numbers match \cref{sec:orx-stage-power} to \cref{sec:orx-stage-watchdog}.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/openofdm_rx/blockdiagram}
+  \caption[Receiver blocks and control paths]{Receiver blocks and control paths (\srcf{openofdm_rx.v}, \srcf{dot11.v}).}
+  \label{fig:orx-blocks}
+\end{figure}
 
 \begin{figure}[H]
   \centering

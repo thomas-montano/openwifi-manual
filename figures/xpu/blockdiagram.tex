@@ -1,35 +1,29 @@
 % xpu and its neighbors, from boards/*/src/system.bd. Used by the quick
 % reference (uncaptioned) and the overview (captioned).
-\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
-  blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=3pt,minimum height=8mm,minimum width=19mm},
-  me/.style={blk,fill=owfillb,thick,minimum height=46mm,minimum width=24mm},
-  ext/.style={blk,fill=white,dashed},
-  arr/.style={-{Stealth[length=1.5mm]},semithick},
-  lab/.style={font=\tiny,align=center,inner sep=1pt},
-]
-\node[me]  (xpu)  at (7.6,0)     {\texttt{xpu}\\[2pt]\tiny low MAC};
-\node[blk] (orx)  at (2.6,1.45)  {\texttt{openofdm\_rx}};
-\node[blk] (rxi)  at (2.6,-1.45) {\texttt{rx\_intf}};
-\node[blk] (txi)  at (12.6,1.45) {\texttt{tx\_intf}};
-\node[blk] (otx)  at (12.6,-0.2) {\texttt{openofdm\_tx}};
-\node[blk] (sch)  at (12.6,-1.75) {\texttt{side\_ch}};
-\node[ext] (lnx)  at (7.6,3.55)  {Linux driver\\\texttt{xpu.ko}, \texttt{sdr.c}};
-\node[ext] (rf)   at (2.6,3.55)  {AD9361\\SPI};
-\node[ext] (ps)   at (12.6,3.55) {PS SPI 0};
+\begin{tikzpicture}[core connections]
+\node[me]  (xpu)  at (7.5,0)     {\sigfmt{xpu}\\[2pt]\tiny low MAC};
+\node[blk] (orx)  at (1.7,1.45)  {\sigfmt{openofdm_rx}};
+\node[blk] (rxi)  at (1.7,-1.45) {\sigfmt{rx_intf}};
+\node[blk] (txi)  at (13.3,1.45) {\sigfmt{tx_intf}};
+\node[blk] (otx)  at (13.3,-0.2) {\sigfmt{openofdm_tx}};
+\node[blk] (sch)  at (13.3,-1.75) {\sigfmt{side_ch}};
+\node[ext] (lnx)  at (7.5,3.75)  {Linux driver\\\sigfmt{xpu.ko}, \sigfmt{sdr.ko}};
+\node[ext] (rf)   at (1.7,3.75)  {AD9361\\SPI};
+\node[ext] (ps)   at (13.3,3.75) {PS SPI 0};
 
 % receiver
-\draw[arr] (orx.east |- 0,1.75) -- node[lab,above=1pt]{header, bytes, FCS,\\\texttt{n\_bit\_in\_last\_sym}} (xpu.west |- 0,1.75);
-\draw[arr] (xpu.west |- 0,1.15) -- node[lab,below=1pt]{\texttt{rssi\_half\_db},\\\texttt{channel}} (orx.east |- 0,1.15);
+\draw[arr] (orx.east |- 0,1.75) -- node[lab,above=1pt]{header, bytes,\\FCS, PHY length} (xpu.west |- 0,1.75);
+\draw[arr] (xpu.west |- 0,1.15) -- node[lab,below=1pt]{\sigfmt{rssi_half_db},\\\sigfmt{channel}} (orx.east |- 0,1.15);
 % receive interface
-\draw[arr] (rxi.east |- 0,-1.15) -- node[lab,above=1pt]{IQ, AGC gain} (xpu.west |- 0,-1.15);
-\draw[arr] (xpu.west |- 0,-1.75) -- node[lab,below=1pt]{mute, drop decision,\\RSSI, TSF} (rxi.east |- 0,-1.75);
+\draw[arr] (rxi.east |- 0,-1.15) -- node[lab,above=1pt]{RX IQ, AGC gain} (xpu.west |- 0,-1.15);
+\draw[arr] (xpu.west |- 0,-1.75) -- node[lab,below=1pt]{mute, filter decision,\\RSSI, TSF} (rxi.east |- 0,-1.75);
 % transmit
 \draw[arr] (xpu.east |- 0,1.75) -- node[lab,above=1pt]{response, retry, backoff,\\slices, status} (txi.west |- 0,1.75);
-\draw[arr] (txi.west |- 0,1.15) -- node[lab,below=1pt]{TX start, FIFO empty,\\need ACK, trigger} (xpu.east |- 0,1.15);
+\draw[arr] (txi.west |- 0,1.15) -- node[lab,below=1pt]{start, trigger, queue,\\FIFO empty, need ACK} (xpu.east |- 0,1.15);
 \draw[arr] (otx.west) -- node[lab,above=1pt]{started, done} (xpu.east |- otx.west);
-\draw[arr] (xpu.east |- sch.west) -- node[lab,above=1pt]{header fields, state} (sch.west);
+\draw[arr] (xpu.east |- sch.west) -- node[lab,above=1pt]{frame fields, TSF,\\RSSI, state} (sch.west);
 % control and SPI
 \draw[arr] (lnx.south) -- node[lab,pos=0.3,right=1pt]{AXI4-Lite} (xpu.north);
-\draw[arr] (ps.south) |- node[lab,pos=0.75,above=1pt]{SPI from the processor} ([xshift=6mm]xpu.north |- 0,2.65) -- ([xshift=6mm]xpu.north);
-\draw[arr] ([xshift=-6mm]xpu.north) -- ([xshift=-6mm]xpu.north |- 0,2.65) -| node[lab,pos=0.25,above=1pt]{SPI, TX LO on and off} (rf.south);
+\draw[arr] (ps.south) |- node[lab,pos=0.75,above=1pt]{SPI from the processor} ([xshift=6mm]xpu.north |- 0,2.70) -- ([xshift=6mm]xpu.north);
+\draw[arr] ([xshift=-6mm]xpu.north) -- ([xshift=-6mm]xpu.north |- 0,2.70) -| node[lab,pos=0.25,above=1pt]{SPI, TX LO on and off} (rf.south);
 \end{tikzpicture}

@@ -1,29 +1,20 @@
-% Position of openofdm_rx in the openwifi receive chain, from boards/*/src/system.bd.
-\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
-  blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,inner sep=3pt,minimum height=8mm,minimum width=20mm},
-  me/.style={blk,fill=owfillb,thick,minimum height=34mm,minimum width=24mm},
-  ext/.style={blk,fill=white,dashed},
-  arr/.style={-{Stealth[length=1.5mm]},semithick},
-  lab/.style={font=\tiny,align=center,inner sep=1pt},
-]
-\node[ext] (rf)   at (0,0)       {AD9361\\ADC};
-\node[blk] (rxi)  at (3.2,0)     {\texttt{rx\_intf}};
-\node[me]  (ofdm) at (8.0,0)     {\texttt{openofdm\_rx}};
-\node[blk,minimum height=11mm] (xpu) at (13.4,1.15) {\texttt{xpu}};
-\node[blk] (txi)  at (13.4,0)    {\texttt{tx\_intf}};
-\node[blk] (sch)  at (13.4,-1.2) {\texttt{side\_ch}};
-\node[ext] (lnx)  at (3.2,2.9)   {Linux driver\\\texttt{sdr.c}, \texttt{openofdm\_rx.ko}};
+% Shared by the quick reference and the receive chain overview.
+\begin{tikzpicture}[core connections]
+\node[me]  (ofdm) at (7.5,0)    {\sigfmt{openofdm_rx}\\[2pt]\tiny OFDM receiver};
+\node[blk] (rxi)  at (1.7,0)    {\sigfmt{rx_intf}};
+\node[ext] (rf)   at (1.7,-1.8) {AD9361\\ADC};
+\node[blk,minimum height=12mm] (xpu) at (13.3,1.8) {\sigfmt{xpu}};
+\node[blk] (txi)  at (13.3,0)   {\sigfmt{tx_intf}};
+\node[blk] (sch)  at (13.3,-1.8){\sigfmt{side_ch}};
+\node[ext] (lnx)  at (7.5,3.75) {Linux driver\\\sigfmt{openofdm_rx.ko}, \sigfmt{sdr.ko}};
 
-% left side
-\draw[arr] (rf) -- node[lab,above=1pt]{adc\_data} (rxi);
-\draw[arr] (rxi.east |- 0,0.25) -- node[lab,above=1pt]{sample\_in,\\sample\_in\_strobe} (ofdm.west |- 0,0.25);
-\draw[arr] (ofdm.west |- 0,-0.25) -- node[lab,below=1pt]{bytes, header, FCS,\\phase\_offset\_taken} (rxi.east |- 0,-0.25);
-\draw[arr] (rxi.north) -- node[lab,right=1pt]{AXI DMA\\(packets)} (lnx.south);
-\draw[arr] (lnx.east) -| node[lab,pos=0.3,above=1pt]{AXI4-Lite registers} (ofdm.north);
-
-% right side, one straight arrow per connection
-\draw[arr] (ofdm.east |- 0,1.4) -- node[lab,above=1pt]{header, bytes,\\FCS, PHY length} (xpu.west |- 0,1.4);
-\draw[arr] (xpu.west |- 0,0.9) -- node[lab,below=1pt]{rssi\_half\_db,\\channel (\texttt{Fc\_in\_MHz})} (ofdm.east |- 0,0.9);
-\draw[arr] (ofdm.east |- 0,0) -- node[lab,above=1pt]{fcs\_out\_strobe} (txi.west);
-\draw[arr] (ofdm.east |- 0,-1.2) -- node[lab,above=1pt]{csi, equalizer,\\preamble flags, header} (sch.west);
+\draw[arr] (rf.north) -- node[lab,right=1pt]{\sigfmt{adc_data}} (rxi.south);
+\draw[arr] (rxi.east |- 0,0.25) -- node[lab,above=1pt]{RX IQ sample 0, strobe} (ofdm.west |- 0,0.25);
+\draw[arr] (ofdm.west |- 0,-0.25) -- node[lab,below=1pt]{header, bytes, FCS, CFO} (rxi.east |- 0,-0.25);
+\draw[arr] (rxi.north) |- node[lab,pos=0.75,above=1pt]{AXI DMA (packets)} (lnx.west);
+\draw[arr] (lnx.south) -- node[lab,right=1pt]{AXI4-Lite} (ofdm.north);
+\draw[arr] (ofdm.east |- 0,2.05) -- node[lab,above=1pt]{header, bytes,\\FCS, PHY length} (xpu.west |- 0,2.05);
+\draw[arr] (xpu.west |- 0,1.55) -- node[lab,below=1pt]{\sigfmt{rssi_half_db},\\\sigfmt{channel} (\sigfmt{Fc_in_MHz})} (ofdm.east |- 0,1.55);
+\draw[arr] (ofdm.east |- txi.west) -- node[lab,above=1pt]{FCS strobe} (txi.west);
+\draw[arr] (ofdm.east |- sch.west) -- node[lab,above=1pt]{CSI, equalizer, header,\\FCS, preamble flags} (sch.west);
 \end{tikzpicture}

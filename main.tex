@@ -6,7 +6,7 @@
 % Adding an IP core chapter:
 %   1. Create chapters/<core>/ with two files:
 %        chapters/<core>/chapter.tex   the chapter, \input-ing its sections
-%        chapters/<core>/quickref.tex  the 1 to 2 page quick reference
+%        chapters/<core>/quickref.tex  the two-page quick reference
 %   2. Add one \IPCore line below, in chapter order.
 % The quick reference of every core is placed right after the title page,
 % and every chapter is pulled in with \include.
@@ -117,6 +117,19 @@
 \definecolor{owfill}{rgb}{0.93,0.95,0.99}
 \definecolor{owfillb}{rgb}{0.95,0.98,0.94}
 \definecolor{owfillc}{rgb}{0.99,0.95,0.92}
+
+% Use [core connections] in the shared quick reference and overview figure.
+% The featured core, its peers, and external components keep the same colors
+% and outlines across chapters. Allow extra height for more connections.
+\tikzset{
+  core connections/.style={x=1cm,y=1cm,font=\scriptsize,
+    blk/.style={draw,rounded corners=1pt,fill=owfill,align=center,
+      inner sep=3pt,minimum height=9mm,minimum width=23mm},
+    me/.style={blk,fill=owfillb,thick,minimum height=46mm,minimum width=26mm},
+    ext/.style={blk,fill=white,dashed},
+    arr/.style={-{Stealth[length=1.5mm]},semithick},
+    lab/.style={font=\fontsize{6}{7}\selectfont,align=center,inner sep=0.8pt}},
+}
 
 \usepackage[colorlinks=true,linkcolor=owlink,urlcolor=owurl,citecolor=owlink,
             linktoc=all,bookmarksnumbered=true,pdfusetitle]{hyperref}
@@ -283,6 +296,51 @@
 % fractions of one table add up to 1, so a table never exceeds \linewidth.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{\dimexpr #1\linewidth-2\tabcolsep\relax}}
+
+% Quick references. Pass the escaped core name and the figure file stem to
+% quickreference. Its compact title leaves room for the ports on page one.
+% The chapter loop sets \owcore and \owcp and suppresses index entries.
+\newenvironment{quickreference}[2]{%
+  \clearpage\thispagestyle{plain}%
+  \phantomsection\label{qr:\owcore}%
+  \addcontentsline{toc}{chapter}{Quick reference: #1}%
+  \markboth{Quick reference: #1}{Quick reference: #1}%
+  {\huge\bfseries Quick reference: \texttt{#1}\par}%
+  \begin{center}\input{figures/\owcore/#2}\end{center}%
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}%
+  \setlength{\owrowsepgap}{1pt}%
+}{\par}
+
+% \owquicktable{columns}{headings}{rows} supplies the repeated header and
+% restores the table number after each uncaptioned quick reference table.
+\newcommand{\owquicktable}[3]{%
+  \begin{longtable}{@{}#1@{}}
+    \toprule
+    #2 \\
+    \midrule
+    \endhead
+    #3
+    \bottomrule
+  \end{longtable}
+  \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
+}
+% Each environment takes body rows only. Give quickregisters the driver
+% citations and any conditions on the values as its first argument.
+\NewDocumentEnvironment{quickfacts}{b}{%
+  \owquicktable{L{0.17}L{0.83}}{Item & Value}{#1}}{}
+\NewDocumentEnvironment{quickports}{b}{%
+  \leadin
+  \textbf{Ports} (full tables in \cref{sec:\owcp-ports})
+  \owquicktable{L{0.15}L{0.62}L{0.23}}{Group & Ports & Peer in openwifi}{#1}}{}
+\NewDocumentEnvironment{quickregisters}{m b}{%
+  \clearpage
+  \textbf{Registers} (full map in \cref{sec:\owcp-regs}). Driver values come from #1.
+  \owquicktable{L{0.13}L{0.09}L{0.14}L{0.40}L{0.24}}{Reg & Offset & Access & Function & Driver value}{#2}}{}
+\NewDocumentEnvironment{quicksources}{b}{%
+  \leadin
+  \textbf{Source files}
+  \owquicktable{L{0.38}L{0.62}}{File & Contents}{#1}}{}
 
 % ---------------------------------------------------------------- code
 \lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
