@@ -9,7 +9,7 @@
 \node[ext] (lnx)  at (7.5,3.75) {Linux driver\\\sigfmt{openofdm_rx.ko}, \sigfmt{sdr.ko}};
 
 \draw[arr] (rf.north) -- node[lab,right=1pt]{\sigfmt{adc_data}} (rxi.south);
-\draw[arr] (rxi.east |- 0,0.25) -- node[lab,above=1pt]{RX IQ sample 0, strobe} (ofdm.west |- 0,0.25);
+\draw[arr] (rxi.east |- 0,0.25) -- node[lab,above=1pt]{RX IQ stream 0, strobe} (ofdm.west |- 0,0.25);
 \draw[arr] (ofdm.west |- 0,-0.25) -- node[lab,below=1pt]{header, bytes, FCS, CFO} (rxi.east |- 0,-0.25);
 \draw[arr] (rxi.north) |- node[lab,pos=0.75,above=1pt]{AXI DMA (packets)} (lnx.west);
 \draw[arr] (lnx.south) -- node[lab,right=1pt]{AXI4-Lite} (ofdm.north);
