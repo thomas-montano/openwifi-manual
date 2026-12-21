@@ -4,9 +4,9 @@ The manual documents six IP cores in the [openwifi FPGA design](https://github.c
 
 ## Get the PDF
 
-[Download the development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf). A successful build of the current `main` commit updates this PDF. Its title page says "Draft" and identifies the manual commit.
+[Download the latest release](https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf). Its title page names the release tag and the manual commit. [Releases](../../releases) lists every published version.
 
-[Releases](../../releases) lists published versions. The [latest release PDF](https://github.com/thomas-montano/openwifi-manual/releases/latest/download/openwifi-fpga-manual.pdf) becomes available with the first official release. Its title page includes the release tag.
+The [development draft](https://github.com/thomas-montano/openwifi-manual/releases/download/draft/openwifi-fpga-manual.pdf) follows the current `main` commit. A successful build of that commit updates this PDF. Its title page says "Draft" and identifies the manual commit.
 
 ## Find a topic
 

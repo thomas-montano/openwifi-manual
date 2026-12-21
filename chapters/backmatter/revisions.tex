@@ -1,9 +1,9 @@
 % Revision history, shared by all IP core chapters. One row per official
 % release, newest first. Change it only when a release is made, never for
-% work between releases. Until the first release the table holds one
-% placeholder row. At a release, the Edition cell of the new row starts with
-% the tag, as in "v1.0, 5 December 2026". CI refuses to release a tag that no
-% row names.
+% work between releases. At a release, the Edition cell of the new row starts
+% with the tag, as in "v1.0, 5 December 2026". CI refuses to release a tag
+% that no row names. Write the source commits of a row as text, not with the
+% commit macros, so that a later edition does not change an older row.
 \chapter{Revision history}
 \label{app:revisions}
 
@@ -13,7 +13,7 @@
   Edition & Source commits & Changes \\
   \midrule
   \endhead
-  Initial release & openofdm \texttt{\OfdmCommitShort}, openwifi-hw \texttt{\HwCommitShort}, openwifi \texttt{\DrvCommitShort} & Initial release. \\
+  v1.0, 21~December~2026 & openofdm \texttt{0330d6a}, openwifi-hw \texttt{fa6c896}, openwifi \texttt{c721b67} & Initial release. \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
