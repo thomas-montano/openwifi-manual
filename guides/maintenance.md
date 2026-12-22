@@ -7,10 +7,11 @@ Read the [chapter contract](manual.md), [LaTeX conventions](latex.md), and [veri
 1. Read all of the RTL, the Tcl, the block-design connections, and the driver code of the core before you write. Record each fact with its file and line in `internal/<core>-factsheet.md`, and write the chapter from that fact sheet.
 2. Create `chapters/<core>/` with `chapter.tex`, `quickref.tex`, and the section files, and create `figures/<core>/`. Follow the structure of `chapters/openofdm_rx/`.
 3. Add one line to `main.tex`: `\IPCore{<folder>}{<prefix>}`, for example `\IPCore{xpu}{xpu}`. That line includes the chapter, places its quick reference after the title page, and sets the label prefix (see [LaTeX conventions](latex.md)). Extend `\owtopicpages` in `main.tex` and the lookup table in `chapters/frontmatter/about.tex` in the same order. Check that the new column links to the correct pages. The title page does not list the chapters.
-4. Cores that live in openwifi-hw cite with the `\hwsrc` macros. For a core from another repository, add URL and commit macros next to the existing ones in `main.tex`, a citation macro for it, and a row in the commit table of the title page.
-5. Add new terms to the glossary in alphabetical order. Do not touch the revision history. It changes only at a release (see "CI and releases").
-6. If the core has a copy of a helper module from another core, compare the two files. If they are the same, add the core to the `\SharedModule` line of that module in `main.tex` (see [LaTeX conventions](latex.md)).
-7. Run the full gate.
+4. Compare the register file, top level, project script, and driver module of the core with the [shared chapter](manual.md#shared-chapter). Add the core to its tables: a row in `tab:com-cores` and `tab:com-resources`, and a column in `tab:com-axi-lines`, `tab:com-addreg`, and `tab:com-proj-lines`. Where the core differs, name the exception there or describe it in the core chapter.
+5. Cores that live in openwifi-hw cite with the `\hwsrc` macros. For a core from another repository, add URL and commit macros next to the existing ones in `main.tex`, a citation macro for it, and a row in the commit table of the title page.
+6. Add new terms to the glossary in alphabetical order. Do not touch the revision history. It changes only at a release (see "CI and releases").
+7. If the core has a copy of a helper module from another core, compare the two files. If they are the same, add the core to the `\SharedModule` line of that module in `main.tex` (see [LaTeX conventions](latex.md)) and to `tab:com-helpers`.
+8. Run the full gate.
 
 ## New editions
 
@@ -18,7 +19,7 @@ The manual is fixed at the commits on its title page. Moving any of them makes a
 
 1. Move to new source revisions only at the user's request. Use fresh read-only checkouts or have the user update the cited checkouts.
 2. Update the commit macros in `main.tex`. The date on the title page updates by itself (see [LaTeX conventions](latex.md)).
-3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed. Compare the files of every `\SharedModule` again.
+3. Diff the old and new commits. Check every line citation into a changed file again, because line numbers shift, and update every fact that changed. Compare the files of every `\SharedModule` again. The line tables of the shared chapter cite the register file, top level, project script, and driver module of every core, so check their columns for each of these files that changed.
 4. If the user asks for a release of the new edition, write its row in the revision history (see "CI and releases"). Otherwise leave the revision history as it is.
 5. Run the full gate.
 
@@ -29,7 +30,7 @@ When the standard edition changes, update `\StdEdition` in `main.tex` and rechec
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), as in the openwifi wiki.
 
 - **Subject:** `<type>(<optional scope>): <subject>`, as in `docs(openofdm_rx): name mv_avg_dual_ch in the chapter`. The subject is in the imperative mood and lowercase after the colon. It has no trailing period and at most 72 characters.
-- **Scope:** The core folder for a change inside one chapter. For any other change, the part of the manual it touches, such as `index`, `layout`, `macros`, `gate`, or `ci`. Leave the scope out when a change spans several cores.
+- **Scope:** The core folder for a change inside one chapter, or `common` for the shared chapter. For any other change, the part of the manual it touches, such as `index`, `layout`, `macros`, `gate`, or `ci`. Leave the scope out when a change spans several cores.
 - **Body:** Add a body when the change needs a reason. It says what changed and why. The [writing rules](manual.md) apply to the subject and body, so each paragraph or list item is one line.
 - **Pull requests:** The title has the format of a commit subject.
 

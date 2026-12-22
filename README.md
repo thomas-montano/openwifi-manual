@@ -14,6 +14,7 @@ Each core has a two-page quick reference after the title page. The **About this 
 
 | Chapter source | Reference topics |
 | --- | --- |
+| [`common`](chapters/common/) | Addresses, clocks, register interface, and build flow of all cores |
 | [`openofdm_rx`](chapters/openofdm_rx/) | 802.11a/g/n OFDM reception, decoding, and FCS timing |
 | [`xpu`](chapters/xpu/) | Real-time MAC, channel access, filtering, and ACK timing |
 | [`rx_intf`](chapters/rx_intf/) | Receive samples, metadata, and DMA transfers |

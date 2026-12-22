@@ -2,8 +2,9 @@
 
 ## Files
 
-- `main.tex`: preamble, layout rules, all macros, source commits, title page, and the `\IPCores` list that pulls in every chapter. Read its comments before you change a layout rule.
-- `chapters/<core>/chapter.tex`: one chapter. It `\input`s the section files `overview`, `interfaces`, `registers`, `architecture`, `timing`, and `buildsim`.
+- `main.tex`: preamble, layout rules, all macros, source commits, title page, and the `\IPCores` list that pulls in every core chapter. Read its comments before you change a layout rule.
+- `chapters/common/chapter.tex`: the [shared chapter](manual.md#shared-chapter), in one file. `main.tex` includes it before the core chapters. It has no quick reference and no line in `\IPCores`.
+- `chapters/<core>/chapter.tex`: one core chapter. It `\input`s the section files `overview`, `interfaces`, `registers`, `architecture`, `timing`, and `buildsim`.
 - `chapters/<core>/quickref.tex`: the [two-page quick reference](manual.md#quick-reference-format) of the core, placed in the group after the title page.
 - `chapters/frontmatter/about.tex`: conventions and the lookup guide, shared by all cores.
 - `chapters/backmatter/`: the glossary, in alphabetical order, and the open questions appendix, which is generated.
@@ -20,6 +21,7 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 |---|---|
 | `\sig[core]{name}` | Any RTL signal. Indexed. |
 | `\portdef{name}` | A port in its own port table row. Link target. Indexed in bold as the definition. |
+| `\sharedportdef{name}` | A port that every core has, in its row of the shared port table. Link target and bold index line for every core. |
 | `\port[core]{name}` | A reference to a port. Links to its row. Not indexed. |
 | `\port*[core]{name}` | The same, indexed. Only for a major reference (see "Index"). |
 | `\reg[core]{n}`, `\regf[core]{n}{bits}` | Register n, or a field such as `\regf{4}{15:12}`. Links to the register map. Indexed. |
@@ -33,6 +35,7 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 | `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. Give the full path from the repository root. A file of the current core prints without `ip/<core>/src/` or `ip/<core>/`, and every other file prints with its full path. |
 | `\drvsrc[dir]{file}{line}`, `\drvsrcr[dir]{file}{from}{to}` | Citation into the openwifi repository at `\DrvCommit`. `dir` defaults to `driver/`. |
 | `\drvfile[dir]{file}` | Link to a file at `\DrvCommit`. The directory defaults to `driver/`. Use `\drvfile[]{driver/sdr.c}` to print the full path. |
+| `\lnS{prefix}{from}[to]`, `\lnT`, `\lnP`, `\lnD`, `\lnH` | A citation that prints only line numbers, for a table with one column for each core. The five macros take the same arguments. In this order, they cite the register file, top level, project script, driver module, and header (`hw_def.h` or `side_ch.h`) of the core with that prefix. The table names the file in its caption or row. |
 | `\wiki[fragment]{Page-Name}{text}` | Link to a page of the openwifi wiki, or with `fragment` to a heading on that page. |
 | `\wikihome` | The address of the openwifi wiki, printed in full. Used once, in "About this manual". |
 | `\std{locator}` | Citation of IEEE Std 802.11-2024, such as `\std{17.3.5.5}` or `\std{Table 17-6}`. Prints "802.11-2024, 17.3.5.5". No link. |
@@ -40,19 +43,19 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 | `\stagefield{Name}` | One field of the stage template. |
 | `\leadin[lines]` | In front of a lead-in line that ends with a colon. Keeps it on the page of its block (see "Page layout"). |
 
-Write the file in every line citation. Where a citation follows one of the same file after a comma, the macros print only its lines, as in `dot11.v:614, 620`.
+Write the file in every line citation, except in a table that uses the `\ln` macros. Where a citation follows one of the same file after a comma, the macros print only its lines, as in `dot11.v:614, 620`.
 
-`[core]` is the label prefix of another core's chapter. Leave it out to refer to the current core, which `main.tex` sets while it typesets each chapter and quick reference. Add a new macro only in `main.tex`, with a usage comment next to the existing ones. Do not define macros in chapter files.
+`[core]` is the label prefix of another core's chapter. Leave it out to refer to the current core, which `main.tex` sets while it typesets each chapter and quick reference. In the shared chapter no core is current. Give `[core]` there for every register, field, state, and signal, for every module that is not a whole core, and for every port outside the shared port table. Write a Verilog macro there with `\sigfmt`, because `\vdef` indexes it under the current core. Add a new macro only in `main.tex`, with a usage comment next to the existing ones. Do not define macros in chapter files.
 
 ## Labels
 
-- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>`, and `st:orx-<state>` for `openofdm_rx`. `\regdef` writes the register labels and `\statedef` the state labels, because `\reg` and `\state` link to those names. For a state name repeated within a core, `\statedefin{module}{state}` writes `st:<prefix>-<module>-<state>`, and `\statein{module}{state}` links to it. `\portdef` builds its target from the prefix by itself.
-- The prefix keeps equal names in two cores apart, such as the `s00_axi_aclk` and the register 0 that every core has. Every index line names its core for the same reason.
+- Every label of a chapter carries the prefix declared for its core with `\IPCore` in `main.tex`: `sec:orx-`, `tab:orx-`, `fig:orx-`, `reg:orx-<n>`, and `st:orx-<state>` for `openofdm_rx`. `\regdef` writes the register labels and `\statedef` the state labels, because `\reg` and `\state` link to those names. For a state name repeated within a core, `\statedefin{module}{state}` writes `st:<prefix>-<module>-<state>`, and `\statein{module}{state}` links to it. `\portdef` builds its target from the prefix by itself. The labels of the shared chapter have the prefix `com`, as in `tab:com-axi`.
+- The prefix keeps equal names in two cores apart, such as the register 0 that every core has. Every index line names its core for the same reason. The AXI4-Lite ports share one table row for all cores, and `\sharedportdef` writes the link target of every core there. `\port{s00_axi_aclk}` therefore works in every chapter.
 - Open questions remember their core, so their links work in the appendix after all chapters have been typeset.
 
 ## Index
 
-- The index has one line for each name and core, as in "byte_count (openofdm_rx), 4, **7**, 10". The lines of a name sort together. A bold page is the definition: the port table row, the state table row, or the register map entry. Registers sit under "registers", then the core, then the number. Each core chapter has one line, such as "xpu (core)", with the page range of the chapter. `main.tex` writes it from the `\IPCores` loop.
+- The index has one line for each name and core, as in "byte_count (openofdm_rx), 4, **7**, 10". The lines of a name sort together. A bold page is the definition: the port table row, the state table row, or the register map entry. The bold page of an AXI4-Lite port is in the shared chapter. Registers sit under "registers", then the core, then the number. Each core chapter has one line, such as "xpu (core)", with the page range of the chapter. `main.tex` writes it from the `\IPCores` loop.
 - The line names the core that owns the name, not the chapter of the page. Give `[core]` when the name belongs to another core, as in `\reg[xpu]{18}` in the `openofdm_rx` chapter.
 - A plain `\port` adds no entry, because ports are named on most pages. Write `\port*` where the text states a fact about the port that its table row does not hold: the board-level connection table, the clocking and reset tables, the strobe and valid conventions, the Output column of the change impact table, the Inputs and Outputs fields of a stage, and the timing row or sentence that says when the port changes. In those places, mark the ports of the core that the chapter documents. A reference to a port of another core stays plain.
 - `\sig`, `\state`, `\statein`, `\module`, `\vdef`, `\reg`, and `\regf` index every use. `\module` skips the names of whole cores, listed in `\owcorenames`, because the `(core)` line covers them. `\file` and `\sigfmt` add no entries.
