@@ -531,18 +531,73 @@
 %   \src[dir]{file}{line}         openofdm, dir defaults to verilog/
 %   \srcr[dir]{file}{from}{to}    openofdm, a line range
 %   \srcf[dir]{file}              openofdm, a whole file
-%   \hwsrc{path}{line}, \hwfile{path}           openwifi-hw
+%   \hwsrc{path}{line}            openwifi-hw, the full path from its root
+%   \hwsrcr{path}{from}{to}       openwifi-hw, a line range
+%   \hwfile{path}                 openwifi-hw, a whole file
 %   \drvsrc[dir]{file}{line}, \drvsrcr[dir]{file}{from}{to}   openwifi driver
 %   \drvfile[dir]{file}           openwifi driver repository, a whole file, for
 %                                 example \drvfile[doc/app_notes/]{iq_ack_timing.md}
-\NewDocumentCommand{\src}{O{verilog/}mm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
-\NewDocumentCommand{\srcr}{O{verilog/}mmm}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
+% \owhwfmt{path}{lines} prints the path of an openwifi-hw citation. A file of
+% the core that the chapter documents loses its folder, ip/<core>/src/ or
+% ip/<core>/, because it would repeat on every line. Files of other cores and
+% of the boards keep the full path. The link always has the full path. The
+% short names are unique within each core. "About this manual" gives readers
+% this rule and the next one.
+% \owcite{file}{url}{text}{lines} prints a line citation as a link with <text>.
+% A citation that follows one of the same file after a comma prints only its
+% lines, as in "dot11.v:614, 620". For this, \owcite looks past the comma and
+% the space, and marks the next citation when one of the six macros follows.
+% <file> is a key that tells the files of the three repositories apart.
+\ExplSyntaxOn
+\str_new:N \l__owm_path_str
+\str_new:N \l__owm_dir_str
+% Remove the folder #1 from the start of the path.
+\cs_new_protected:Npn \__owm_strip_dir:n #1
+  {
+    \str_set:Nx \l__owm_dir_str {#1}
+    \str_if_eq:eeT
+      { \str_range:Nnn \l__owm_path_str { 1 } { \str_count:N \l__owm_dir_str } }
+      { \l__owm_dir_str }
+      {
+        \str_set:Nx \l__owm_path_str
+          { \str_range:Nnn \l__owm_path_str { \str_count:N \l__owm_dir_str + 1 } { -1 } }
+      }
+  }
+\cs_new_protected:Npn \owhwfmt #1#2
+  {
+    \str_set:Nn \l__owm_path_str {#1}
+    \__owm_strip_dir:n { ip / \owcore / }
+    \__owm_strip_dir:n { src / }
+    \exp_args:Nx \owm_fmt:n { \l__owm_path_str #2 }
+  }
+\str_new:N \l__owm_cited_str
+\bool_new:N \l__owm_cite_follows_bool
+\cs_new_protected:Npn \owcite #1#2#3#4
+  {
+    \bool_lazy_and:nnTF
+      { \l__owm_cite_follows_bool } { \str_if_eq_p:Vn \l__owm_cited_str {#1} }
+      { \href {#2} { \sigfmt {#4} } }
+      { \href {#2} {#3} }
+    \bool_set_false:N \l__owm_cite_follows_bool
+    \str_set:Nn \l__owm_cited_str {#1}
+    \peek_charcode_remove:NT , { \__owm_cite_comma: }
+  }
+\cs_new_protected:Npn \__owm_cite_comma:
+  { , \peek_catcode_remove:NT \c_space_token { \c_space_tl \peek_after:Nw \__owm_cite_next: } }
+\cs_new_protected:Npn \__owm_cite_next:
+  {
+    \clist_map_inline:nn { \src , \srcr , \hwsrc , \hwsrcr , \drvsrc , \drvsrcr }
+      { \token_if_eq_meaning:NNT \l_peek_token ##1 { \bool_set_true:N \l__owm_cite_follows_bool } }
+  }
+\ExplSyntaxOff
+\NewDocumentCommand{\src}{O{verilog/}mm}{\owcite{openofdm/#1#2}{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3}{\sigfmt{#2:#3}}{#3}}
+\NewDocumentCommand{\srcr}{O{verilog/}mmm}{\owcite{openofdm/#1#2}{\OfdmRepoURL/blob/\OfdmCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}{#3-#4}}
 \NewDocumentCommand{\srcf}{O{verilog/}m}{\href{\OfdmRepoURL/blob/\OfdmCommit/#1#2}{\sigfmt{#2}}}
-\NewDocumentCommand{\hwsrc}{mm}{\href{\HwRepoURL/blob/\HwCommit/#1\#L#2}{\sigfmt{#1:#2}}}
-\NewDocumentCommand{\hwsrcr}{mmm}{\href{\HwRepoURL/blob/\HwCommit/#1\#L#2-L#3}{\sigfmt{#1:#2-#3}}}
-\NewDocumentCommand{\hwfile}{m}{\href{\HwRepoURL/blob/\HwCommit/#1}{\sigfmt{#1}}}
-\NewDocumentCommand{\drvsrc}{O{driver/}mm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}}
-\NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}}
+\NewDocumentCommand{\hwsrc}{mm}{\owcite{openwifi-hw/#1}{\HwRepoURL/blob/\HwCommit/#1\#L#2}{\owhwfmt{#1}{:#2}}{#2}}
+\NewDocumentCommand{\hwsrcr}{mmm}{\owcite{openwifi-hw/#1}{\HwRepoURL/blob/\HwCommit/#1\#L#2-L#3}{\owhwfmt{#1}{:#2-#3}}{#2-#3}}
+\NewDocumentCommand{\hwfile}{m}{\href{\HwRepoURL/blob/\HwCommit/#1}{\owhwfmt{#1}{}}}
+\NewDocumentCommand{\drvsrc}{O{driver/}mm}{\owcite{openwifi/#1#2}{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}{#3}}
+\NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\owcite{openwifi/#1#2}{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}{#3-#4}}
 \NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
 % \wiki[fragment]{page}{text} links to a heading on a wiki page.
 \NewDocumentCommand{\wiki}{omm}{\IfNoValueTF{#1}{\href{\WikiURL/#2/}{#3}}{\href{\WikiURL/#2/\##1}{#3}}}

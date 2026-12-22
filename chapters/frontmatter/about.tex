@@ -26,7 +26,7 @@ The openwifi wiki (\mbox{\wikihome}) covers builds, deployment, simulation, tuni
   \port[orx]{pkt_len} & Typewriter text identifies signals, ports, modules, and files. A port links to its definition in the relevant core. \\
   \regf[orx]{4}{15:12} & Bits 15 down to 12 of AXI register 4. The field links to the register map. \\
   \state[orx]{S_DECODE_DATA} & A receiver state. The link opens the state table. \\
-  \src{dot11.v}{620} & The link opens the cited line on GitHub at the documented commit. \\
+  \src{dot11.v}{614}, \src{dot11.v}{620} & Each link opens the cited line on GitHub at the documented commit. A number without a file name is a line of the file before it. A file name without a folder is a source file of the core that the chapter documents or of the Linux driver. Files of other cores and of the board designs have their path in openwifi-hw. \\
   \std{17.3.5.5} & Subclause 17.3.5.5 of IEEE Std 802.11-2024. A table or figure of the standard is cited by its number there, as in \std{Table 17-6}. \\
   \textasciigrave\sigfmt{CLK_SPEED_100M} & A Verilog \texttt{\textasciigrave define} macro. \\
   aclk & The AXI clock. Latencies use this clock unless specified otherwise. \\

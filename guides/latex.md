@@ -30,7 +30,7 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 | `\module[core]{name}`, `\file{path}`, `\vdef{NAME}` | A Verilog module, a file or path, a `` `define `` macro. `\module` and `\vdef` are indexed, except `\module` with the name of a whole core. |
 | `\sigfmt{text}` | Typewriter text with the same line-break rule, no link, and no index entry. Use it in captions, headers, and short captions. |
 | `\src[dir]{file}{line}`, `\srcr[dir]{file}{from}{to}`, `\srcf[dir]{file}` | Citation into openofdm at `\OfdmCommit`. `dir` defaults to `verilog/`. Pass `[]` for the repository root. |
-| `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. |
+| `\hwsrc{path}{line}`, `\hwsrcr{path}{from}{to}`, `\hwfile{path}` | Citation into openwifi-hw at `\HwCommit`. Give the full path from the repository root. A file of the current core prints without `ip/<core>/src/` or `ip/<core>/`, and every other file prints with its full path. |
 | `\drvsrc[dir]{file}{line}`, `\drvsrcr[dir]{file}{from}{to}` | Citation into the openwifi repository at `\DrvCommit`. `dir` defaults to `driver/`. |
 | `\drvfile[dir]{file}` | Link to a file at `\DrvCommit`. The directory defaults to `driver/`. Use `\drvfile[]{driver/sdr.c}` to print the full path. |
 | `\wiki[fragment]{Page-Name}{text}` | Link to a page of the openwifi wiki, or with `fragment` to a heading on that page. |
@@ -39,6 +39,8 @@ Never type a signal, port, register, state, module, or file name as raw `\texttt
 | `\todo{text}` | An open question. |
 | `\stagefield{Name}` | One field of the stage template. |
 | `\leadin[lines]` | In front of a lead-in line that ends with a colon. Keeps it on the page of its block (see "Page layout"). |
+
+Write the file in every line citation. Where a citation follows one of the same file after a comma, the macros print only its lines, as in `dot11.v:614, 620`.
 
 `[core]` is the label prefix of another core's chapter. Leave it out to refer to the current core, which `main.tex` sets while it typesets each chapter and quick reference. Add a new macro only in `main.tex`, with a usage comment next to the existing ones. Do not define macros in chapter files.
 
