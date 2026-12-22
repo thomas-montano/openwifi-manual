@@ -77,7 +77,9 @@ Let $P$ be the first cycle of \state{PREP_PHY_HDR}. A legacy frame leaves it aft
 \subsection{Sample path}
 \label{sec:txi-samples}
 
-A sample that \module{openofdm_tx} transfers in cycle $t$ is written into the IQ FIFO in $t+1$ and counts toward \port*{tx_hold} from $t+2$. A read pulse in cycle $r$ takes the head of the FIFO. \port*{iq0_for_check} and the output of the fuzzer change at the start of $r+1$, where \port*{iq_valid_for_check} is high. The DAC interface sends the sample in the \port*{dac_clk} cycle that ends in cycle $r+6$, and a zero in the \port*{dac_clk} cycle after it (\cref{fig:txi-wave-dac}). The read pulses are 5 cycles apart, so a frame leaves at 20\,Msps whatever its production rate. The delay of 6 cycles is the same for all nine phases between the clocks that the simulation tried.
+A sample that \module{openofdm_tx} transfers in cycle $t$ is written into the IQ FIFO in $t+1$ and counts toward \port*{tx_hold} from $t+2$. A read pulse in cycle $r$ takes the head of the FIFO. \port*{iq0_for_check} and the output of the fuzzer change at the start of $r+1$, where \port*{iq_valid_for_check} is high. The DAC interface sends the sample in the \port*{dac_clk} cycle that ends in cycle $r+6$, and a zero in the \port*{dac_clk} cycle after it (\cref{fig:txi-wave-dac}).
+
+The read pulses are 5 cycles apart, so a frame leaves at 20\,Msps whatever its production rate. The delay of 6 cycles is the same for all nine phases between the clocks that the simulation tried.
 
 \begin{figure}[H]
   \centering
@@ -162,7 +164,9 @@ Simulated HT frames at MCS 7 give these results:
 \end{itemize}
 
 \paragraph{TVALID gap before the last beat:}\phantomsection\label{sec:txi-dma-gap}
-The DMA receive controller ends a transfer one cycle after its pointer reaches the last beat, even if that beat has yet to transfer (\hwsrc{ip/tx_intf/src/tx_intf_s_axis.v}{148}). A one-cycle gap leaves time for the last beat because TREADY stays high until the state changes. After a gap of two cycles or more the controller is back in \state{IDLE}, and the last beat starts a new transfer with its own TLAST. The frame then has two configuration entries with the same settings, and every later frame of its queue goes out with the settings of the frame before it. The simulation shows this with gaps of 1 and 2 cycles. \todo{Does AXI DMA pause TVALID for two or more cycles just before the final MM2S beat? The receive controller of \module{tx_intf} splits the frame then (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{133}{153}). Capture \port{s00_axis_tvalid}, \port{s00_axis_tready}, and \port{s00_axis_tlast} with an ILA on a board under load, or simulate \sigfmt{axi_dma_0} with the high-performance port model.}
+The DMA receive controller ends a transfer one cycle after its pointer reaches the last beat, even if that beat has yet to transfer (\hwsrc{ip/tx_intf/src/tx_intf_s_axis.v}{148}). A one-cycle gap leaves time for the last beat because TREADY stays high until the state changes.
+
+After a gap of two cycles or more the controller is back in \state{IDLE}, and the last beat starts a new transfer with its own TLAST. The frame then has two configuration entries with the same settings, and every later frame of its queue goes out with the settings of the frame before it. The simulation shows this with gaps of 1 and 2 cycles. \todo{Does AXI DMA pause TVALID for two or more cycles just before the final MM2S beat? The receive controller of \module{tx_intf} splits the frame then (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{133}{153}). Capture \port{s00_axis_tvalid}, \port{s00_axis_tready}, and \port{s00_axis_tlast} with an ILA on a board under load, or simulate \sigfmt{axi_dma_0} with the high-performance port model.}
 
 \paragraph{CTS-to-self:} The protected frame and every later frame of its queue carry wrong words (\cref{sec:txi-stage-cts}). The simulation sends a protected 200-byte frame after a 100-byte frame. The protected frame reads 15 of its 25 words, and the next frame of the queue starts with the 10 words left.
 

@@ -333,7 +333,9 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
   Output & Consumer & Assumption \\
   \midrule
   \endhead
-  \port*{sample0}, \port*{sample_strobe} & \module{openofdm_rx} & I in [31:16], Q in [15:0], one strobe per sample, at least five aclk cycles between strobes, and for HT frames a mean of at most 5.4 cycles (\cref{sec:orx-align}). This core gives one gap of 4 cycles each time the phase of a fast \port{adc_clk} moves by one aclk cycle, which moves the FFT windows of some frames by 1 sample in simulation (\cref{tab:rxi-cdcsim}, \cref{tab:orx-spacing}). Samples continue until \port[orx]{fcs_out_strobe}. Any added latency before the receiver shifts ACK timing (\cref{sec:orx-timing-ack}). \\
+  \port*{sample0}, \port*{sample_strobe} & \module{openofdm_rx} & I in [31:16], Q in [15:0], one strobe per sample. Samples continue until \port[orx]{fcs_out_strobe}. \\*
+  & & At least five aclk cycles between strobes, and for HT frames a mean of at most 5.4 cycles (\cref{sec:orx-align}). This core gives one gap of 4 cycles each time the phase of a fast \port{adc_clk} moves by one aclk cycle, which moves the FFT windows of some frames by 1 sample in simulation (\cref{tab:rxi-cdcsim}, \cref{tab:orx-spacing}). \\*
+  & & Any added latency before the receiver shifts ACK timing (\cref{sec:orx-timing-ack}). \\
   \port*{sample0}, \port*{sample_strobe} & \module{xpu} & The same sample and strobe used by the receiver. RSSI gain delay is calibrated against this stream (\cref{sec:xpu-stage-rssi}). \\
   \port*{sample0}, \port*{sample1}, \port*{sample_strobe} & \module{side_ch} & Captured as receive IQ with the lanes swapped, so I is in [15:0] of the capture, one sample per strobe (\cref{tab:sch-iqword}). Stream 1 is available only here. Its I also drives triggers 28 to 31. \\
   \port*{gpio_status_bb} & \module{xpu} & Mean gain in dB in [6:0] and the lock flag of \cref{sec:rxi-stage-agc} in [7], updated once per sample strobe. The RSSI pipeline delays this status again by \regf[xpu]{7}{6:0}. \\

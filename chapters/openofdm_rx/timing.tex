@@ -220,7 +220,9 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
 \subsection{\texorpdfstring{ACK timing contract with \texttt{xpu}}{ACK timing contract with xpu}}
 \label{sec:orx-timing-ack}
 
-\module{xpu} answers a frame with an ACK, CTS, or Block ACK that must start on the air SIFS after the end of the frame. \module{xpu} does not see the end of the frame. It starts a fixed wait at \port{fcs_out_strobe} and shortens it by about one cycle for each bit in the last OFDM symbol, which it reads from \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}). The response is on time only while this core keeps the guarantees of \cref{tab:orx-ack-contract}. The driver value of the wait was calibrated on the air with the latency of this core included, so each guarantee requires that a timing stays unchanged. None of them requires a particular value.
+\module{xpu} answers a frame with an ACK, CTS, or Block ACK that must start on the air SIFS after the end of the frame. \module{xpu} does not see the end of the frame. It starts a fixed wait at \port{fcs_out_strobe} and shortens it by about one cycle for each bit in the last OFDM symbol, which it reads from \port{n_bit_in_last_sym} (\cref{sec:xpu-timing-resp}).
+
+The response is on time only while this core keeps the guarantees of \cref{tab:orx-ack-contract}. The driver value of the wait was calibrated on the air with the latency of this core included, so each guarantee requires that a timing stays unchanged. None of them requires a particular value.
 
 {\small
 \begin{longtable}{@{}L{0.38}L{0.30}L{0.32}@{}}
@@ -247,11 +249,21 @@ A budget is a deadline that the rest of openwifi sets for this core. A change th
 
 The count $n$ includes the 6 tail bits. They do not delay the strobe, so the constant $T_0$ in $T_0+n$ accounts for that fixed offset. Pad bits after the tail contribute neither to $n$ nor to the delay. Since $n$ is always positive, no frame has latency $T_0$.
 
-\paragraph{Last symbol without PSDU bits:} When $n \le 6$, the last symbol holds only tail bits, and the PSDU ends in the symbol before it. At 6\,Mb/s, $n$ is 6, 14, or 22, and $n = 6$ for every frame whose LENGTH leaves a remainder of 1 when divided by 3, such as 13. The last PSDU bits then enter the Viterbi core one symbol before the last tail bits and the flush pairs (\srcr{ofdm_decoder.v}{274}{283}). The latency is still $T_0 + n$: 774 cycles for a 6\,Mb/s frame with LENGTH 1537 and $n = 6$, and 772 cycles for HT MCS 0 frames with LENGTH 14 and $n = 4$, with long and short GI (\cref{tab:orx-simruns}). The Viterbi core therefore gives out the last PSDU bits only after further input pairs, here the tail and flush pairs at one per cycle, and \module{xpu} needs no other rule for these frames.
+\paragraph{Last symbol without PSDU bits:} When $n \le 6$, the last symbol holds only tail bits, and the PSDU ends in the symbol before it. At 6\,Mb/s, $n$ is 6, 14, or 22, and $n = 6$ for every frame whose LENGTH leaves a remainder of 1 when divided by 3, such as 13.
 
-\paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port*{sample_in_strobe} must keep running until \port{fcs_out_strobe}. The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. In simulation, $T_0$ is 768 cycles with the driver value 4, and 5 cycles less for each step above it: 758 with 6 and 753 with 7 (\cref{sec:orx-simruns}). \Cref{tab:orx-lastsym} splits it into the stages.
+The latency is still $T_0 + n$, so \module{xpu} needs no other rule for these frames. It is 774 cycles for a 6\,Mb/s frame with LENGTH 1537 and $n = 6$, and 772 cycles for HT MCS 0 frames with LENGTH 14 and $n = 4$, with long and short GI (\cref{tab:orx-simruns}). The last PSDU bits enter the Viterbi core one symbol before the last tail bits and the flush pairs (\srcr{ofdm_decoder.v}{274}{283}). The core gives them out only after further input pairs, here the tail and flush pairs at one per cycle.
 
-\paragraph{A-MPDU:}\phantomsection\label{sec:orx-ampdu-ack} \module{xpu} sends the Block ACK of an A-MPDU after the FCS strobe of the MPDU with \port{ht_aggr_last}, also when that FCS is wrong (\cref{tab:xpu-resp-types}), while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). \port*{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier than $n$ predicts. When the delimiter search gives up, \port*{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
+\paragraph{What else is in $T_0$:} The FFT of a symbol starts only when more than 88 samples past the start of its window have arrived (\src{sync_long.v}{447}), 25 samples more than the 64 of the window. The last FFT therefore waits for samples that arrive after the frame has ended on the air, and \port*{sample_in_strobe} must keep running until \port{fcs_out_strobe}.
+
+The FFT window shift of \regf{5}{3:0} moves the window and so changes $T_0$. In simulation, $T_0$ is 768 cycles with the driver value 4, and 5 cycles less for each step above it: 758 with 6 and 753 with 7 (\cref{sec:orx-simruns}). \Cref{tab:orx-lastsym} splits $T_0$ into the stages.
+
+\leadin
+\paragraph{A-MPDU:}\phantomsection\label{sec:orx-ampdu-ack} \module{xpu} sends the Block ACK of an A-MPDU after the FCS strobe of the MPDU with \port{ht_aggr_last}, also when that FCS is wrong (\cref{tab:xpu-resp-types}), while $n$ counts the bits of the whole PSDU (\src{dot11.v}{862}). The strobe can come earlier than $n$ predicts in two cases:
+
+\begin{itemize}
+  \item \textbf{Pad after the last MPDU:} \port*{ht_aggr_last} is set when no further delimiter fits after the MPDU and its pad (\srcr{dot11.v}{1037}{1043}), so up to 3 pad bytes can follow the last MPDU. Its FCS strobe then comes up to 24 cycles earlier.
+  \item \textbf{Failed delimiter search:} When the search gives up, \port*{fcs_out_strobe} comes 1 cycle after the last delimiter byte instead of 2 after a data byte (\srcr{dot11.v}{1047}{1053}).
+\end{itemize}
 
 {\small
 \begin{longtable}{@{}L{0.34}L{0.30}L{0.36}@{}}

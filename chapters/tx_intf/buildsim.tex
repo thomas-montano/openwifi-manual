@@ -131,8 +131,12 @@ cd boards/zed_fmcs2
 \end{longtable}
 }
 
-\leadin[14]
-\paragraph{FIFO cycles:}\phantomsection\label{sec:txi-xpm-cycles} A cycle trace of the XPM simulation model of Vivado 2022.2 in XSim gives the same cycles for every \sigfmt{xpm_fifo_sync} configuration of \cref{tab:txi-xpm}, of \sigfmt{side_ch}, of the DMA FIFO of \sigfmt{rx_intf}, and of \module[xpu]{mv_avg_dual_ch}. A fill trace of the write depths 32, 64, 512, 4096, and 8192 shows that a FIFO of write depth $D$ holds $D + 2$ words: 66 for 64, 514 for 512, 4098 for 4096, and 8194 for 8192. The fill trace is the same when the testbench compiles \file{xpm_fifo.sv} of Vivado 2022.2, the macro source that the synthesis of the board designs reads. The edge $e$ samples \sigfmt{wr_en}, \sigfmt{rd_en}, or \sigfmt{rst} high, and cycle $e$ starts at edge $e$:
+\paragraph{FIFO cycles:}\phantomsection\label{sec:txi-xpm-cycles} A cycle trace of the XPM simulation model of Vivado 2022.2 in XSim gives the same cycles for every \sigfmt{xpm_fifo_sync} configuration of \cref{tab:txi-xpm}, of \sigfmt{side_ch}, of the DMA FIFO of \sigfmt{rx_intf}, and of \module[xpu]{mv_avg_dual_ch}.
+
+A fill trace of the write depths 32, 64, 512, 4096, and 8192 shows that a FIFO of write depth $D$ holds $D + 2$ words: 66 for 64, 514 for 512, 4098 for 4096, and 8194 for 8192. The fill trace is the same when the testbench compiles \file{xpm_fifo.sv} of Vivado 2022.2, the macro source that the synthesis of the board designs reads.
+
+\leadin[12]
+In \cref{tab:txi-xpm-cycles}, edge $e$ samples \sigfmt{wr_en}, \sigfmt{rd_en}, or \sigfmt{rst} high, and cycle $e$ starts at edge $e$:
 
 {\small
 \begin{longtable}{@{}L{0.62}L{0.38}@{}}
@@ -159,7 +163,9 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:txi-resources}
 
-\Cref{tab:txi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file. The board constraints of the DAC crossing follow \cref{tab:txi-cdc}. On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig[otx]{preamble_addr} of \sigfmt{openofdm_tx} to the gain multiplier \sig{rf_i_tmp} of \module{tx_iq_intf}. The DAC crossing meets its limit of 5\,ns with a slack of 0.652\,ns on \texttt{zed\_fmcs2} and 3.829\,ns on \texttt{zcu102\_fmcs2}. The four queue FIFOs take 7 RAMB36 and 1 RAMB18 each on \texttt{zed\_fmcs2}, where \vdef{SMALL_FPGA} halves them, and 14 RAMB36 each on \texttt{zcu102\_fmcs2}.
+\Cref{tab:txi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file. The board constraints of the DAC crossing follow \cref{tab:txi-cdc}.
+
+On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig[otx]{preamble_addr} of \sigfmt{openofdm_tx} to the gain multiplier \sig{rf_i_tmp} of \module{tx_iq_intf}. The DAC crossing meets its limit of 5\,ns with a slack of 0.652\,ns on \texttt{zed\_fmcs2} and 3.829\,ns on \texttt{zcu102\_fmcs2}. The four queue FIFOs take 7 RAMB36 and 1 RAMB18 each on \texttt{zed\_fmcs2}, where \vdef{SMALL_FPGA} halves them, and 14 RAMB36 each on \texttt{zcu102\_fmcs2}.
 
 {\small
 \begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
@@ -183,7 +189,9 @@ cd boards/zed_fmcs2
 
 The repository has no testbench or unit test for \sigfmt{tx_intf}. The standalone project's simulation top is \module{tx_intf} itself, with no stimulus (\hwsrc{ip/tx_intf/tx_intf.tcl}{305}).
 
-\paragraph{Empty status after reset:} In XSim, the routed functional netlists of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2} both return 0xFFFFFFFF for \reg{22} with no completed frame. The test starts an AXI read $2^k$ cycles after reset release for each integer $k$ from 0 to 10. The status FIFO leaves reset when \port{s00_axis_aresetn} is high and \regf{0}{7} is clear (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}). The \texttt{zcu102\_fmcs2} netlist exposes a replica of the peripheral reset as a separate input. Leaving it open makes the FIFO reset unknown and gives a read of 0. Driving both inputs together gives the empty value at every tested delay.
+\paragraph{Empty status after reset:} In XSim, the routed functional netlists of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2} both return 0xFFFFFFFF for \reg{22} with no completed frame. The test starts an AXI read $2^k$ cycles after reset release for each integer $k$ from 0 to 10. The status FIFO leaves reset when \port{s00_axis_aresetn} is high and \regf{0}{7} is clear (\hwsrc{ip/tx_intf/src/tx_intf.v}{386}).
+
+The \texttt{zcu102\_fmcs2} netlist exposes a replica of the peripheral reset as a separate input. Leaving it open makes the FIFO reset unknown and gives a read of 0. Driving both inputs together gives the empty value at every tested delay.
 
 \paragraph{Frame, sample, and status checks:} The Icarus Verilog 12 testbench connects the unchanged \sigfmt{tx_intf} and \sigfmt{openofdm_tx} sources at openwifi-hw \texttt{\HwCommitShort} as in the board designs. It applies the register writes of \sigfmt{hw_init} twice, as at probe and start, and the register writes and DMA transfer of \sigfmt{openwifi_tx} for each frame (\drvsrcr[driver/tx_intf/]{tx_intf.c}{232}{364}, \drvsrcr{sdr.c}{1382}{1456}).
 
@@ -231,8 +239,10 @@ The testbench compares header words with an independent reference based on the s
 
 These results hold for the behavioral FIFO models. \todo{With Vivado XPM FIFOs, when do the events in \cref{sec:txi-timing} occur, how many samples accumulate in the IQ FIFO, and which frames lose their final sample? The second behavioral run predicts the answers, because its first-word latency of 2 cycles and count latency of 1 cycle match the isolated XPM model (\cref{tab:txi-xpm-cycles}). An integrated XSim run with the same stimulus and the Vivado 2022.2 XPM models would test those predictions.}
 
+\paragraph{DAC crossing:} A separate testbench simulates the unchanged \module{dac_intf} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. Upstream of it, a model of \module{csi_fuzzer} with both taps at 0 takes the next sample at every aclk edge with the read pulse high, as \file{csi_fuzzer.v} does (\hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{44}{72}). \regf{16}{1} and \regf{16}{5:4} are 0, and aclk runs at 100\,MHz.
+
 \leadin[12]
-\paragraph{DAC crossing:} A separate testbench simulates the unchanged \module{dac_intf} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. Upstream of it, a model of \module{csi_fuzzer} with both taps at 0 takes the next sample at every aclk edge with the read pulse high, as \file{csi_fuzzer.v} does (\hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{44}{72}). \regf{16}{1} and \regf{16}{5:4} are 0, and aclk runs at 100\,MHz. In 50 traces \port{dac_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{dac_clk} period. In 2 more traces \port{dac_clk} is 80\,ppm slow or fast:
+In 50 traces \port{dac_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{dac_clk} period. In 2 more traces \port{dac_clk} is 80\,ppm slow or fast:
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.80}@{}}

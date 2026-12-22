@@ -58,7 +58,9 @@
 
 \stagefield{Purpose} Receive each frame from AXI DMA into the FIFO of its queue and mark the end of the transfer.
 
-\stagefield{Algorithm} \module{tx_intf_s_axis} has two states (\cref{sec:txi-fsm-axis}). TVALID in \state{IDLE} starts a transfer. In \state{WRITE_FIFO}, TREADY is high while the write pointer has not passed \regf{8}{12:0} minus 1 and the FIFO of queue \regf{8}{19:18} is not full, and each beat goes to that FIFO (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{90}{98}). The transfer ends at the edge after a cycle in which the pointer equals the count minus 1 or TLAST is high, and the controller returns to \state{IDLE} at the edge after that (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{109}{153}). Neither test needs a beat to move in that cycle, so the end does not wait for the last beat (\cref{sec:txi-dma-gap}). The four FIFOs hold 4096 or 8192 words each (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{155}{329}). The frame controller reads only the FIFO of the queue it serves (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{102}{107}).
+\stagefield{Algorithm} \module{tx_intf_s_axis} has two states (\cref{sec:txi-fsm-axis}). TVALID in \state{IDLE} starts a transfer. In \state{WRITE_FIFO}, TREADY is high while the write pointer has not passed \regf{8}{12:0} minus 1 and the FIFO of queue \regf{8}{19:18} is not full, and each beat goes to that FIFO (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{90}{98}). The four FIFOs hold 4096 or 8192 words each (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{155}{329}). The frame controller reads only the FIFO of the queue it serves (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{102}{107}).
+
+The transfer ends at the edge after a cycle in which the pointer equals the count minus 1 or TLAST is high, and the controller returns to \state{IDLE} at the edge after that (\hwsrcr{ip/tx_intf/src/tx_intf_s_axis.v}{109}{153}). Neither test needs a beat to move in that cycle, so the end does not wait for the last beat (\cref{sec:txi-dma-gap}).
 
 \stagefield{Inputs} \port*{s00_axis_tvalid}, \port*{s00_axis_tdata}, \port*{s00_axis_tlast}, \regf{8}{12:0}, \regf{8}{19:18}, and the read enable and queue of stage 6.
 
@@ -168,7 +170,11 @@ The simulation of \cref{sec:txi-tb} confirms each end condition. Six subframes w
 
 \stagefield{Purpose} Compute the L-SIG and, for HT, the HT-SIG words of the frame.
 
-\stagefield{Algorithm} A legacy frame takes its RATE from \cref{tab:txi-rates} and its LENGTH from \regf{17}{12:0} plus 4. An HT frame needs the number of data symbols $N = \lceil (16 + 8\,\mathit{len\_ht} + 6) / N_\mathrm{DBPS} \rceil$, computed by \module{div_int}, a 16-bit divider that takes one bit per cycle (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{567}{618}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{278}, \hwsrcr{ip/tx_intf/src/div_int.v}{27}{34}). The L-SIG then gets RATE 1011 and LENGTH $3\,(4+N)-3$. With short GI a second division gives $\lceil 72\,N/80 \rceil$ in place of $N$. This is Equation 10-17 of \std{10.27.4} with the TXTIME of \std{19.4.3} for one HT-LTF. In parallel, \module{ht_sig_crc_calc} computes the CRC-8 of the 34 HT-SIG bits, one bit per cycle (\hwsrcr{ip/tx_intf/src/ht_sig_crc_calc.v}{1}{62}). The controller leaves \state{PREP_PHY_HDR} on the CRC result alone, which comes one cycle after the second division. \state{DO_PHY_HDR1} writes word 0 and \state{DO_PHY_HDR2} word 1, with the fields of \cref{tab:txi-sigwords}.
+\stagefield{Algorithm} A legacy frame takes its RATE from \cref{tab:txi-rates} and its LENGTH from \regf{17}{12:0} plus 4.
+
+An HT frame needs the number of data symbols $N = \lceil (16 + 8\,\mathit{len\_ht} + 6) / N_\mathrm{DBPS} \rceil$, computed by \module{div_int}, a 16-bit divider that takes one bit per cycle (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{567}{618}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{278}, \hwsrcr{ip/tx_intf/src/div_int.v}{27}{34}). The L-SIG then gets RATE 1011 and LENGTH $3\,(4+N)-3$. With short GI a second division gives $\lceil 72\,N/80 \rceil$ in place of $N$. This is Equation 10-17 of \std{10.27.4} with the TXTIME of \std{19.4.3} for one HT-LTF.
+
+In parallel, \module{ht_sig_crc_calc} computes the CRC-8 of the 34 HT-SIG bits, one bit per cycle (\hwsrcr{ip/tx_intf/src/ht_sig_crc_calc.v}{1}{62}). The controller leaves \state{PREP_PHY_HDR} on the CRC result alone, which comes one cycle after the second division. \state{DO_PHY_HDR1} writes word 0 and \state{DO_PHY_HDR2} word 1, with the fields of \cref{tab:txi-sigwords}.
 
 \stagefield{Inputs} \regf{17}{19:13}, and the HT Length and word count of stage 4.
 
@@ -219,7 +225,18 @@ Only one word differs. For HT MCS 0 with short GI and 3000 bytes ($N=926$), L-SI
 
 \stagefield{Purpose} Copy the PSDU into the frame buffer and start \module{openofdm_tx}, or let \module{xpu} supply or reuse the frame.
 
-\stagefield{Algorithm} In \state{DO_TX} the controller moves one word per cycle from the head of the queue FIFO to address 2 and up, while the FIFO is not empty. It stops reading when the address reaches the word count plus 1, whether or not that word moved in that cycle (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{649}{662}). A start delay line takes, in this order of priority, \port{start_tx_ack} while \port{ack_tx_flag} is high, \port{start_retrans} while \port{retrans_in_progress} is high, or a write address equal to the threshold of \regf{2}{13:4}, and \port{phy_tx_start} is the OR of its 6 stages (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{729}{734}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{242}). \state{DO_TX} ends with \port{tx_end_from_acc}. During a response, \port{data_to_acc} is \port{dina_from_xpu}, so the frame buffer is not used. During a retransmission port A belongs to \module{xpu}, which sets the retry bit of the frame still in the buffer (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{248}).
+\stagefield{Algorithm} In \state{DO_TX} the controller moves one word per cycle from the head of the queue FIFO to address 2 and up, while the FIFO is not empty. It stops reading when the address reaches the word count plus 1, whether or not that word moved in that cycle (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{649}{662}). \state{DO_TX} ends with \port{tx_end_from_acc}.
+
+\leadin
+\port{phy_tx_start} is the OR of the 6 stages of a start delay line, which takes one of these events, in this order of priority (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{729}{734}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{242}):
+
+\begin{enumerate}
+  \item \port{start_tx_ack} while \port{ack_tx_flag} is high.
+  \item \port{start_retrans} while \port{retrans_in_progress} is high.
+  \item A write address equal to the threshold of \regf{2}{13:4}.
+\end{enumerate}
+
+During a response, \port{data_to_acc} is \port{dina_from_xpu}, so the frame buffer is not used. During a retransmission port A belongs to \module{xpu}, which sets the retry bit of the frame still in the buffer (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{245}{248}).
 
 \stagefield{Inputs} Header words of stage 5, head word of stage 1, \regf{2}{13:3}, \port*{bram_addr}, \port*{tx_end_from_acc}, \port*{ack_tx_flag}, \port*{start_tx_ack}, \port*{retrans_in_progress}, \port*{start_retrans}, \port*{wea_from_xpu}, \port*{addra_from_xpu}, \port*{dina_from_xpu}.
 
@@ -275,7 +292,11 @@ This path skips \state{CHECK_AGGR} and the header states, with three consequence
 
 \stagefield{Purpose} Scale the samples, buffer them for the DAC, and hold \module{openofdm_tx} back while the buffer is full.
 
-\stagefield{Algorithm} Each sample is multiplied by \regf{13}{9:0}, and bits [22:7] of each product enter the FIFO one cycle after the transfer, as \{Q, I\} (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}). The FIFO has a write depth of 512 and holds 514 samples (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{163}{205}, \cref{tab:txi-xpm-cycles}). \port{tx_hold} is high while the count exceeds \regf{12}{9:0}. The read pulse of stage 10 reads the FIFO, and an empty FIFO gives 0 (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{88}). In arbitrary-IQ mode, writes of \reg{1} fill the FIFO, and the reads start at a rising edge of \regf{7}{1} and stop when it is empty (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{99}{108}). \port{tx_pkt_iq_to_dac_ongoing} rises 2 cycles after \port{iq_valid_for_check} marks the first nonzero sample after \port{phy_tx_start}, and falls one cycle after \port{tx_bb_is_ongoing}. \port{phy_tx_start} clears it (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{147}{161}).
+\stagefield{Algorithm} Each sample is multiplied by \regf{13}{9:0}, and bits [22:7] of each product enter the FIFO one cycle after the transfer, as \{Q, I\} (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}). The FIFO has a write depth of 512 and holds 514 samples (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{163}{205}, \cref{tab:txi-xpm-cycles}). \port{tx_hold} is high while the count exceeds \regf{12}{9:0}. The read pulse of stage 10 reads the FIFO, and an empty FIFO gives 0 (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{88}).
+
+In arbitrary-IQ mode, writes of \reg{1} fill the FIFO, and the reads start at a rising edge of \regf{7}{1} and stop when it is empty (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{99}{108}).
+
+\port{tx_pkt_iq_to_dac_ongoing} rises 2 cycles after \port{iq_valid_for_check} marks the first nonzero sample after \port{phy_tx_start}, and falls one cycle after \port{tx_bb_is_ongoing}. \port{phy_tx_start} clears it (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{147}{161}).
 
 \stagefield{Inputs} \port*{rf_i_from_acc}, \port*{rf_q_from_acc}, \port*{rf_iq_valid_from_acc}, read pulse, \reg{1}, \reg{7}, \reg{12}, \reg{13}, \port*{phy_tx_start}, \port*{tx_bb_is_ongoing}.
 

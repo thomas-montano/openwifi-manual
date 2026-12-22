@@ -7,7 +7,13 @@ Register $n$ is at byte offset $4n$. Address bits [7:2] select one of 64 slots, 
 Writable registers reset to 0 on \port{s00_axi_aresetn} (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}) and read back what was written. Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{1036}{1074}). Unimplemented slots read 0 and ignore writes (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1010}). Every write to any slot also pulses \sig{slv_reg_wren_signal} (\cref{sec:xpu-conventions}).
 
 \begin{warnbox}
-The MAC needs configuration after reset. With \reg{18} at 0 the response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}). With \reg{16} and \reg{17} at 0, every transmitted frame that needs an ACK times out at once and is retransmitted. With \reg{7} at 0, \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver.
+The MAC needs configuration after reset. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver. The reset values have these effects:
+
+\begin{itemize}
+  \item \textbf{With \reg{18} at 0:} The response wait underflows for every frame with \port{n_bit_in_last_sym} of 11 or more, and the response goes out more than 300\,\textmu s late. A frame with fewer bits in its last symbol is answered 2 cycles after its FCS strobe, about 5\,\textmu s too early (\cref{sec:xpu-timing-resp}).
+  \item \textbf{With \reg{16} and \reg{17} at 0:} Every transmitted frame that needs an ACK times out at once and is retransmitted.
+  \item \textbf{With \reg{7} at 0:} \port{rssi_half_db} has no offset, which shifts the packet detection threshold of \module{openofdm_rx}.
+\end{itemize}
 \end{warnbox}
 
 \leadin[12]

@@ -59,7 +59,16 @@
 
 \stagefield{Purpose} Select an antenna pair, suppress receive samples during transmission, apply the configured baseband shift, decimate the ADC valid stream by two, and transfer the result to aclk.
 
-\stagefield{Algorithm} Synchronized \regf{16}{0} optionally swaps the two 32-bit antenna pairs. Synchronized \port{mute_adc_out_to_bb} then zeros the low pair and leaves the high pair unchanged, so only the selected stream 0 is muted (\hwsrcr{ip/rx_intf/src/rx_intf.v}{259}{260}). \module{adc_intf} shifts all four lanes left by the synchronized \regf{11}{2:0} code. Codes 0 to 6 select shifts 0 to 6, while code 7 selects shift 4 and uses blocking rather than nonblocking assignments in its default branch (\hwsrcr{ip/rx_intf/src/adc_intf.v}{58}{104}). A one-bit counter toggles on each \port{adc_valid}, and the decimation level is high while the counter is 0. Data and decimation valid cross through two aclk registers. A delayed copy of synchronized valid produces a one-cycle output pulse on its rise (\hwsrcr{ip/rx_intf/src/adc_intf.v}{109}{134}).
+\leadin
+\stagefield{Algorithm} The sample path applies these steps:
+
+\begin{itemize}
+  \item \textbf{Antenna selection:} Synchronized \regf{16}{0} optionally swaps the two 32-bit antenna pairs.
+  \item \textbf{Mute:} After the swap, synchronized \port{mute_adc_out_to_bb} zeros the low pair and leaves the high pair unchanged, so only the selected stream 0 is muted (\hwsrcr{ip/rx_intf/src/rx_intf.v}{259}{260}).
+  \item \textbf{Gain:} \module{adc_intf} shifts all four lanes left by the synchronized \regf{11}{2:0} code. Codes 0 to 6 select shifts 0 to 6, while code 7 selects shift 4 and uses blocking rather than nonblocking assignments in its default branch (\hwsrcr{ip/rx_intf/src/adc_intf.v}{58}{104}).
+  \item \textbf{Decimation:} A one-bit counter toggles on each \port{adc_valid}, and the decimation level is high while the counter is 0 (\hwsrc{ip/rx_intf/src/adc_intf.v}{33}, \hwsrcr{ip/rx_intf/src/adc_intf.v}{109}{118}).
+  \item \textbf{Clock transfer:} Data and decimation valid cross through two aclk registers. A delayed copy of synchronized valid produces a one-cycle output pulse on its rise (\hwsrc{ip/rx_intf/src/adc_intf.v}{36}, \hwsrcr{ip/rx_intf/src/adc_intf.v}{120}{134}).
+\end{itemize}
 
 \stagefield{Inputs} \port*{adc_data}, \port*{adc_valid}, \port*{adc_clk}, \port*{adc_rst}, \port*{mute_adc_out_to_bb}, \regf{16}{0}, \regf{11}{2:0}, \regf{0}{5}.
 

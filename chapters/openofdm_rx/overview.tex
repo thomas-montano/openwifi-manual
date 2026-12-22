@@ -124,7 +124,7 @@ These pitfalls can change a build, a register write, or a packet result. The lin
   \port*{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
   \port*{para_valid}, \port*{para_rx_sensitivity_th} & Not connected. \\
   \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
-  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100\,MHz in \texttt{zed\_fmcs2}, \texttt{zcu102\_fmcs2}, \texttt{adrv9364z7020}, and \texttt{antsdr}. The \file{system.bd} of \texttt{zcu102\_fmcs2} stores only the feedback multiplier, 30.000 for the 40\,MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100\,MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10\,ns (\cref{sec:orx-resources}). \\
+  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100\,MHz in \texttt{zed\_fmcs2}, \texttt{zcu102\_fmcs2}, \texttt{adrv9364z7020}, and \texttt{antsdr}. \\
   \port*{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
   \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} and \module{xpu}. \\
   \port*{pkt_header_valid}, \port*{pkt_header_valid_strobe}, \port*{pkt_len}, \port*{pkt_rate}, \port*{ht_unsupport} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
@@ -138,3 +138,5 @@ These pitfalls can change a build, a register write, or a packet result. The lin
   \bottomrule
 \end{longtable}
 }
+
+For the clock of \texttt{zcu102\_fmcs2}, \file{system.bd} stores only the feedback multiplier, 30.000 for the 40\,MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100\,MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10\,ns (\cref{sec:orx-resources}).

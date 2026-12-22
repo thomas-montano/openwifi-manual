@@ -170,7 +170,9 @@ The run time of 1000\,ns set by the project ends before the 200th output sample.
 
 The output line counts come from running the unchanged testbench and core in Icarus Verilog 12 with each vector, with the vector path adjusted.
 
-\paragraph{Datapath and output checks:} A testbench of the manual simulates the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12 at the top level of \sigfmt{openofdm_tx}, with the register writes of the driver and a frame buffer with read latency 1. The real \module{tx_iq_intf} of \module{tx_intf}, with \sigfmt{tx_hold} threshold 420 and \sigfmt{bb_gain} 250, consumes the output, and a DAC read every 5 cycles empties its FIFO. That FIFO is a behavioral model of \sigfmt{xpm_fifo_sync}. A reference transmitter written from \std{Clause 17} and \std{Clause 19}, independent of the RTL, generates every packet, and the check takes the FFT of every output symbol and compares it with the reference (\cref{tab:otx-simcheck}).
+\paragraph{Datapath and output checks:} A reference transmitter written from \std{Clause 17} and \std{Clause 19}, independent of the RTL, generates every packet. The check takes the FFT of every output symbol and compares it with the reference (\cref{tab:otx-simcheck}).
+
+The simulation runs the unchanged sources at openwifi-hw \texttt{\HwCommitShort} in Icarus Verilog 12, at the top level of \sigfmt{openofdm_tx}. It uses the register writes of the driver and a frame buffer with read latency 1. The real \module{tx_iq_intf} of \module{tx_intf}, with \sigfmt{tx_hold} threshold 420 and \sigfmt{bb_gain} 250, consumes the output, and a DAC read every 5 cycles empties its FIFO. That FIFO is a behavioral model of \sigfmt{xpm_fifo_sync}.
 
 \Needspace{30\baselineskip}% keep the result table together
 {\small
@@ -203,8 +205,9 @@ The output line counts come from running the unchanged testbench and core in Ica
   Start with hold high for the whole pulse & FSM3 stays in \state{S3_WAIT_PKT}, the same samples repeat, no \port{phy_tx_done}. A soft reset recovers. \\
   Start 3, 5 to 24 cycles after \port{phy_tx_done} & Missed after 3 cycles. Taken, late or at once, from 5 cycles on. \\
   Soft reset 300 cycles into a packet & Output stops. The next packet is correct. \\
-  LENGTH 4, LENGTH 0 with aggregation & The packet does not end within 200000 cycles. \\*
-  Long packets, in the testbench of \cref{sec:txi-tb} & 6\,Mb/s with 1018 to 1030 data symbols: correct up to 1019, wrong guard intervals from symbol 1019 with 1020 to 1022, no end from 1023. HT MCS 0, long GI, 1015 to 1024: correct up to 1015, wrong from symbol 1015 with 1016 to 1018, no end from 1019. Short GI at 1019 and 1024: ends, wrong from symbol 1015. Symbols counted from 0. \\
+  LENGTH 4, LENGTH 0 with aggregation & The packet does not end within 200000 cycles. \\
+  Long packets at 6\,Mb/s, in the testbench of \cref{sec:txi-tb} & 1018 to 1030 data symbols: correct up to 1019, wrong guard intervals from symbol 1019 with 1020 to 1022, no end from 1023. Symbol numbers count from 0 in this row and the next. \\*
+  Long packets at HT MCS 0, in the same testbench & Long GI with 1015 to 1024 data symbols: correct up to 1015, wrong from symbol 1015 with 1016 to 1018, no end from 1019. Short GI at 1019 and 1024: ends, wrong from symbol 1015. \\
   \bottomrule
 \end{longtable}
 }

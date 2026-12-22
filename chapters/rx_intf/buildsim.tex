@@ -129,7 +129,9 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:rxi-resources}
 
-\Cref{tab:rxi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}). The board constraints of the ADC crossings follow \cref{tab:rxi-cdc}. On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg{3} to the backoff product of \module[xpu]{csma_ca} (\hwsrc{ip/xpu/src/csma_ca.v}{334}). The ADC crossings meet their limit of 5\,ns with a slack of 0.800\,ns on \texttt{zed\_fmcs2} and 3.731\,ns on \texttt{zcu102\_fmcs2}. The DMA FIFO takes the 16 RAMB36 on \texttt{zed\_fmcs2}.
+\Cref{tab:rxi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}). The board constraints of the ADC crossings follow \cref{tab:rxi-cdc}.
+
+On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg{3} to the backoff product of \module[xpu]{csma_ca} (\hwsrc{ip/xpu/src/csma_ca.v}{334}). The ADC crossings meet their limit of 5\,ns with a slack of 0.800\,ns on \texttt{zed\_fmcs2} and 3.731\,ns on \texttt{zcu102\_fmcs2}. The DMA FIFO takes the 16 RAMB36 on \texttt{zed\_fmcs2}.
 
 {\small
 \begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
@@ -208,8 +210,10 @@ Behavioral models replace the DMA FIFO and other XPM macros. Models with differe
 \end{longtable}
 }
 
-\leadin[29]
-\paragraph{ADC and AGC crossings:}\phantomsection\label{sec:rxi-cdcsim} A separate testbench simulates the unchanged \module{adc_intf}, \module{gpio_status_rf_to_bb}, and \module{mv_avg_dual_ch} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. They are connected as in \file{rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{309}{336}), with \regf{3}{8} and \regf{11}{2:0} at 0, aclk at 100\,MHz, and \port{adc_valid} high in every cycle, as in the unit test. In 50 traces \port{adc_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{adc_clk} period. In 2 more traces \port{adc_clk} is 80\,ppm slow or fast. Each time runs from an \port{adc_clk} edge to the aclk edge that starts the output cycle:
+\paragraph{ADC and AGC crossings:}\phantomsection\label{sec:rxi-cdcsim} A separate testbench simulates the unchanged \module{adc_intf}, \module{gpio_status_rf_to_bb}, and \module{mv_avg_dual_ch} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. They are connected as in \file{rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{309}{336}), with \regf{3}{8} and \regf{11}{2:0} at 0, aclk at 100\,MHz, and \port{adc_valid} high in every cycle, as in the unit test.
+
+\leadin[27]
+In 50 traces \port{adc_clk} runs at 40\,MHz, with its first edge moved in steps of 0.5\,ns over one \port{adc_clk} period. In 2 more traces \port{adc_clk} is 80\,ppm slow or fast. Each time runs from an \port{adc_clk} edge to the aclk edge that starts the output cycle:
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.80}@{}}

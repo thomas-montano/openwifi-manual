@@ -127,9 +127,20 @@ A legacy frame supplies the 64 bins of the L-LTF estimate and 48 words per symbo
 
 \stagefield{Purpose} Select the frames to capture and write the capture of \cref{tab:sch-csiformat} into the output FIFO.
 
-\stagefield{Algorithm} The CSI state machine of \cref{sec:sch-fsm-csi} tests three conditions in order, each at the rising edge of a valid flag of \module{xpu}. The rising edge of \port{FC_DI_valid} passes when \port{pkt_len} is 14 or more and, with \regf{1}{12}, \port{FC_DI}[15:0] equals \regf{5}{15:0}. It also takes the HT flag of \port{pkt_rate}. The rising edge of \port{addr1_valid} passes when address 1 matches \reg{6} or \regf{1}{13} is 0, and skips the third test when \port{pkt_len} is below 20. The rising edge of \port{addr2_valid} passes when address 2 matches \reg{7} or \regf{1}{14} is 0 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{741}{772}). A failed test keeps the state machine at that test. Nothing resets it at a new packet, so each test can pass on a different frame. In the simulation, frame A with a matching frame control and frame B with a matching address 1 give one capture, of frame B.
+\leadin
+\stagefield{Algorithm} The CSI state machine of \cref{sec:sch-fsm-csi} tests three conditions in order, each at the rising edge of a valid flag of \module{xpu} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{741}{772}):
 
-After the tests, the state machine waits for \sig{last_ofdm_symbol_flag}. It then needs $58 + 52E$ free words below the limit of \reg{21} in the output FIFO, or drops the frame (\hwsrc{ip/side_ch/src/side_ch_control.v}{779}). It writes the TSF of the last header strobe and the CFO, then reads the 64 FIFO words of the channel estimate and marks as valid the 56 that \sig{HT_SUBCARRIER_MASK} selects: FFT bins 1 to 28 and 36 to 63, for legacy and HT frames alike (\hwsrcr{ip/side_ch/src/side_ch_control.v}{796}{808}). Each of the $E$ equalizer blocks has 52 words. For a legacy frame, 48 come from the FIFO and 4 are 0x7FFF7FFF (\hwsrcr{ip/side_ch/src/side_ch_control.v}{810}{833}).
+\begin{enumerate}
+  \item The rising edge of \port{FC_DI_valid} passes when \port{pkt_len} is 14 or more and, with \regf{1}{12}, \port{FC_DI}[15:0] equals \regf{5}{15:0}. It also takes the HT flag of \port{pkt_rate}.
+  \item The rising edge of \port{addr1_valid} passes when address 1 matches \reg{6} or \regf{1}{13} is 0, and skips the third test when \port{pkt_len} is below 20.
+  \item The rising edge of \port{addr2_valid} passes when address 2 matches \reg{7} or \regf{1}{14} is 0.
+\end{enumerate}
+
+A failed test keeps the state machine at that test. Nothing resets it at a new packet, so each test can pass on a different frame. In the simulation, frame A with a matching frame control and frame B with a matching address 1 give one capture, of frame B.
+
+After the tests, the state machine waits for \sig{last_ofdm_symbol_flag}. It then needs $58 + 52E$ free words below the limit of \reg{21} in the output FIFO, or drops the frame (\hwsrc{ip/side_ch/src/side_ch_control.v}{779}).
+
+It writes the TSF of the last header strobe and the CFO, then reads the 64 FIFO words of the channel estimate and marks as valid the 56 that \sig{HT_SUBCARRIER_MASK} selects: FFT bins 1 to 28 and 36 to 63, for legacy and HT frames alike (\hwsrcr{ip/side_ch/src/side_ch_control.v}{796}{808}). Each of the $E$ equalizer blocks has 52 words. For a legacy frame, 48 come from the FIFO and 4 are 0x7FFF7FFF (\hwsrcr{ip/side_ch/src/side_ch_control.v}{810}{833}).
 
 \stagefield{Inputs} \port*{FC_DI}, \port*{FC_DI_valid}, \port*{addr1}, \port*{addr1_valid}, \port*{addr2}, \port*{addr2_valid}, \port*{pkt_len}, \port*{pkt_rate}, \port*{pkt_header_valid_strobe}, \port*{tsf_runtime_val}, \port*{phase_offset_taken}, the FIFO head of stage 2, \sig{last_ofdm_symbol_flag}, and the output FIFO count.
 
@@ -202,9 +213,26 @@ Sources 0 and 2 strobe once every 5 cycles and show neither effect.
 
 \stagefield{Purpose} Copy a window of the history buffer into the output FIFO.
 
-\stagefield{Algorithm} The IQ state machine of \cref{sec:sch-fsm-iq} takes \sig{iq_trigger} in \state{IQ_WAIT_FOR_CONDITION}. It sets the read address to the write address minus \regf{11}{13:0}, modulo the buffer depth, and keeps \port{tsf_runtime_val} of that cycle. \state{IQ_PREPARE_TO_M_AXIS} needs $1 + L$ free words below the limit of \reg{21}, or returns and loses the trigger (\hwsrc{ip/side_ch/src/side_ch_control.v}{632}). \state{IQ_HEADER_TO_M_AXIS} writes the TSF word. \state{IQ_INFO_TO_M_AXIS} writes the read data as a word in each cycle with a strobe and then advances the read address. It returns when $L$ words are written (\hwsrcr{ip/side_ch/src/side_ch_control.v}{619}{654}). The read address advances with the write address, so the window is continuous, and samples written after the trigger enter the capture as they arrive.
+\leadin
+\stagefield{Algorithm} The IQ state machine of \cref{sec:sch-fsm-iq} captures one window per trigger (\hwsrcr{ip/side_ch/src/side_ch_control.v}{619}{654}):
 
-The first sample is the one written \regf{11}{13:0} strobes before the write address of the trigger cycle. A strobe in the trigger cycle or in the 2 cycles after it moves the write address but not the read address, which adds 1 to the distance between them. With \regf{11}{13:0} = 0 and no such strobe, the read address is the next write address, and every word is the sample of one buffer length earlier. The simulation with source 0 gives these old samples in 2 of 5 trigger phases. A strobe in the cycle right after the $L$-th word adds a word $L+1$, which happens with source 1.
+\begin{enumerate}
+  \item \state{IQ_WAIT_FOR_CONDITION} takes \sig{iq_trigger}. It sets the read address to the write address minus \regf{11}{13:0}, modulo the buffer depth, and keeps \port{tsf_runtime_val} of that cycle.
+  \item \state{IQ_PREPARE_TO_M_AXIS} needs $1 + L$ free words below the limit of \reg{21}, or returns and loses the trigger (\hwsrc{ip/side_ch/src/side_ch_control.v}{632}).
+  \item \state{IQ_HEADER_TO_M_AXIS} writes the TSF word.
+  \item \state{IQ_INFO_TO_M_AXIS} writes the read data as a word in each cycle with a strobe and then advances the read address. It returns when $L$ words are written.
+\end{enumerate}
+
+The read address advances with the write address, so the window is continuous, and samples written after the trigger enter the capture as they arrive.
+
+\leadin
+The first sample is the one written \regf{11}{13:0} strobes before the write address of the trigger cycle. The window then depends on the strobes at its start and end:
+
+\begin{itemize}
+  \item \textbf{A strobe in the trigger cycle or in the 2 cycles after it:} It moves the write address but not the read address, which adds 1 to the distance between them.
+  \item \textbf{No such strobe, with \regf{11}{13:0} = 0:} The read address is the next write address, and every word is the sample of one buffer length earlier. The simulation with source 0 gives these old samples in 2 of 5 trigger phases.
+  \item \textbf{A strobe in the cycle right after the $L$-th word:} It adds a word $L+1$, which happens with source 1.
+\end{itemize}
 
 \stagefield{Inputs} \sig{iq_trigger}, the history buffer of stage 4 and its write address, the strobe of the source, \port*{tsf_runtime_val}, and the output FIFO count.
 
@@ -226,7 +254,9 @@ The first sample is the one written \regf{11}{13:0} strobes before the write add
 
 \stagefield{Purpose} Hold whole captures until the driver moves them to memory.
 
-\stagefield{Algorithm} In start mode 1 the capture words of the active mode enter the output FIFO of write depth 8192 or 4096, and the delayed write strobe of \reg{2} starts a transfer (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}). The stream master of \cref{sec:sch-fsm-out} starts at the rising edge of the start, clears its beat count, and offers the FIFO head in \state{SEND_STREAM} while the count has not passed \regf{2}{13:0} minus 1 and the FIFO is not empty. TLAST marks the beat with the last count, and the master returns to \state{IDLE} after it (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{61}{167}). \regf{1}{4} streams without a count and without TLAST.
+\stagefield{Algorithm} In start mode 1 the capture words of the active mode enter the output FIFO of write depth 8192 or 4096, and the delayed write strobe of \reg{2} starts a transfer (\hwsrcr{ip/side_ch/src/side_ch_control.v}{851}{883}).
+
+The stream master of \cref{sec:sch-fsm-out} starts at the rising edge of the start, clears its beat count, and offers the FIFO head in \state{SEND_STREAM} while the count has not passed \regf{2}{13:0} minus 1 and the FIFO is not empty. TLAST marks the beat with the last count, and the master returns to \state{IDLE} after it (\hwsrcr{ip/side_ch/src/side_ch_m_axis.v}{61}{167}). \regf{1}{4} streams without a count and without TLAST.
 
 \stagefield{Inputs} Capture words of stages 3 and 6, the write strobe of \reg{2}, \port*{m00_axis_tready}.
 

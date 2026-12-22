@@ -295,11 +295,13 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:rxi-addre
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[14:0] & \sig{count_top} of \module{rx_intf_pl_to_m_axis} (\hwsrc{ip/rx_intf/src/rx_intf.v}{479}) & 0 & Delay of \port{rx_pkt_intr} after a rising \port{s2mm_intr}. The field is multiplied by \vdef{COUNT_SCALE} into a 15-bit register, so with the board value 10 its unit is 0.1\,\textmu s. A product above 15 bits is truncated (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{181}{182}). The rising edge restarts the counter, and the output pulses for one aclk cycle when the old count reaches the scaled value (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{295}{303}). A reset of the controller and a change of this field also give one pulse each, without an S2MM edge (\cref{tab:rxi-irqmodes}). \\
+  {}[14:0] & \sig{count_top} of \module{rx_intf_pl_to_m_axis} (\hwsrc{ip/rx_intf/src/rx_intf.v}{479}) & 0 & Delay of \port{rx_pkt_intr} after a rising \port{s2mm_intr}. The field is multiplied by \vdef{COUNT_SCALE} into a 15-bit register, so with the board value 10 its unit is 0.1\,\textmu s. A product above 15 bits is truncated (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{181}{182}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
+
+The rising edge restarts the counter, and the output pulses for one aclk cycle when the old count reaches the scaled value (\hwsrcr{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{295}{303}). A reset of the controller and a change of this field also give one pulse each, without an S2MM edge (\cref{tab:rxi-irqmodes}).
 
 \paragraph{Driver use:} 300, which becomes 3000 aclk cycles or 30\,\textmu s at 100\,MHz (\drvsrc[driver/rx_intf/]{rx_intf.c}{297}).
 

@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:txi-reset}
 
-The core has three clock ports. \port*{s00_axis_aclk} clocks the frame path: the DMA receive controller and queue FIFOs, the frame controller with its configuration FIFOs, divider, CRC, and frame buffer, the IQ FIFO with gain and fuzzer, and the status FIFOs. \port*{s00_axi_aclk} clocks the register file, the LED toggles, and the side of the DAC interface that makes the read pulse of the IQ FIFO. \port*{dac_clk} clocks the output registers of the DAC interface. The board designs put both AXI clocks on one 100\,MHz net, called aclk in this chapter (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3645}). \port*{dac_clk} is the \sigfmt{adc_clk} net of the AD9361 interface, which also feeds \sigfmt{clk_wiz_0}. Every board design declares that input as 40\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4685}{4686}). All but \texttt{zcu102\_fmcs2} also store the 100\,MHz output of \sigfmt{clk_wiz_0}, and \texttt{zcu102\_fmcs2} gets 100\,MHz as the Clocking Wizard default (\cref{tab:orx-bdnets}).
+The core has three clock ports (\cref{tab:txi-clocks}). The board designs put both AXI clocks on one 100\,MHz net, called aclk in this chapter (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3645}). \port*{dac_clk} is the \sigfmt{adc_clk} net of the AD9361 interface, which also feeds \sigfmt{clk_wiz_0}. Every board design declares that input as 40\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4685}{4686}). All but \texttt{zcu102\_fmcs2} also store the 100\,MHz output of \sigfmt{clk_wiz_0}, and \texttt{zcu102\_fmcs2} gets 100\,MHz as the Clocking Wizard default (\cref{sec:orx-chain}).
 
 \begin{warnbox}
 Drive \port*{s00_axi_aclk} and \port*{s00_axis_aclk} from the same clock. The read pulse made on \port*{s00_axi_aclk} reads the IQ FIFO on \port*{s00_axis_aclk}, and the register fields drive \port*{s00_axis_aclk} logic, with no synchronizer (\hwsrcr{ip/tx_intf/src/tx_intf.v}{308}{315}, \hwsrcr{ip/tx_intf/src/tx_intf.v}{528}{561}).
@@ -22,8 +22,8 @@ Drive \port*{s00_axi_aclk} and \port*{s00_axis_aclk} from the same clock. The re
   Clock or strobe & Value in openwifi & Used for \\
   \midrule
   \endhead
-  \port*{s00_axis_aclk} & 100\,MHz, 10\,ns cycles & Frame path, IQ FIFO, status FIFOs. \\
-  \port*{s00_axi_aclk} & Same net as aclk & Register file, LED toggles, read pulse of the DAC interface. \\
+  \port*{s00_axis_aclk} & 100\,MHz, 10\,ns cycles & The frame path: the DMA receive controller and queue FIFOs, the frame controller with its configuration FIFOs, divider, CRC, and frame buffer, the IQ FIFO with gain and fuzzer, and the status FIFOs. \\
+  \port*{s00_axi_aclk} & Same net as aclk & The register file, the LED toggles, and the side of the DAC interface that makes the read pulse of the IQ FIFO. \\
   \port*{dac_clk} & 40\,MHz as declared by the board designs & DAC output registers. A sample is sent in every second cycle, a zero in the others (\hwsrc{ip/tx_intf/src/dac_intf.v}{65}). \\
   Read pulse & One aclk cycle every 5 cycles & Reads one sample from the IQ FIFO, 20\,Msps (\hwsrc{ip/tx_intf/src/dac_intf.v}{67}). Simulated spacing is always 5 cycles after the driver initialization. \\*
   \port*{tsf_pulse_1M} & One aclk cycle per microsecond & No load. \\

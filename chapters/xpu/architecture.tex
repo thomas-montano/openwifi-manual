@@ -82,7 +82,9 @@ A power step applied to the unchanged \module{rssi} confirms the formula for beh
 
 \stagefield{Purpose} Extract the MAC header fields that the filter, the NAV, and the response logic need, while the frame is still being received.
 
-\stagefield{Algorithm} Each byte strobe writes the byte into the field that its \port{byte_count} selects (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{324}). \Cref{tab:xpu-parse} lists the fields. The layout after address 2 depends on the frame type: Block ACK Request, Block ACK, or any other frame. \std{9.2.3} gives the general frame format, \std{9.3.1.7} the BlockAckReq, \std{9.3.1.8} the BlockAck, and \std{9.2.4.5} the QoS Control field. QoS control is taken from byte 24, or 30 with four addresses, for every frame, and \module{tx_control} uses it only for QoS data. A valid flag rises in the cycle after the last byte of its field and falls in the cycle after the next byte, with two exceptions for \port{addr2_valid}. It stays high until byte 18 in a Block ACK and until the next header strobe in a BAR (\hwsrc{ip/xpu/src/phy_rx_parse.v}{193}, \hwsrcr{ip/xpu/src/phy_rx_parse.v}{162}{186}). Every header strobe resets the module (\hwsrc{ip/xpu/src/xpu.v}{649}).
+\stagefield{Algorithm} Each byte strobe writes the byte into the field that its \port{byte_count} selects (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{324}). \Cref{tab:xpu-parse} lists the fields. The layout after address 2 depends on the frame type: Block ACK Request, Block ACK, or any other frame. \std{9.2.3} gives the general frame format, \std{9.3.1.7} the BlockAckReq, \std{9.3.1.8} the BlockAck, and \std{9.2.4.5} the QoS Control field. Every header strobe resets the module (\hwsrc{ip/xpu/src/xpu.v}{649}).
+
+QoS control is taken from byte 24, or 30 with four addresses, for every frame, and \module{tx_control} uses it only for QoS data. A valid flag rises in the cycle after the last byte of its field and falls in the cycle after the next byte, with two exceptions for \port{addr2_valid}. It stays high until byte 18 in a Block ACK and until the next header strobe in a BAR (\hwsrc{ip/xpu/src/phy_rx_parse.v}{193}, \hwsrcr{ip/xpu/src/phy_rx_parse.v}{162}{186}).
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.16}L{0.28}L{0.32}@{}}
@@ -127,7 +129,9 @@ A power step applied to the unchanged \module{rssi} confirms the formula for beh
 
 \stagefield{Purpose} Decide whether \module{rx_intf} passes the frame to the processor.
 
-\stagefield{Algorithm} A valid header strobe clears the pass and drop flags and checks $14 \le$ \port{pkt_len} $\le$ \regf{5}{31:16}. The state machine then waits for address 1, 2, and 3 as far as the frame type needs them, and checks that the length is long enough for each next address (\cref{tab:xpu-filterstates}). On the way it takes the BSSID from address 1, 2, or 3 according to To DS and From DS. In \state{FILTER_ACTION} each flag of \regf{27}{13:0} can set a pass bit, and for most flags a drop bit when the flag is off and the frame belongs to its class (\cref{tab:xpu-filterflags}). The frame is dropped when no pass bit is set, or when a drop bit is set whose mask bit in \regf{27}{24:16} is 1. \texttt{MONITOR\_ALL} passes everything (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{109}{134}). An abnormal length sets every drop bit (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{420}{430}).
+\stagefield{Algorithm} A valid header strobe clears the pass and drop flags and checks $14 \le$ \port{pkt_len} $\le$ \regf{5}{31:16}. The state machine then waits for address 1, 2, and 3 as far as the frame type needs them, and checks that the length is long enough for each next address (\cref{tab:xpu-filterstates}). On the way it takes the BSSID from address 1, 2, or 3 according to To DS and From DS.
+
+In \state{FILTER_ACTION} each flag of \regf{27}{13:0} can set a pass bit, and for most flags a drop bit when the flag is off and the frame belongs to its class (\cref{tab:xpu-filterflags}). The frame is dropped when no pass bit is set, or when a drop bit is set whose mask bit in \regf{27}{24:16} is 1. \texttt{MONITOR\_ALL} passes everything (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{109}{134}). An abnormal length sets every drop bit (\hwsrcr{ip/xpu/src/pkt_filter_ctl.v}{420}{430}).
 
 {\small
 \begin{longtable}{@{}L{0.07}L{0.26}L{0.34}L{0.33}@{}}
@@ -311,13 +315,24 @@ The random slot count uses the lowest $e$ bits of a 32-bit LFSR, with some bits 
 \begin{enumerate}
   \item If the last MPDU of an A-MPDU is QoS data addressed to this station with a matching TID and a correct FCS, it records the bit of the MPDU and prepares a Block ACK.
   \item If the last MPDU has a wrong FCS, it prepares a Block ACK when an earlier MPDU of the A-MPDU was correct.
-  \item If a correct frame addressed to this station needs an answer, it prepares a response, unless \regf{11}{4} is set. The response is a CTS to an RTS, a Block ACK to a BAR, and an ACK to a data, management, or PS-Poll frame (\cref{tab:xpu-resp-types}). An MPDU of an A-MPDU with an accepted TID instead only records its bit in the Block ACK history (\hwsrcr{ip/xpu/src/tx_control.v}{339}{348}). A frame needs an answer if it is data without QoS, QoS data with ACK policy 00 or 11, a management frame other than Action No Ack, a BAR, a PS-Poll, or an RTS unless \regf{26}{31} is set (\hwsrc{ip/xpu/src/tx_control.v}{336}). In \std{Table 9-13}, ACK policy 00 is Normal Ack, or Implicit BAR inside an A-MPDU, and 11 is Block Ack, for which the recipient sends no immediate response.
+  \item If a correct frame addressed to this station needs an answer, it prepares a response, unless \regf{11}{4} is set. An MPDU of an A-MPDU with an accepted TID instead only records its bit in the Block ACK history (\hwsrcr{ip/xpu/src/tx_control.v}{339}{348}).
   \item At the end of a transmitted frame (\port{phy_tx_done}, not a CTS-to-self), it waits for the ACK if the frame needs one.
   \item On \port{quit_retrans} during a retransmission, it finishes the frame.
   \item On \port{backoff_done} during a retransmission, it starts the retransmission with \port{start_retrans}.
 \end{enumerate}
 
-When it prepares a response, the state machine locks the wait $N = 10\,(W - r)$ cycles and counts it in \state{PREP_ACK}. It then pulses \port{start_tx_ack} and serves the frame words on \port{dina} while \module{tx_intf} reads them (\cref{tab:xpu-respwords}). \Cref{sec:xpu-timing-resp} gives the timing. During the wait it builds the Block ACK bitmap, one bit per cycle, from the 128-entry history at the starting sequence number (\hwsrcr{ip/xpu/src/tx_control.v}{424}{437}). The Duration field of an ACK or CTS is \regf{26}{15:0}, plus for an RTS or a fragment the received Duration minus 44\,\textmu s and minus SIFS, not below 0 (\hwsrc{ip/xpu/src/tx_control.v}{264}, \hwsrcr{ip/xpu/src/tx_control.v}{448}{452}). The subtraction is the Duration rule of \std{9.3.1.3} (CTS) and \std{9.3.1.4} (Ack), with 44\,\textmu s as the time of the response at 6\,Mb/s. The same subclauses give the frame formats. The Block ACK is the Compressed BlockAck of \std{9.3.1.8.2}.
+\leadin
+The third check answers these frames (\hwsrc{ip/xpu/src/tx_control.v}{336}, \cref{tab:xpu-resp-types}):
+
+\begin{itemize}
+  \item \textbf{ACK:} Data without QoS, QoS data with ACK policy 00 or 11, a management frame other than Action No Ack, or a PS-Poll. In \std{Table 9-13}, ACK policy 00 is Normal Ack, or Implicit BAR inside an A-MPDU, and 11 is Block Ack, for which the recipient sends no immediate response.
+  \item \textbf{CTS:} An RTS, unless \regf{26}{31} is set.
+  \item \textbf{Block ACK:} A BAR.
+\end{itemize}
+
+When it prepares a response, the state machine locks the wait $N = 10\,(W - r)$ cycles and counts it in \state{PREP_ACK}. It then pulses \port{start_tx_ack} and serves the frame words on \port{dina} while \module{tx_intf} reads them (\cref{tab:xpu-respwords}). \Cref{sec:xpu-timing-resp} gives the timing. During the wait it builds the Block ACK bitmap, one bit per cycle, from the 128-entry history at the starting sequence number (\hwsrcr{ip/xpu/src/tx_control.v}{424}{437}). The Block ACK is the Compressed BlockAck of \std{9.3.1.8.2}.
+
+The Duration field of an ACK or CTS is \regf{26}{15:0}, plus for an RTS or a fragment the received Duration minus 44\,\textmu s and minus SIFS, not below 0 (\hwsrc{ip/xpu/src/tx_control.v}{264}, \hwsrcr{ip/xpu/src/tx_control.v}{448}{452}). The subtraction is the Duration rule of \std{9.3.1.3} (CTS) and \std{9.3.1.4} (Ack), with 44\,\textmu s as the time of the response at 6\,Mb/s. The same subclauses give the frame formats.
 
 After a transmitted frame that needs an ACK, the state machine sets the retry bit of the frame in the \module{tx_intf} buffer, unless it is an A-MPDU (\hwsrcr{ip/xpu/src/tx_control.v}{506}{513}). It then waits for the header of an ACK or Block ACK and for its FCS (\cref{sec:xpu-timing-ackrx}). A timeout increments the retry count and pulses \sig{retrans_trigger} to start a backoff, or finishes the frame when the count has reached the limit (\hwsrcr{ip/xpu/src/tx_control.v}{556}{573}, \hwsrcr{ip/xpu/src/tx_control.v}{612}{629}). The result goes to \module{tx_intf} on \port{tx_status} with a pulse on \port{tx_try_complete}.
 
