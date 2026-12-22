@@ -38,10 +38,10 @@
   Rotation LUT & 512 entries of $\{\cos, \sin\}$ times $2^{11}$, 16 bits each, addressed by an angle in $[0, \pi/4]$ (0 to 402). & \file{rot_lut.coe}, \src{common_defs.v}{6} \\
   atan LUT & 512 entries, $\arctan(i/512)$ times $2^9$, 9 bits. & \file{atan_lut.coe}, \srcr{phase.v}{28}{42} \\
   Complex product & 16-bit by 16-bit inputs, 32-bit outputs, latency 3 cycles. In 1024 simulated input cases, each component matches $\lfloor x/2 \rfloor$ for the 33-bit full product. The equalizer output confirms it (see below). & \file{complex_multiplier.xci}, \src{ofdm_decoder.v}{99} \\
-  Rotator output & Provisional: $x \cdot e^{j\varphi}/2$ if the complex product drops its LSB. \module{sync_long} and \module{rot_after_fft} double the result again. & \srcr{rotate.v}{45}{46}, \srcr{sync_long.v}{282}{283}, \srcr{rot_after_fft.v}{256}{257} \\
+  Rotator output & $x \cdot e^{j\varphi}/2$, because the complex product drops its LSB. \module{sync_long} and \module{rot_after_fft} double the result again. & \srcr{rotate.v}{45}{46}, \srcr{sync_long.v}{282}{283}, \srcr{rot_after_fft.v}{256}{257} \\
   FFT bins & 16-bit signed I and Q. The FFT input is 16 bits, the unscaled 23-bit output is cut to bits [22:7]. & \src{sync_long.v}{234} \\
   Channel estimate $H$, \port{csi} & 16-bit signed I and Q, same scale as the FFT bins. & \srcr{equalizer.v}{497}{536} \\
-  Equalizer output, \port{equalizer} & 16-bit signed I and Q. The intended unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. Confirming this scale depends on the complex-product question below. & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
+  Equalizer output, \port{equalizer} & 16-bit signed I and Q. The unit amplitude is 1024 (\vdef{CONS_SCALE_SHIFT} = 10), matching the demodulator constants. The receiver runs confirm it (see below). & \srcr{equalizer.v}{179}{180}, \srcr{demodulate.v}{88}{121} \\
   Soft bit & 3 bits, offset binary. Soft values use 0 for a confident 1 and 7 for a confident 0. With \regf{4}{0} = 0, hard decisions use 0 for bit 0 and 7 for bit 1. & \srcr{demodulate.v}{354}{362}, \srcr{demodulate.v}{532}{547}, \srcr{deinterleave.v}{102}{113}, \file{viterbi_v7_0.xci} \\
   LLR weight & 34-bit unsigned $\lfloor 4\,|H|^2 / \max(1, \lfloor \sigma^2/128 \rfloor) \rfloor$. & \srcr{ofdm_decoder.v}{93}{101} \\*
   \port{rssi_half_db} & 11-bit signed, 0.5\,dB steps, offset by the driver RSSI correction. & \drvsrcr{sdr.c}{188}{190} \\
@@ -110,7 +110,7 @@ The detector counts consecutive passing samples and reports a short preamble whe
 
 \stagefield{Fixed point} $|s|^2$ and $s\,s^*$ are 32-bit products. The averages divide by 16 and keep 32 bits (\srcr{sync_short.v}{83}{132}). The threshold is $P/4 + P/8$ or $P/2 + P/4$ on 32 bits.
 
-\stagefield{Latency} \module{complex_to_mag_sq} 4 cycles, \module{complex_mult} 3 cycles, \module{complex_to_mag} 3 cycles. The moving averages add a delay that depends on the FIFO count timing of \sigfmt{xpm_fifo_sync}. The end-to-end figure is an open question in \cref{sec:orx-latency}.
+\stagefield{Latency} 11 cycles from the strobe of the sample that completes the plateau to \port*{short_preamble_detected}: 1 for the conjugate of $s[n-16]$ (\src{sync_short.v}{175}), 3 for \module{complex_mult}, 3 for \module{mv_avg_dual_ch}, 3 for \module{complex_to_mag}, and 1 for the comparison (\srcr{sync_short.v}{186}{197}). Of the 3 cycles of the average, 2 pass before the FIFO count shows the write (\cref{tab:txi-xpm-cycles}). The threshold for the same sample is ready 2 cycles before the comparison. The runs of \cref{sec:orx-simruns,tab:orx-spacing} give the same 11 cycles at strobe gaps from 5 to 10 cycles.
 
 \stagefield{Throughput} One sample per strobe, pipelined. \module{mv_avg}, \module{mv_avg_dual_ch}, and \module{fifo_sample_delay} detect each write from a rise of their FIFO write count (\src{mv_avg.v}{36}, \src{mv_avg_dual_ch.v}{45}, \src{fifo_sample_delay.v}{33}), so they rely on idle cycles between strobes (\cref{sec:orx-conventions}).
 

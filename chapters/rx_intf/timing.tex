@@ -179,10 +179,10 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   \midrule
   \endhead
   Antenna or mute CDC & Registered source plus four \port{adc_clk} destination stages. & \hwsrcr{ip/rx_intf/src/rx_intf.v}{270}{298} \\
-  ADC receiving path & ADC shift register, two aclk data stages, and valid edge detection. Absolute range open. & \cref{sec:rxi-stage-adc} \\
+  ADC receiving path & 35 to 45\,ns from the \port{adc_clk} edge that captures a sample to its strobe: ADC shift register, two aclk data stages, and valid edge detection. & \cref{sec:rxi-stage-adc} \\
   Active IQ delivery & Combinational. & \hwsrcr{ip/rx_intf/src/rx_iq_intf.v}{49}{59} \\
-  Raw AGC & Async FIFO with two CDC stages and read latency 1. & \hwfile{ip/rx_intf/src/gpio_status_rf_to_bb.v} \\
-  Filtered AGC & Raw path plus 32-sample average pipeline. Absolute value open. & \cref{sec:rxi-stage-agc} \\
+  Raw AGC & 65 to 75\,ns from the \port{adc_clk} edge that writes a value: asynchronous FIFO with two CDC stages and read latency 1. & \cref{sec:rxi-stage-agc} \\
+  Filtered AGC & Raw path, then the first change 3 cycles after the first strobe that samples the value and the new average 3 cycles after the 32nd. & \cref{sec:rxi-stage-agc} \\
   Complete final word & Word strobe one cycle after the FCS strobe, for a length divisible by 8. & \cref{sec:rxi-pack-timing} \\
   Partial final word & Word strobe two cycles after the FCS strobe. & \cref{sec:rxi-pack-timing} \\
   Metadata generation & Two controller states after accepted header. & \cref{sec:rxi-packet} \\
@@ -215,7 +215,7 @@ Linux uses cyclic S2MM buffers and scans the packet-existing field in its receiv
   Filter decision & Timeout counter set to 7000\,\textmu s. & Header parsing normally decides after the last needed address byte (\cref{sec:xpu-stage-filter}). & About 7\,ms, with less than 1\,\textmu s tick-phase uncertainty. \\
   TLAST completion & Same 7000\,\textmu s timeout after a pass. & One cycle per beat of the transfer, plus all TREADY stalls and the response time of AXI DMA. & Timeout resets the AXI master and discards buffered words. Its automatic TLAST has no TVALID (\cref{sec:rxi-timeout}). \\*
   Receive interrupt & Programmable delay, 30\,\textmu s in the driver. & Delay starts at S2MM completion, after the AXI transfer. & A later S2MM edge restarts the delay. Not an ACK or SIFS budget. \\
-  Response on the air & SIFS budget in \cref{sec:xpu-budgets}. & Only the sample-path latency of this core contributes before \module{openofdm_rx}. & Absolute margin needs the ADC-interface and sample-path measurements named above. \\
+  Response on the air & SIFS budget in \cref{sec:xpu-budgets}. & Only the sample path of this core contributes, 35 to 45\,ns before \port[orx]{sample_in} (\cref{sec:rxi-stage-adc}). & The share of the AD9361 paths is an open question (\cref{sec:xpu-timing-resp}). \\
   \bottomrule
 \end{longtable}
 }

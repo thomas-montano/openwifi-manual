@@ -179,7 +179,7 @@ In \state{FILTER_ACTION} each flag of \regf{27}{13:0} can set a pass bit, and fo
 
 \stagefield{Purpose} Decide in every cycle whether the medium is idle.
 
-\stagefield{Algorithm} The channel is idle when \port{rssi_half_db} is at most \regf{8}{10:0}, \port{demod_is_ongoing} is low, and neither a transmitted frame, a CTS-to-self nor a response is on the air (\hwsrcr{ip/xpu/src/cca.v}{60}{61}). After the FCS strobe of a frame that is not part of an A-MPDU, or of the last MPDU, the level and receiver conditions are ignored for \regf{6}{7:0} times 0.1\,\textmu s (\hwsrcr{ip/xpu/src/cca.v}{49}{56}). \Cref{reg:xpu-6} gives the driver value and its reason. \module{csma_ca} adds the NAV. \port{ch_idle_final} is high when the channel is idle and the NAV is zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}).
+\stagefield{Algorithm} The channel is idle when \port{rssi_half_db} is at most \regf{8}{10:0}, \port{demod_is_ongoing} is low, and neither a transmitted frame, a CTS-to-self nor a response is on the air (\hwsrcr{ip/xpu/src/cca.v}{60}{61}). After the FCS strobe of a frame that is not part of an A-MPDU, or of the last MPDU, the level and receiver conditions are ignored for \regf{6}{7:0} times 0.1\,\textmu s (\hwsrcr{ip/xpu/src/cca.v}{49}{56}). \Cref{reg:xpu-6} gives the driver value. \module{csma_ca} adds the NAV. \port{ch_idle_final} is high when the channel is idle and the NAV is zero (\hwsrc{ip/xpu/src/csma_ca.v}{146}).
 
 \stagefield{Inputs} \port*{rssi_half_db}, \port*{demod_is_ongoing}, \port*{fcs_in_strobe}, \port*{rx_ht_aggr}, \port*{rx_ht_aggr_last}, \port*{tx_rf_is_ongoing}, \port*{cts_toself_rf_is_ongoing}, \sig{ack_cts_is_ongoing}.
 
