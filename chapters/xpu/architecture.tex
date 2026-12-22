@@ -84,7 +84,7 @@ A power step applied to the unchanged \module{rssi} confirms the formula for beh
 
 \stagefield{Algorithm} Each byte strobe writes the byte into the field that its \port{byte_count} selects (\hwsrcr{ip/xpu/src/phy_rx_parse.v}{99}{324}). \Cref{tab:xpu-parse} lists the fields. The layout after address 2 depends on the frame type: Block ACK Request, Block ACK, or any other frame. \std{9.2.3} gives the general frame format, \std{9.3.1.7} the BlockAckReq, \std{9.3.1.8} the BlockAck, and \std{9.2.4.5} the QoS Control field. Every header strobe resets the module (\hwsrc{ip/xpu/src/xpu.v}{649}).
 
-QoS control is taken from byte 24, or 30 with four addresses, for every frame, and \module{tx_control} uses it only for QoS data. A valid flag rises in the cycle after the last byte of its field and falls in the cycle after the next byte, with two exceptions for \port{addr2_valid}. It stays high until byte 18 in a Block ACK and until the next header strobe in a BAR (\hwsrc{ip/xpu/src/phy_rx_parse.v}{193}, \hwsrcr{ip/xpu/src/phy_rx_parse.v}{162}{186}).
+QoS control is taken from byte 24, or 30 with four addresses, for every frame other than a BAR or a Block ACK, and \module{tx_control} uses it only for QoS data. A valid flag rises in the cycle after the last byte of its field and falls in the cycle after the next byte, with two exceptions for \port{addr2_valid}. It stays high until byte 18 in a Block ACK and until the next header strobe in a BAR (\hwsrc{ip/xpu/src/phy_rx_parse.v}{193}, \hwsrcr{ip/xpu/src/phy_rx_parse.v}{162}{186}).
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.16}L{0.28}L{0.32}@{}}

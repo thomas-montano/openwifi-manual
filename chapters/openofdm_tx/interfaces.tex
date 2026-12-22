@@ -122,7 +122,7 @@ The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr
 \subsection{Macros}
 \label{sec:otx-macros}
 
-No macro changes the \sigfmt{openofdm_tx} RTL. Script arguments 3 to 7 and the board name become macros in \file{openofdm_tx_pre_def.v} that no RTL file tests (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). Every RTL file includes \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation.
+No macro changes the \sigfmt{openofdm_tx} RTL. Script arguments 3 to 7 and the board name become macros in \file{openofdm_tx_pre_def.v} that no RTL file tests (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). \file{openofdm_tx.v} and seven more RTL files include \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation.
 
 \subsection{Frame buffer words}
 \label{sec:otx-words}

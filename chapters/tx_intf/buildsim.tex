@@ -45,7 +45,7 @@ Paths are relative to \file{ip/tx_intf} of openwifi-hw. The project uses all twe
   File & How it is written \\
   \midrule
   \endhead
-  \file{tx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/tx_intf/tx_intf.tcl}{57}). One \texttt{\textasciigrave define TX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/tx_intf/tx_intf.tcl}{56}{84}). Every RTL file includes it. \\
+  \file{tx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/tx_intf/tx_intf.tcl}{57}). One \texttt{\textasciigrave define TX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/tx_intf/tx_intf.tcl}{56}{84}). Six RTL files include it. \\
   \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100, and \vdef{SMALL_FPGA} when the board has \sigfmt{fpga_size_flag} 0 (\hwsrcr{ip/tx_intf/tx_intf.tcl}{98}{104}). \\*
   \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/tx_intf/tx_intf.tcl}{105}). \\
   \bottomrule
@@ -85,7 +85,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passe
   1 & \texttt{XILINX\_DIR} & Required. \\
   2 & Tcl file & Required: \file{tx_intf.tcl}. \\
   3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/tx_intf/tx_intf.tcl}{42}{46}). It sets the part and \vdef{SMALL_FPGA} through \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Sets the 20\,\textmu s count of the CTS-to-self. \\*
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Sets the 20\,\textmu s count of the CTS-to-self and the unit of the SIFS after it. \\*
   5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define TX\_INTF\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
   \bottomrule
 \end{longtable}

@@ -371,7 +371,7 @@ After \sigfmt{hw_init}, \file{sdr.c} holds the interrupt low and AXI master in r
 \subsection{Free slots and adding a register}
 \label{sec:rxi-addreg}
 
-Writable slots 14, 15, and 17 to 30 are free. Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. Slot 31 is an input-only example, not a free writable slot.
+Writable slots 14, 15, and 17 to 19 are free, and read-only slots 20 to 30 (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{34}{50}). Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. Slot 31 is an input-only example, not a free slot.
 
 The register file retains template code for many unused slots in comments or a block comment. \Cref{tab:rxi-addreg} lists the edit points for a writable register in slot 14, offset 0x38.
 

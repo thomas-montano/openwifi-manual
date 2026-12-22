@@ -505,7 +505,7 @@ Read registers 22, 23, 24, and 25 once each for every entry. Skipping a register
 \subsection{Free slots and adding a register}
 \label{sec:txi-addreg}
 
-Writable slots 3, 18, 19, and 20 are free, and 27 to 31. Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. A setting that belongs to one frame must go into the configuration FIFOs with registers 4, 8, and 17, or it changes the frames already queued.
+Writable slots 3, 18, and 19 are free, and read-only slots 20 and 27 to 31 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{29}, \hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{44}{57}). Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. A setting that belongs to one frame must go into the configuration FIFOs with registers 4, 8, and 17, or it changes the frames already queued.
 
 The register file keeps the template code of the free slots in comments. \Cref{tab:txi-addreg} lists the edit points for a writable register in slot 3, offset 0x0C.
 
