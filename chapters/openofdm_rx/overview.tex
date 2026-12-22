@@ -84,7 +84,7 @@ These pitfalls can change a build, a register write, or a packet result. The lin
   Configuration & Do not select the old soft-bit method on boards that do not build it. Watchdog events 3 and 4 count but never reset the receiver. & \cref{reg:orx-4}, \cref{sec:orx-stage-watchdog} \\
   Interface & Count payload bytes only after the header strobe. Sample \port{pkt_rate} on that strobe. & \cref{sec:orx-conventions} \\
   Interface & \port{short_preamble_detected} is not gated by the receive state. An unsupported HT-SIG has no header strobe. & \cref{tab:orx-hdr-outcomes} \\
-  Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-package}, \cref{sec:orx-standalone} \\
+  Build & Delete \file{openofdm_rx_pre_def.v} when boards or macros change. Pass every project-script argument explicitly. & \cref{sec:orx-standalone} \\
   Simulation & Add the carrier-frequency metadata line to every vector that lacks it. & \cref{sec:orx-vectors} \\
   RTL & The HT-STF skip depends on decoder progress and needs a mean strobe spacing of at most 5.4 cycles, so aclk of at most 108\,MHz. The FCS reset is asynchronous. & \cref{sec:orx-align}, \cref{sec:orx-reset} \\
   Numeric & Check the FFT and equalizer wrap limits before changing input scaling. & \cref{sec:orx-stage-fft}, \cref{sec:orx-stage-eq} \\
@@ -123,9 +123,8 @@ These pitfalls can change a build, a register write, or a packet result. The lin
   \port*{Fc_in_MHz} & \sigfmt{xpu_0/channel}, which is \module{xpu} \sigfmt{slv_reg4[15:0]} (\hwsrc{ip/xpu/src/xpu.v}{329}). \\
   \port*{trigger_mode_setting_en} & \sigfmt{xlconstant_0}, value 0. \\
   \port*{para_valid}, \port*{para_rx_sensitivity_th} & Not connected. \\
-  \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. The slave handles one transaction at a time (\srcr{openofdm_rx_s_axi.v}{223}{229}). \\
-  \port*{s00_axi_aclk} & The \sigfmt{openwifi_ip} clock, from \sigfmt{clk_wiz_0/clk_out1}. 100\,MHz in \texttt{zed\_fmcs2}, \texttt{zcu102\_fmcs2}, \texttt{adrv9364z7020}, and \texttt{antsdr}. \\
-  \port*{s00_axi_aresetn} & \sigfmt{sys_rstgen1/peripheral_aresetn}. \\
+  \sigfmt{s00_axi} interface & \sigfmt{axi_interconnect_1/M05_AXI}. \Cref{sec:com-axi} describes the slave. \\
+  \port*{s00_axi_aclk}, \port*{s00_axi_aresetn} & The aclk and reset nets of \cref{sec:com-clocks}. \\
   \port*{byte_out}, \port*{byte_out_strobe}, \port*{byte_count} & \module{rx_intf} and \module{xpu}. \\
   \port*{pkt_header_valid}, \port*{pkt_header_valid_strobe}, \port*{pkt_len}, \port*{pkt_rate}, \port*{ht_unsupport} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{pkt_rate}[7] also feeds \sigfmt{xlslice_2}. \\
   \port*{fcs_out_strobe}, \port*{fcs_ok} & \module{rx_intf}, \module{xpu}, and \module{side_ch}. \port*{fcs_out_strobe} also feeds \port[txi]{fcs_in_strobe} of \module{tx_intf}. \\
@@ -138,5 +137,3 @@ These pitfalls can change a build, a register write, or a packet result. The lin
   \bottomrule
 \end{longtable}
 }
-
-For the clock of \texttt{zcu102\_fmcs2}, \file{system.bd} stores only the feedback multiplier, 30.000 for the 40\,MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100\,MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10\,ns (\cref{sec:orx-resources}).

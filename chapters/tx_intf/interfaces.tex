@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:txi-reset}
 
-The core has three clock ports (\cref{tab:txi-clocks}). The board designs put both AXI clocks on one 100\,MHz net, called aclk in this chapter (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3645}). \port*{dac_clk} is the \sigfmt{adc_clk} net of the AD9361 interface, which also feeds \sigfmt{clk_wiz_0}. Every board design declares that input as 40\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4685}{4686}). All but \texttt{zcu102\_fmcs2} also store the 100\,MHz output of \sigfmt{clk_wiz_0}, and \texttt{zcu102\_fmcs2} gets 100\,MHz as the Clocking Wizard default (\cref{sec:orx-chain}).
+The core has three clock ports (\cref{tab:txi-clocks}). The board designs put both AXI clocks on aclk (\cref{sec:com-clocks}). \port*{dac_clk} is the \sigfmt{adc_clk} net of the AD9361 interface, which also feeds \sigfmt{clk_wiz_0}. Every board design declares that input as 40\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4685}{4686}). Its 100\,MHz output is aclk.
 
 \begin{warnbox}
 Drive \port*{s00_axi_aclk} and \port*{s00_axis_aclk} from the same clock. The read pulse made on \port*{s00_axi_aclk} reads the IQ FIFO on \port*{s00_axis_aclk}, and the register fields drive \port*{s00_axis_aclk} logic, with no synchronizer (\hwsrcr{ip/tx_intf/src/tx_intf.v}{308}{315}, \hwsrcr{ip/tx_intf/src/tx_intf.v}{528}{561}).
@@ -87,7 +87,7 @@ In simulation (\cref{tab:txi-cdcsim}), the sample changes 0.25 to 9.75\,ns befor
 \subsection{Port tables}
 \label{sec:txi-ports}
 
-The tables list every port of \hwfile{ip/tx_intf/src/tx_intf.v} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{38}{151}). The Clock column names the clock port: axi for \port{s00_axi_aclk}, axis for \port{s00_axis_aclk}, and dac for \port{dac_clk}. Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output.
+The tables list every port of \hwfile{ip/tx_intf/src/tx_intf.v} (\hwsrcr{ip/tx_intf/src/tx_intf.v}{38}{151}). The Clock column names the clock port: axi for \port{s00_axi_aclk}, axis for \port{s00_axis_aclk}, and dac for \port{dac_clk}. Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output. The AXI4-Lite ports are in \cref{tab:com-axi}.
 
 {\small
 \begin{longtable}{@{}L{0.23}L{0.06}L{0.09}L{0.08}L{0.08}L{0.46}@{}}
@@ -213,40 +213,6 @@ The tables list every port of \hwfile{ip/tx_intf/src/tx_intf.v} (\hwsrcr{ip/tx_i
 \end{longtable}
 
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.08}L{0.08}L{0.45}@{}}
-  \caption{AXI4-Lite slave ports.}\label{tab:txi-ports-axi}\\
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endhead
-  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register clock. Same net as \port{s00_axis_aclk}. \\
-  \portdef{s00_axi_aresetn} & in & 1 & axi & n/a & Synchronous active-low register reset. \\
-  \portdef{s00_axi_awaddr} & in & [6:0] & axi & n/a & Write byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_awprot} & in & [2:0] & axi & n/a & Ignored. \\
-  \portdef{s00_axi_awvalid} & in & 1 & axi & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & axi & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{219}{240}). \\
-  \portdef{s00_axi_wdata} & in & [31:0] & axi & n/a & Write data. \\
-  \portdef{s00_axi_wstrb} & in & [3:0] & axi & n/a & Byte enables, honored for every writable register. \\
-  \portdef{s00_axi_wvalid} & in & 1 & axi & n/a & Write data valid. \\
-  \portdef{s00_axi_wready} & out & 1 & axi & 0 & Same qualification and timing as AWREADY. \\
-  \portdef{s00_axi_bresp} & out & [1:0] & axi & 0 & Always OKAY. \\
-  \portdef{s00_axi_bvalid} & out & 1 & axi & 0 & Held until BREADY. \\
-  \portdef{s00_axi_bready} & in & 1 & axi & n/a & Write response ready. \\
-  \portdef{s00_axi_araddr} & in & [6:0] & axi & n/a & Read byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_arprot} & in & [2:0] & axi & n/a & Ignored. \\
-  \portdef{s00_axi_arvalid} & in & 1 & axi & n/a & Read address valid. \\
-  \portdef{s00_axi_arready} & out & 1 & axi & 0 & One-cycle pulse after ARVALID. \\
-  \portdef{s00_axi_rdata} & out & [31:0] & axi & 0 & Registered read data. Unimplemented slots read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}). \\
-  \portdef{s00_axi_rresp} & out & [1:0] & axi & 0 & Always OKAY. \\*
-  \portdef{s00_axi_rvalid} & out & 1 & axi & 0 & Held until RREADY. \\
-  \portdef{s00_axi_rready} & in & 1 & axi & n/a & Read data ready. \\
-  \bottomrule
-\end{longtable}
-
-\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.08}L{0.08}L{0.45}@{}}
   \caption{AXI4-Stream slave ports.}\label{tab:txi-ports-axis}\\
   \toprule
   Port & Dir & Width & Clock & Reset & Description \\
@@ -362,7 +328,6 @@ The frame buffer holds 1024 words of 64 bits. For a queued frame, the core write
   \item \textbf{Start:} \port*{phy_tx_start} lasts 6 cycles when the write address passes the threshold in one cycle. It lasts longer when the address waits at the threshold (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{729}{734}).
   \item \textbf{Samples:} A sample moves in each cycle with \port*{rf_iq_valid_from_acc} high and \port*{tx_hold} low, the transfer convention of \module{openofdm_tx}. The FIFO write follows one cycle later (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{120}).
   \item \textbf{Strobes:} \port*{high_trigger}, \port*{reset_backoff}, and \port*{quit_retrans} are one-cycle pulses. \port*{tx_itrpt} lasts as long as its source.
-  \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{rx_intf}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:rxi-conventions}).
 \end{itemize}
 
 {\small

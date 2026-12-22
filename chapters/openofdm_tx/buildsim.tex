@@ -2,6 +2,8 @@
 \section{Build and simulation}
 \label{sec:otx-build}
 
+\Cref{sec:com-build} describes the project script, the files it generates, and the packaging into the bitstream. The project runs \module{dot11_tx_tb} for 1000\,ns (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{330}). The packaged core includes \file{dot11_tx_tb.v} and the coefficient files, because they are in the source file set.
+
 \subsection{Source tree}
 \label{sec:otx-tree}
 
@@ -33,64 +35,6 @@ Paths are relative to \file{ip/openofdm_tx} of openwifi-hw. The project adds eve
 \end{longtable}
 }
 
-\subsection{Generated files}
-\label{sec:otx-generated}
-
-{\small
-\begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \toprule
-  File & How it is written \\
-  \midrule
-  \endhead
-  \file{src/openofdm_tx_pre_def.v} & Opened in append mode by \file{openofdm_tx.tcl} (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{55}). One \texttt{\textasciigrave define OPENOFDM\_TX\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{56}{81}). The repository does not track it. \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
-
-\subsection{Standalone project}
-\label{sec:otx-standalone}
-
-\begin{warnbox}
-\file{openofdm_tx.tcl} appends to \file{src/openofdm_tx_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete the file before each run so that the macros of an earlier board do not remain.
-\end{warnbox}
-
-\leadin
-The script uses paths relative to \file{ip/openofdm_tx}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
-
-\begin{lstlisting}[style=shell]
-cd ip/openofdm_tx
-rm -f src/openofdm_tx_pre_def.v
-../create_vivado_proj.sh $XILINX_DIR openofdm_tx.tcl zed_fmcs2
-\end{lstlisting}
-
-The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passes the arguments to Vivado (\hwsrc{ip/create_vivado_proj.sh}{44}, \hwsrc{ip/create_vivado_proj.sh}{77}). \file{openofdm_tx.tcl} derives the flow names from the running Vivado release (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{23}). It creates \file{openofdm_tx/openofdm_tx.xpr} with \module{openofdm_tx} as synthesis top and \module{dot11_tx_tb} as simulation top, with a run time of 1000\,ns, and does not run synthesis (\hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{265}, \hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{307}, \hwsrc{ip/openofdm_tx/openofdm_tx.tcl}{330}).
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{openofdm_tx}.}\label{tab:otx-projargs}\\
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endhead
-  1 & \texttt{XILINX\_DIR} & Required. \\
-  2 & Tcl file & Required: \file{openofdm_tx.tcl}. \\
-  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{40}{44}). Valid names are parsed by \hwfile{ip/parse_board_name.tcl}, which sets the part. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Printed only. The core uses no clock-dependent constant (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{46}{50}). \\*
-  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define OPENOFDM\_TX\_NAME}, which no RTL tests. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Packaging into an openwifi bitstream}
-\label{sec:otx-package}
-
-\hwfile{boards/ip_repo_gen.tcl} packages \sigfmt{openofdm_tx} with the other cores. It copies the shared include files and \file{ip_config/openofdm_tx_pre_def.v} into \file{src/}, then sources \hwfile{boards/package_ip_complex.tcl} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{92}). That script sources \file{openofdm_tx.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:openofdm_tx:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/openofdm_tx_pre_def.v} with the board and one \texttt{\textasciigrave define OPENOFDM\_TX\_<DEF>} per argument after \texttt{openofdm\_tx} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). The standalone script appends the board name to the copied file, so that file defines the board twice. The packaged core includes \file{dot11_tx_tb.v} and the coefficient files, because they are in the source file set.
-
 \subsection{Sub-IP}
 \label{sec:otx-subip}
 
@@ -99,26 +43,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passe
 \subsection{Resource use and timing slack}
 \label{sec:otx-resources}
 
-\Cref{tab:otx-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
-  \caption{Resource use and timing slack in the routed board designs.}\label{tab:otx-resources}\\
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endhead
-  \texttt{zed\_fmcs2} & 3878 & 4223 & 0 & 8 & 12 & 0.055\,ns & 0.050\,ns \\*
-  \texttt{zcu102\_fmcs2} & 3503 & 3703 & 0 & 3 & 12 & 4.726\,ns & 0.013\,ns \\
-  \bottomrule
-\end{longtable}
-}
-
-On \texttt{zed\_fmcs2} the core has the worst setup slack of the whole design, 0.055\,ns, on a path from \sig{ofdm_cnt_FSM2} to the bit buffer \sigfmt{bits_ram}. Before the physical optimization that the strategy runs after routing, the routed design missed timing by up to 0.057\,ns on four endpoints: three on paths from \sig{ofdm_cnt_FSM2} to \sigfmt{bits_ram}, and one from \sig{preamble_addr} to the gain multiplier of \sigfmt{tx_intf}. In the utilization report of the core instance alone, \module{ifftmain} takes 1481 LUTs, all 12 DSPs, and 5 of the 8 RAMB18.
+\Cref{tab:com-resources} gives the resource use and timing slack. On \texttt{zed\_fmcs2} the core has the worst setup slack of the whole design, 0.055\,ns, on a path from \sig{ofdm_cnt_FSM2} to the bit buffer \sigfmt{bits_ram}. Before the physical optimization that the strategy runs after routing, the routed design missed timing by up to 0.057\,ns on four endpoints: three on paths from \sig{ofdm_cnt_FSM2} to \sigfmt{bits_ram}, and one from \sig{preamble_addr} to the gain multiplier of \sigfmt{tx_intf}. In the utilization report of the core instance alone, \module{ifftmain} takes 1481 LUTs, all 12 DSPs, and 5 of the 8 RAMB18.
 
 \subsection{Testbenches}
 \label{sec:otx-tb}
@@ -212,4 +137,4 @@ The simulation runs the unchanged sources at openwifi-hw \texttt{\HwCommitShort}
 \end{longtable}
 }
 
-\todo{Does the behavioral limit of 102 data symbols hold with the Vivado XPM FIFO, and which packets lose the last sample? The XPM model alone has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:txi-xpm-cycles}). The integrated test needs the top-level stimulus of \cref{sec:otx-tb} with \module[txi]{tx_iq_intf} in XSim and an IQ capture of a long MCS 7 packet with short GI on a board.}
+\todo{Does the behavioral limit of 102 data symbols hold with the Vivado XPM FIFO, and which packets lose the last sample? The XPM model alone has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:com-xpm-cycles}). The integrated test needs the top-level stimulus of \cref{sec:otx-tb} with \module[txi]{tx_iq_intf} in XSim and an IQ capture of a long MCS 7 packet with short GI on a board.}

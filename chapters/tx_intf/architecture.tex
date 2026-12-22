@@ -68,7 +68,7 @@ The transfer ends at the edge after a cycle in which the pointer equals the coun
 
 \stagefield{Fixed point} 64-bit words. 13- or 14-bit pointer and counts.
 
-\stagefield{Latency} A beat is in its FIFO at the next edge and readable 2 cycles later, the first-word latency of the FIFO (\cref{tab:txi-xpm-cycles}). The controller is in \state{IDLE} 2 cycles after the cycle of the last beat.
+\stagefield{Latency} A beat is in its FIFO at the next edge and readable 2 cycles later, the first-word latency of the FIFO (\cref{tab:com-xpm-cycles}). The controller is in \state{IDLE} 2 cycles after the cycle of the last beat.
 
 \stagefield{Throughput} One beat per cycle. A 1500-byte frame of 188 beats takes 188 cycles when AXI DMA does not pause.
 
@@ -82,7 +82,7 @@ The transfer ends at the edge after a cycle in which the pointer equals the coun
 
 \stagefield{Purpose} Keep the settings of each frame with its data, in the order of the DMA transfers.
 
-\stagefield{Algorithm} A falling state of the DMA receive controller sets, one cycle later, the write enable of the configuration FIFOs of queue \regf{8}{19:18} for one cycle (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{250}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{737}). Each queue has a 64-bit FIFO for \{\reg{4}, \reg{8}\} and a 32-bit FIFO for \reg{17}, written and read together (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{741}{1091}). Both have a write depth of 64 and hold 66 entries (\cref{tab:txi-xpm-cycles}). The values stored are those of the registers 3 cycles after the last beat. Only the empty flag and count of the 64-bit FIFO are used, for queue selection and \reg{26}.
+\stagefield{Algorithm} A falling state of the DMA receive controller sets, one cycle later, the write enable of the configuration FIFOs of queue \regf{8}{19:18} for one cycle (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{250}, \hwsrc{ip/tx_intf/src/tx_bit_intf.v}{737}). Each queue has a 64-bit FIFO for \{\reg{4}, \reg{8}\} and a 32-bit FIFO for \reg{17}, written and read together (\hwsrcr{ip/tx_intf/src/tx_bit_intf.v}{741}{1091}). Both have a write depth of 64 and hold 66 entries (\cref{tab:com-xpm-cycles}). The values stored are those of the registers 3 cycles after the last beat. Only the empty flag and count of the 64-bit FIFO are used, for queue selection and \reg{26}.
 
 \stagefield{Inputs} End of the DMA transfer, \reg{4}, \reg{8}, \reg{17}.
 
@@ -90,7 +90,7 @@ The transfer ends at the edge after a cycle in which the pointer equals the coun
 
 \stagefield{Fixed point} 96 bits per entry: \reg{8} in [31:0] and \reg{4} in [63:32] of the 64-bit entry, \reg{17} in the 32-bit entry.
 
-\stagefield{Latency} Write enable 3 cycles after the last beat. The entry is visible 3 cycles later: the write edge, then the first-word latency of 2 cycles (\cref{tab:txi-xpm-cycles}).
+\stagefield{Latency} Write enable 3 cycles after the last beat. The entry is visible 3 cycles later: the write edge, then the first-word latency of 2 cycles (\cref{tab:com-xpm-cycles}).
 
 \stagefield{Throughput} One entry per DMA transfer. A write to a full FIFO, the 67th frame, is lost while its DMA words stay in the queue FIFO (\cref{sec:txi-overflow}).
 
@@ -292,7 +292,7 @@ This path skips \state{CHECK_AGGR} and the header states, with three consequence
 
 \stagefield{Purpose} Scale the samples, buffer them for the DAC, and hold \module{openofdm_tx} back while the buffer is full.
 
-\stagefield{Algorithm} Each sample is multiplied by \regf{13}{9:0}, and bits [22:7] of each product enter the FIFO one cycle after the transfer, as \{Q, I\} (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}). The FIFO has a write depth of 512 and holds 514 samples (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{163}{205}, \cref{tab:txi-xpm-cycles}). \port{tx_hold} is high while the count exceeds \regf{12}{9:0}. The read pulse of stage 10 reads the FIFO, and an empty FIFO gives 0 (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{88}).
+\stagefield{Algorithm} Each sample is multiplied by \regf{13}{9:0}, and bits [22:7] of each product enter the FIFO one cycle after the transfer, as \{Q, I\} (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{110}{122}, \hwsrc{ip/tx_intf/src/tx_iq_intf.v}{95}). The FIFO has a write depth of 512 and holds 514 samples (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{163}{205}, \cref{tab:com-xpm-cycles}). \port{tx_hold} is high while the count exceeds \regf{12}{9:0}. The read pulse of stage 10 reads the FIFO, and an empty FIFO gives 0 (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{88}).
 
 In arbitrary-IQ mode, writes of \reg{1} fill the FIFO, and the reads start at a rising edge of \regf{7}{1} and stop when it is empty (\hwsrcr{ip/tx_intf/src/tx_iq_intf.v}{99}{108}).
 
@@ -372,7 +372,7 @@ In arbitrary-IQ mode, writes of \reg{1} fill the FIFO, and the reads start at a 
 
 \stagefield{Latency} Entry written 1 cycle after \port{tx_try_complete}. The interrupt follows its source in the same cycle.
 
-\stagefield{Throughput} One entry per frame. Each FIFO holds 66 entries (\cref{tab:txi-xpm-cycles}), and a 67th unread entry is lost.
+\stagefield{Throughput} One entry per frame. Each FIFO holds 66 entries (\cref{tab:com-xpm-cycles}), and a 67th unread entry is lost.
 
 \stagefield{Configuration} \reg{14}, \regf{0}{7}.
 

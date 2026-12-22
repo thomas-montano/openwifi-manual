@@ -27,81 +27,10 @@ Paths are relative to \file{ip/xpu} of openwifi-hw.
 \end{longtable}
 }
 
-\subsection{Generated files}
+\subsection{Project and generated files}
 \label{sec:xpu-generated}
 
-\file{xpu.tcl} writes these files into \file{src/} each time it runs. The repository does not track them, and no \file{.gitignore} in openwifi-hw covers \file{ip/xpu}, so git shows them as untracked files after a build.
-
-{\small
-\begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \toprule
-  File & How it is written \\
-  \midrule
-  \endhead
-  \file{xpu_pre_def.v} & Appended, not rewritten (\hwsrc{ip/xpu/xpu.tcl}{57}): one \texttt{\textasciigrave define XPU\_<ARG>} per argument 3 to 7, a blank line for each missing one, and \texttt{\textasciigrave define <board>} (\hwsrcr{ip/xpu/xpu.tcl}{58}{83}). \\
-  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/xpu/xpu.tcl}{98}{101}). \\
-  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/xpu/xpu.tcl}{102}). \\
-  \file{openwifi_hw_git_rev.v} & Rewritten with \vdef{OPENWIFI_HW_GIT_REV} (\hwsrcr{ip/xpu/xpu.tcl}{105}{110}). \\
-  \file{spi_command.v} & Rewritten with \vdef{SPI_HIGH} and \vdef{SPI_LOW}. \sigfmt{grounded_rf_port} = 0 selects the TX LO words (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}). \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
-
-\subsection{Standalone project}
-\label{sec:xpu-standalone}
-
-\begin{warnbox}
-\file{xpu.tcl} appends to \file{src/xpu_pre_def.v}, and \file{create_vivado_proj.sh} does not delete it. Every standalone run adds its macros to those of the runs before. Delete \file{src/xpu_pre_def.v} before each run, or a debug macro of an earlier run stays in effect.
-\end{warnbox}
-
-\leadin
-\file{xpu.tcl} uses paths relative to \file{ip/xpu} (\hwsrc{ip/xpu/xpu.tcl}{54}, \hwsrc{ip/xpu/xpu.tcl}{102}, \hwsrc{ip/xpu/xpu.tcl}{107}), so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx install directory:
-
-\begin{lstlisting}[style=shell]
-cd ip/xpu
-rm -f src/xpu_pre_def.v
-../create_vivado_proj.sh $XILINX_DIR xpu.tcl zcu102_fmcs2 100 ENABLE_DBG
-\end{lstlisting}
-
-The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\hwsrc{ip/create_vivado_proj.sh}{44}) and passes its arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{77}), so an empty argument shifts the ones after it. \file{xpu.tcl} takes the flow names from the running Vivado (\hwsrc{ip/xpu/xpu.tcl}{25}). It creates \file{xpu/xpu.xpr} with \module{xpu} as synthesis and simulation top (\hwsrc{ip/xpu/xpu.tcl}{286}, \hwsrc{ip/xpu/xpu.tcl}{328}) and does not run synthesis.
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \texttt{xpu}.}\label{tab:xpu-projargs}\\
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endhead
-  1 & \texttt{XILINX\_DIR} & Required. \\
-  2 & Tcl file & Required: \file{xpu.tcl}. \\
-  3 & Board name & \texttt{zed\_fmcs2} (\hwsrcr{ip/xpu/xpu.tcl}{41}{46}). Valid names in \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 (\hwsrcr{ip/xpu/xpu.tcl}{47}{52}). Changes every time base of the core, but not the decoding model of the response delay (\cref{sec:xpu-pitfalls}). \\*
-  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define XPU\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Packaging into an openwifi bitstream}
-\label{sec:xpu-package}
-
-\leadin
-The board flow packages \texttt{xpu} together with the other cores (\cref{sec:orx-package}). To build it with macros:
-
-\begin{lstlisting}[style=shell]
-cd boards/zed_fmcs2
-../create_ip_repo.sh $XILINX_DIR xpu ENABLE_DBG
-\end{lstlisting}
-
-\begin{enumerate}
-  \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/xpu_pre_def.v} with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define XPU\_<DEF>} per argument after \texttt{xpu} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}).
-  \item \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with \sigfmt{NUM_CLK_PER_US} = 100 and \file{spi_command.v} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{67}), and copies them, the git revision, and \file{ip_config/xpu_pre_def.v} into \file{ip/xpu/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{82}{88}).
-  \item \hwfile{boards/package_ip_complex.tcl} sources \file{xpu.tcl} with the board name as its only argument and packages the project as \texttt{user.org:user:xpu:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{xpu.tcl} rewrites \file{clock_speed.v} with its default of 100 and appends to the fresh copy of \file{xpu_pre_def.v}, so the board name is defined twice there.
-\end{enumerate}
+\Cref{sec:com-build} describes the project script, its arguments, and the packaging. \file{xpu.tcl} also writes two files into \file{src/} that only this core uses. \file{openwifi_hw_git_rev.v} holds \vdef{OPENWIFI_HW_GIT_REV} (\hwsrcr{ip/xpu/xpu.tcl}{105}{110}). \file{spi_command.v} holds \vdef{SPI_HIGH} and \vdef{SPI_LOW}, where \sigfmt{grounded_rf_port} = 0 selects the TX LO words (\hwsrcr{ip/xpu/xpu.tcl}{112}{124}).
 
 \subsection{Sub-IP}
 \label{sec:xpu-subip}
@@ -124,24 +53,7 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:xpu-resources}
 
-\Cref{tab:xpu-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. On \texttt{zed\_fmcs2} the worst setup path of the core is the path from \sig[orx]{pkt_rate} of \sigfmt{openofdm_rx} to \sig{nav_new} of \module{csma_ca}.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
-  \caption{Resource use and timing slack in the routed board designs.}\label{tab:xpu-resources}\\
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endhead
-  \texttt{zed\_fmcs2} & 3345 & 3198 & 0 & 3 & 4 & 0.256\,ns & 0.062\,ns \\*
-  \texttt{zcu102\_fmcs2} & 3239 & 3287 & 0 & 0 & 4 & 3.913\,ns & 0.014\,ns \\
-  \bottomrule
-\end{longtable}
-}
+\Cref{tab:com-resources} gives the resource use and timing slack. On \texttt{zed\_fmcs2} the worst setup path of the core is the path from \sig[orx]{pkt_rate} of \sigfmt{openofdm_rx} to \sig{nav_new} of \module{csma_ca}.
 
 \subsection{Testbenches}
 \label{sec:xpu-tb}

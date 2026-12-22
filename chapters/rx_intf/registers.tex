@@ -2,23 +2,11 @@
 \section{Register map}
 \label{sec:rxi-regs}
 
-Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{134}{135}, \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{321}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/rx_intf/src/rx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
-
-Writable registers reset to 0 on \port{s00_axi_aresetn} and read back what was written (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{293}{317}). Register 31 copies its input every cycle. Unimplemented slots read 0 and ignore writes (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{686}{720}). Byte strobes apply to every writable register.
+The register file is \hwfile{ip/rx_intf/src/rx_intf_s_axi.v}, with 32 slots and the behavior of \cref{sec:com-axi}. Its \texttt{sdrctl} category is \texttt{rx\_intf} (\cref{sec:com-linux}).
 
 \begin{warnbox}
 Three reset values prevent normal receive DMA. Start mode 0 bypasses the packet controller. In start mode 5, a maximum length of 0 rejects every valid header. A timeout of 0 ends each filter wait and transfer within about 1\,\textmu s. Without the openwifi driver, the settings in \cref{sec:rxi-init} must be in place before \regf{0}{4} releases the AXI master and FIFO.
 \end{warnbox}
-
-\leadin
-\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,rx\_intf} (\drvsrcr[driver/rx_intf/]{rx_intf.c}{163}{167}, \drvsrcr[driver/rx_intf/]{rx_intf.c}{403}{410}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{rx\_intf} (\drvsrcr[user_space/sdrctl_src/]{cmd.c}{57}{60}, \drvsrcr{sdrctl_intf.c}{290}{291}).
-
-\begin{lstlisting}[style=shell]
-# read register 12 (filter and TLAST timeout)
-./sdrctl dev sdr0 get reg rx_intf 12
-# select ADC left shift by 4 (register 11)
-./sdrctl dev sdr0 set reg rx_intf 11 4
-\end{lstlisting}
 
 \subsection{Register summary}
 
@@ -327,7 +315,7 @@ The rising edge restarts the counter, and the output pulses for one aclk cycle w
 \subsection{Register 31 (0x7C): partially driven read-only slot}
 \regdef{31}
 
-The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment for this slot (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{743}{774}). In \file{rx_intf.v}, only bit 31 is assigned, to 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{268}). Bits [30:0] have no driver in the top level. The whole register reads 0 in the routed board designs (\cref{sec:orx-regread}). It has no driver macro.
+The AXI slave captures \sig{SLV_REG31} every cycle and has no write assignment for this slot (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{743}{774}). In \file{rx_intf.v}, only bit 31 is assigned, to 0 (\hwsrc{ip/rx_intf/src/rx_intf.v}{268}). Bits [30:0] have no driver in the top level. The whole register reads 0 in the routed board designs (\cref{sec:com-regread}). It has no driver macro.
 
 % ------------------------------------------------------------------ init
 \subsection{Initialization sequence}
@@ -371,33 +359,4 @@ After \sigfmt{hw_init}, \file{sdr.c} holds the interrupt low and AXI master in r
 \subsection{Free slots and adding a register}
 \label{sec:rxi-addreg}
 
-Writable slots 14, 15, and 17 to 19 are free, and read-only slots 20 to 30 (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{34}{50}). Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. Slot 31 is an input-only example, not a free slot.
-
-The register file retains template code for many unused slots in comments or a block comment. \Cref{tab:rxi-addreg} lists the edit points for a writable register in slot 14, offset 0x38.
-
-{\small
-\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
-  \caption{Edit points for a writable register in slot 14.}\label{tab:rxi-addreg}\\
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endfirsthead
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endhead
-  \file{rx_intf_s_axi.v} & Output port, in the commented block & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{34} \\*
-  & Declaration & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{154} \\*
-  & Output assignment & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{202} \\*
-  & Reset value & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{311} \\*
-  & Write case, in the block comment & \hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{420}{433} \\*
-  & Hold in the default branch & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{561} \\*
-  & Read case & \hwsrc{ip/rx_intf/src/rx_intf_s_axi.v}{701} \\
-  \file{rx_intf.v} & Wire declaration & \hwsrc{ip/rx_intf/src/rx_intf.v}{149} \\*
-  & AXI-slave port connection & \hwsrc{ip/rx_intf/src/rx_intf.v}{379} \\*
-  & Field assignment and consumer, next to the relevant datapath & \hwsrcr{ip/rx_intf/src/rx_intf.v}{249}{266} \\
-  \file{driver/hw_def.h} & \sigfmt{RX_INTF_REG_<NAME>_ADDR (14*4)} and optional API accessors & \drvsrcr{hw_def.h}{138}{152} \\*
-  \file{driver/rx_intf/rx_intf.c} & Accessor, API assignment in \sigfmt{dev_probe}, and an initialization write if 0 is not the working value & \drvsrcr[driver/rx_intf/]{rx_intf.c}{367}{401} \\
-  \bottomrule
-\end{longtable}
-}
+Writable slots 14, 15, and 17 to 19 are free, and read-only slots 20 to 30 (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{34}{50}). Slot 31 is an input-only example, not a free slot. \Cref{tab:com-addreg} lists the edit points for writable slot 14 and read-only slot 30.

@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:otx-reset}
 
-The core has two clock ports. \port*{clk} clocks \module{dot11_tx}: the three state machines, every FIFO, the IFFT, and the output multiplexer. \port*{s00_axi_aclk} clocks the AXI4-Lite register file. The register fields enter \module{dot11_tx} directly (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{93}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{99}{100}). The board designs connect both ports to the same 100\,MHz net, so the core has no clock-domain crossing (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3649}{3650}).
+The core has two clock ports. \port*{clk} clocks \module{dot11_tx}: the three state machines, every FIFO, the IFFT, and the output multiplexer. \port*{s00_axi_aclk} clocks the AXI4-Lite register file. The register fields enter \module{dot11_tx} directly (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{93}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{99}{100}). The board designs put both ports on aclk (\cref{sec:com-clocks}), so the core has no clock-domain crossing.
 
 \begin{warnbox}
 Drive \port*{clk} and \port*{s00_axi_aclk} from the same clock. Registers 0, 1, and 2 drive the datapath reset and the scrambler seeds with no synchronizer.
@@ -35,7 +35,7 @@ Every reset is synchronous and acts at a rising edge of its clock. Inside \modul
 \subsection{Port tables}
 \label{sec:otx-ports}
 
-The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{16}{51}). Reset is the value while \sig{reset_int} or the AXI reset is active. ``Comb.'' marks a combinational output. A transfer is a cycle with \port{result_iq_valid} high and \port{result_iq_hold} low.
+The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{16}{51}). Reset is the value while \sig{reset_int} or the AXI reset is active. ``Comb.'' marks a combinational output. A transfer is a cycle with \port{result_iq_valid} high and \port{result_iq_hold} low. The AXI4-Lite ports are in \cref{tab:com-axi}.
 
 {\small
 \begin{longtable}{@{}L{0.20}L{0.06}L{0.09}L{0.08}L{0.08}L{0.49}@{}}
@@ -59,40 +59,6 @@ The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr
   \portdef{result_iq_valid} & out & 1 & clk & 0, comb. & 1 during the preambles. During the SIGNAL and data symbols, the output valid of the FIFO whose turn it is (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{828}). \\
   \portdef{result_i} & out & [15:0] & clk & 0, comb. & Signed I of the sample, from the preamble ROMs or the FIFOs (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{826}). \\
   \portdef{result_q} & out & [15:0] & clk & 0, comb. & Signed Q of the sample (\hwsrc{ip/openofdm_tx/src/dot11_tx.v}{827}). \\
-  \bottomrule
-\end{longtable}
-
-\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
-  \caption{AXI4-Lite slave ports.}\label{tab:otx-ports-axi}\\
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endhead
-  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register clock. Same net as \port{clk}. \\
-  \portdef{s00_axi_aresetn} & in & 1 & s00 & n/a & Synchronous active-low register reset. \\
-  \portdef{s00_axi_awaddr} & in & [6:0] & s00 & n/a & Write byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_awprot} & in & [2:0] & s00 & n/a & Ignored. \\
-  \portdef{s00_axi_awvalid} & in & 1 & s00 & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & s00 & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{213}{234}). \\
-  \portdef{s00_axi_wdata} & in & [31:0] & s00 & n/a & Write data. \\
-  \portdef{s00_axi_wstrb} & in & [3:0] & s00 & n/a & Byte enables, honored for registers 0 to 2. \\
-  \portdef{s00_axi_wvalid} & in & 1 & s00 & n/a & Write data valid. \\
-  \portdef{s00_axi_wready} & out & 1 & s00 & 0 & Same qualification and timing as AWREADY. \\
-  \portdef{s00_axi_bresp} & out & [1:0] & s00 & 0 & Always OKAY. \\
-  \portdef{s00_axi_bvalid} & out & 1 & s00 & 0 & Held until BREADY. \\
-  \portdef{s00_axi_bready} & in & 1 & s00 & n/a & Write response ready. \\
-  \portdef{s00_axi_araddr} & in & [6:0] & s00 & n/a & Read byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_arprot} & in & [2:0] & s00 & n/a & Ignored. \\
-  \portdef{s00_axi_arvalid} & in & 1 & s00 & n/a & Read address valid. \\
-  \portdef{s00_axi_arready} & out & 1 & s00 & 0 & One-cycle pulse after ARVALID. \\
-  \portdef{s00_axi_rdata} & out & [31:0] & s00 & 0 & Registered read data. Unimplemented slots read 0 (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{718}). \\
-  \portdef{s00_axi_rresp} & out & [1:0] & s00 & 0 & Always OKAY. \\*
-  \portdef{s00_axi_rvalid} & out & 1 & s00 & 0 & Held until RREADY. \\
-  \portdef{s00_axi_rready} & in & 1 & s00 & n/a & Read data ready. \\
   \bottomrule
 \end{longtable}
 }
@@ -122,7 +88,7 @@ The tables list every port of \hwfile{ip/openofdm_tx/src/openofdm_tx.v} (\hwsrcr
 \subsection{Macros}
 \label{sec:otx-macros}
 
-No macro changes the \sigfmt{openofdm_tx} RTL. Script arguments 3 to 7 and the board name become macros in \file{openofdm_tx_pre_def.v} that no RTL file tests (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). \file{openofdm_tx.v} and seven more RTL files include \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation.
+No macro changes the \sigfmt{openofdm_tx} RTL. The macro names and the board name of \cref{tab:com-projargs} go into \file{openofdm_tx_pre_def.v}, but no RTL file tests them (\hwsrcr{ip/openofdm_tx/openofdm_tx.tcl}{55}{81}). \file{openofdm_tx.v} and seven more RTL files include \file{openofdm_tx_pre_def.v}, so the file must exist, even empty, for any compilation.
 
 \subsection{Frame buffer words}
 \label{sec:otx-words}
@@ -182,7 +148,6 @@ From word 2 on, PSDU byte $k$ is in word $2 + \lfloor k/8 \rfloor$, bits $[8m+7{
   \item \textbf{Transfer:} A sample moves in each cycle with \port*{result_iq_valid} high and \port*{result_iq_hold} low. The output counters count only transfers (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{720}{731}). During the SIGNAL and data symbols \port*{result_iq_valid} can be low between samples while the IFFT catches up. The consumer must qualify every sample.
   \item \textbf{Frame buffer:} \port*{bram_addr} holds its value until the next change. The data of an address must be on \port*{bram_din} in the cycle after the address, as with the read latency of 1 of the \module{tx_intf} memory, and must stay there while the address holds (\hwsrc{ip/tx_intf/src/tx_bit_intf.v}{1126}). A read latency of 0 also works because the core keeps the top nibble of each word, while a latency of 2 corrupts the data symbols in simulation (\cref{tab:otx-simcheck}).
   \item \textbf{Strobes:} \port*{phy_tx_done} is a one-cycle pulse, also under hold. \port*{phy_tx_started} lasts one cycle while \port*{result_iq_hold} is low and stays high through cycles with the hold high (\cref{sec:otx-start,sec:otx-end}).
-  \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{openofdm_rx}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:orx-conventions}).
 \end{itemize}
 
 {\small

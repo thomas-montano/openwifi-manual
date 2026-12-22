@@ -56,7 +56,7 @@ The output is bit exact with IEEE Std 802.11 except for the pad bits and, when H
   Header & An unknown RATE code is sent as 6\,Mb/s and passes the HT test. MCS bits [6:3] are ignored. & \cref{sec:otx-stage-hdr} \\
   Standard & Pad bits and, for HT Length of 1024 bytes or more, HT-SIG2 differ from the standard. & \cref{sec:otx-limits} \\
   Length & More than 1019 legacy or 1015 HT data symbols give wrong guard intervals. With long GI, 1023 or 1019 data symbols or more never end. & \cref{sec:otx-limits} \\
-  Build & Delete \file{src/openofdm_tx_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:otx-standalone} \\*
+  Build & Delete \file{src/openofdm_tx_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:com-standalone} \\*
   Test & The shipped testbench finds its vectors only from the Vivado simulation directory and has no pass criterion. & \cref{sec:otx-tb} \\
   \bottomrule
 \end{longtable}
@@ -89,9 +89,7 @@ The output is bit exact with IEEE Std 802.11 except for the pad bits and, when H
   \module{tx_intf} & In: \port*{bram_din} from \port[txi]{data_to_acc}, \port*{phy_tx_start} from \port[txi]{phy_tx_start}, \port*{result_iq_hold} from \port[txi]{tx_hold}. Out: \port*{bram_addr} to \port[txi]{bram_addr}, \port*{result_i} to \port[txi]{rf_i_from_acc}, \port*{result_q} to \port[txi]{rf_q_from_acc}, \port*{result_iq_valid} to \port[txi]{rf_iq_valid_from_acc}, \port*{phy_tx_started} to \port[txi]{tx_start_from_acc}, \port*{phy_tx_done} to \port[txi]{tx_end_from_acc} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3516}{3541}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3774}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3813}, \hwsrc{boards/zed_fmcs2/src/system.bd}{3839}). \\
   \module{xpu} & Out: \port*{phy_tx_started} and \port*{phy_tx_done} to the ports of the same name. The \port*{phy_tx_start} net also reaches \port[xpu]{phy_tx_start}, and \port*{bram_addr} reaches \module{xpu} through \module{tx_intf} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3574}{3589}). \\
   \module{side_ch} & Out: \port*{result_i} and \port*{result_q} through \sigfmt{xlconcat_0} to \sigfmt{openofdm_tx_iq0}, with I in [15:0] and Q in [31:16]. \port*{result_iq_valid} to \sigfmt{openofdm_tx_iq_valid}. The start, started, and done nets also reach \module{side_ch} (\hwsrc{boards/zed_fmcs2/src/system.bd}{3894}). \\*
-  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M02_AXI}. \port*{clk} and \port*{s00_axi_aclk} are on the same 100\,MHz net, \port*{phy_tx_arestn} and \port*{s00_axi_aresetn} on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3649}{3650}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3718}{3719}). \\
+  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M02_AXI}. \port*{clk}, \port*{s00_axi_aclk}, \port*{phy_tx_arestn}, and \port*{s00_axi_aresetn} are on the nets of \cref{sec:com-clocks}. \\
   \bottomrule
 \end{longtable}
 }
-
-The base address is 0x83C10000 on every Zynq-7000 board and 0xA0030000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7798}{7801}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6613}{6616}). Only seven address bits enter the core, so its 128-byte register map repeats through that window (\cref{sec:otx-regs}).

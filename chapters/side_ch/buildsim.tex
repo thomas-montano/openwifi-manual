@@ -30,79 +30,14 @@ Paths are relative to \file{ip/side_ch} of openwifi-hw.
 \end{longtable}
 }
 
-\subsection{Generated files}
+\subsection{Project and generated files}
 \label{sec:sch-generated}
 
-\file{side_ch.tcl} writes these files into \file{src/} each time it runs. The repository does not track them.
-
-{\small
-\begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \toprule
-  File & How it is written \\
-  \midrule
-  \endhead
-  \file{side_ch_pre_def.v} & Opened in append mode (\hwsrc{ip/side_ch/side_ch.tcl}{42}). One \texttt{\textasciigrave define SIDE\_CH\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/side_ch/side_ch.tcl}{41}{69}). \file{side_ch.v}, \file{side_ch_control.v}, and the two counter files include it (\hwsrc{ip/side_ch/src/side_ch_control.v}{4}). \\
-  \file{fpga_scale.v} & Rewritten with \vdef{SIDE_CH_LESS_BRAM} when the board has \sigfmt{fpga_size_flag} 0, otherwise empty (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). Included by \file{side_ch.v} only (\hwsrc{ip/side_ch/src/side_ch.v}{3}). \\*
-  \file{has_side_ch_flag.v} & Rewritten with \vdef{HAS_SIDE_CH} on every run (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
-
-\subsection{Standalone project}
-\label{sec:sch-standalone}
-
 \begin{warnbox}
-\file{side_ch.tcl} appends to \file{src/side_ch_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete \file{src/side_ch_pre_def.v} before each run so that an old debug macro does not remain active.
+Setting \sigfmt{has_side_ch} to 0 in \file{ip_repo_gen.tcl} (\hwsrcr{boards/ip_repo_gen.tcl}{25}{43}) does not remove the core. \file{side_ch.tcl} overwrites the flag file with \vdef{HAS_SIDE_CH} before packaging, and no other core tests the flag. Removing the core needs a change of the block design.
 \end{warnbox}
 
-\leadin
-The script uses paths relative to \file{ip/side_ch}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
-
-\begin{lstlisting}[style=shell]
-cd ip/side_ch
-rm -f src/side_ch_pre_def.v
-../create_vivado_proj.sh $XILINX_DIR side_ch.tcl zcu102_fmcs2 100 ENABLE_DBG
-\end{lstlisting}
-
-\file{side_ch.tcl} derives flow names from the running Vivado release (\hwsrc{ip/side_ch/side_ch.tcl}{10}). It deletes and creates \file{side_ch/side_ch.xpr} with \module{side_ch} as synthesis and simulation top, enables \sigfmt{XPM_CDC} and \sigfmt{XPM_MEMORY}, adds no constraint and no simulation source, and does not run synthesis (\hwsrc{ip/side_ch/side_ch.tcl}{109}, \hwsrc{ip/side_ch/side_ch.tcl}{208}, \hwsrc{ip/side_ch/side_ch.tcl}{254}, \hwsrc{ip/side_ch/side_ch.tcl}{296}).
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{side_ch}.}\label{tab:sch-projargs}\\
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endhead
-  1 & \texttt{XILINX\_DIR} & Required. \\
-  2 & Tcl file & Required: \file{side_ch.tcl}. \\
-  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/side_ch/side_ch.tcl}{27}{31}). It sets the part and \vdef{SIDE_CH_LESS_BRAM} through \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Printed, not used by the core (\hwsrcr{ip/side_ch/side_ch.tcl}{33}{37}). \\*
-  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define SIDE\_CH\_NAME}, for example \texttt{ENABLE\_DBG}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Packaging into an openwifi bitstream}
-\label{sec:sch-package}
-
-\leadin
-The board flow packages \sigfmt{side_ch} with the other cores. To package it with a debug macro:
-
-\begin{lstlisting}[style=shell]
-cd boards/zed_fmcs2
-../create_ip_repo.sh $XILINX_DIR side_ch ENABLE_DBG
-\end{lstlisting}
-
-\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/side_ch_pre_def.v} with the board and one \texttt{\textasciigrave define SIDE\_CH\_<DEF>} per argument after \texttt{side\_ch} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{has_side_ch_flag.v} from its variable \sigfmt{has_side_ch}, which is 1, writes \file{fpga_scale.v}, and copies both with the pre-definition file into \file{ip/side_ch/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{25}{43}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{88}). \hwfile{boards/package_ip_complex.tcl} then sources \file{side_ch.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:side_ch:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \file{side_ch.tcl} rewrites \file{has_side_ch_flag.v} and \file{fpga_scale.v} and appends to the pre-definition file.
-
-\begin{warnbox}
-Setting \sigfmt{has_side_ch} to 0 in \file{ip_repo_gen.tcl} does not remove the core. \file{side_ch.tcl} overwrites the flag file with \vdef{HAS_SIDE_CH} before packaging, and no other core tests the flag. Removing the core needs a change of the block design.
-\end{warnbox}
+\Cref{sec:com-build} describes the project script, its arguments, and the packaging. \file{side_ch.tcl} also writes two files into \file{src/} that only this core uses. \file{has_side_ch_flag.v} always holds \vdef{HAS_SIDE_CH} (\hwsrcr{ip/side_ch/side_ch.tcl}{94}{96}). \file{fpga_scale.v} holds \vdef{SIDE_CH_LESS_BRAM} for a board with \sigfmt{fpga_size_flag} 0 and is otherwise empty (\hwsrcr{ip/side_ch/side_ch.tcl}{84}{90}). Only \file{side_ch.v} includes it (\hwsrc{ip/side_ch/src/side_ch.v}{3}). \file{side_ch.v}, \file{side_ch_control.v}, and the two counter files include \file{side_ch_pre_def.v} (\hwsrc{ip/side_ch/src/side_ch_control.v}{4}).
 
 \subsection{Sub-IP}
 \label{sec:sch-subip}
@@ -130,24 +65,7 @@ Setting \sigfmt{has_side_ch} to 0 in \file{ip_repo_gen.tcl} does not remove the 
 \subsection{Resource use and timing slack}
 \label{sec:sch-resources}
 
-\Cref{tab:sch-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. \texttt{zed\_fmcs2} builds the core with \vdef{SIDE_CH_LESS_BRAM} and \texttt{zcu102\_fmcs2} without it. The output FIFO and the history buffer take 7 RAMB36 and 1 RAMB18 each on \texttt{zed\_fmcs2} and 14 RAMB36 each on \texttt{zcu102\_fmcs2}. On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg[orx]{4} of \sigfmt{openofdm_rx} to the write enable of the CSI FIFO.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
-  \caption{Resource use and timing slack in the routed board designs.}\label{tab:sch-resources}\\
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endhead
-  \texttt{zed\_fmcs2} & 1163 & 1314 & 14 & 3 & 0 & 0.387\,ns & 0.057\,ns \\*
-  \texttt{zcu102\_fmcs2} & 1205 & 1315 & 28 & 3 & 0 & 3.920\,ns & 0.019\,ns \\
-  \bottomrule
-\end{longtable}
-}
+\Cref{tab:com-resources} gives the resource use and timing slack. \texttt{zed\_fmcs2} builds the core with \vdef{SIDE_CH_LESS_BRAM} and \texttt{zcu102\_fmcs2} without it. The output FIFO and the history buffer take 7 RAMB36 and 1 RAMB18 each on \texttt{zed\_fmcs2} and 14 RAMB36 each on \texttt{zcu102\_fmcs2}. On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg[orx]{4} of \sigfmt{openofdm_rx} to the write enable of the CSI FIFO.
 
 \subsection{Testbenches}
 \label{sec:sch-tb}
@@ -185,4 +103,4 @@ The inputs follow the port descriptions of \cref{tab:orx-ports-side}, \cref{tab:
 \end{longtable}
 }
 
-These results hold for the behavioral FIFO models. \todo{Does \sigfmt{side_ch} capture the same words when \module{openofdm_rx}, \module{xpu}, and the Vivado XPM models replace the stimulus and the behavioral FIFOs? The stimulus orders \port{csi_valid} and the header strobes of HT frames and A-MPDUs from the port descriptions, and the isolated XPM FIFO has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:txi-xpm-cycles}). An XSim run of the receiver testbench (\cref{sec:orx-tb}) with \sigfmt{side_ch}, \module{xpu}, and the Vivado 2022.2 XPM models would confirm the strobe order and the FIFO timing in \cref{sec:sch-timing}.}
+These results hold for the behavioral FIFO models. \todo{Does \sigfmt{side_ch} capture the same words when \module{openofdm_rx}, \module{xpu}, and the Vivado XPM models replace the stimulus and the behavioral FIFOs? The stimulus orders \port{csi_valid} and the header strobes of HT frames and A-MPDUs from the port descriptions, and the isolated XPM FIFO has a first-word latency of 2 cycles and a count latency of 1 cycle (\cref{tab:com-xpm-cycles}). An XSim run of the receiver testbench (\cref{sec:orx-tb}) with \sigfmt{side_ch}, \module{xpu}, and the Vivado 2022.2 XPM models would confirm the strobe order and the FIFO timing in \cref{sec:sch-timing}.}

@@ -1,0 +1,368 @@
+% What all IP cores share. Pulled in by main.tex in front of the core chapters.
+\chapter{Common to all cores}
+\label{ch:common}
+
+The six cores share their register interface, their build flow, and several helper modules. This chapter describes the common parts once and the core chapters describe only what is specific to each core.
+
+\section{Cores and addresses}
+\label{sec:com-cores}
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{0.135}L{0.195}L{0.095}L{0.122}L{0.14}L{0.175}L{0.138}@{}}
+  \caption{Address, device tree node, and \texttt{sdrctl} category of each core.}\label{tab:com-cores}\\
+  \toprule
+  Core & Function & Slots used & Base, Zynq-7000 & Base, \texttt{zcu102\_fmcs2} & Compatible string & Category \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Core & Function & Slots used & Base, Zynq-7000 & Base, \texttt{zcu102\_fmcs2} & Compatible string & Category \\
+  \midrule
+  \endhead
+  \hyperref[ch:openofdm_rx]{\sigfmt{openofdm_rx}} & OFDM receiver & 13 of 32 & 0x83C30000 & 0xA0020000 & \texttt{sdr,openofdm\_rx} & \texttt{rx} \\
+  \hyperref[ch:xpu]{\sigfmt{xpu}} & Real-time MAC & 32 of 64 & 0x83C40000 & 0xA0070000 & \texttt{sdr,xpu} & \texttt{xpu}, \texttt{drv\_xpu} \\
+  \hyperref[ch:rx_intf]{\sigfmt{rx_intf}} & Receive interface & 16 of 32 & 0x83C20000 & 0xA0040000 & \texttt{sdr,rx\_intf} & \texttt{rx\_intf} \\
+  \hyperref[ch:openofdm_tx]{\sigfmt{openofdm_tx}} & OFDM transmitter & 4 of 32 & 0x83C10000 & 0xA0030000 & \texttt{sdr,openofdm\_tx} & \texttt{tx} \\
+  \hyperref[ch:tx_intf]{\sigfmt{tx_intf}} & Transmit interface & 23 of 32 & 0x83C00000 & 0xA0060000 & \texttt{sdr,tx\_intf} & \texttt{tx\_intf} \\*
+  \hyperref[ch:side_ch]{\sigfmt{side_ch}} & CSI and IQ capture & 23 of 32 & 0x83C50000 & 0xA0050000 & \texttt{sdr,side\_ch} & None \\
+  \bottomrule
+\end{longtable}
+}
+
+In the board designs, the core instances are \sigfmt{openwifi_ip/<core>_0}. Each core has a 64\,KB window, \sigfmt{SEG_<core>_0_reg0}, at the same address on all Zynq-7000 boards (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7793}{7821}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6608}{6636}). The core decodes only the low 7 address bits, or 8 bits in \module{xpu}, so its register map repeats through the window.
+
+\section{Clocks and resets}
+\label{sec:com-clocks}
+
+The board designs put the AXI clocks of all cores, and \port[otx]{clk} of \module{openofdm_tx}, on one 100\,MHz net from \sigfmt{clk_wiz_0/clk_out1} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3637}{3650}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{7342}{7350}). This manual calls it aclk. The AXI resets and \port[otx]{phy_tx_arestn} are on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3706}{3719}). They are synchronous and active low.
+
+Register fields drive the logic on these clocks without a synchronizer. All AXI clocks of a core, and \port[otx]{clk} of \module{openofdm_tx}, must therefore be the same clock.
+
+Three cores have one more clock: \port[xpu]{ps_clk} of \module{xpu} (\cref{sec:xpu-reset}), \port[rxi]{adc_clk} of \module{rx_intf} (\cref{sec:rxi-reset}), and \port[txi]{dac_clk} of \module{tx_intf} (\cref{sec:txi-reset}).
+
+The \file{system.bd} of every board except \texttt{zcu102\_fmcs2} sets the output of \sigfmt{clk_wiz_0} to 100\,MHz (\hwsrcr{boards/zed_fmcs2/src/system.bd}{4643}{4645}). That of \texttt{zcu102\_fmcs2} stores only the feedback multiplier, 30.000 for the 40\,MHz input (\hwsrcr{boards/zcu102_fmcs2/src/system.bd}{5586}{5600}). The board design that Vivado 2022.2 generates from it has the Clocking Wizard default of 100\,MHz, with an input divider of 1 and an output divider of 12, and the routed design times the clock at 10\,ns (\cref{sec:com-resources}).
+
+\section{AXI4-Lite register interface}
+\label{sec:com-axi}
+
+The register file of each core is \file{<core>_s_axi.v}, generated from the Xilinx AXI4-Lite slave template. \module{xpu} uses a newer version of the template than the other cores. Each core has the 21 ports of \cref{tab:com-axi}, all on \port{s00_axi_aclk}.
+
+{\small
+\begin{longtable}{@{}L{0.20}L{0.06}L{0.17}L{0.08}L{0.49}@{}}
+  \caption{AXI4-Lite ports of every core.}\label{tab:com-axi}\\
+  \toprule
+  Port & Dir & Width & Reset & Description \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Port & Dir & Width & Reset & Description \\
+  \midrule
+  \endhead
+  \sharedportdef{s00_axi_aclk} & in & 1 & n/a & Register clock, the aclk net in the board designs. \\
+  \sharedportdef{s00_axi_aresetn} & in & 1 & n/a & Synchronous reset, active low. Clears every writable register to 0. \\
+  \sharedportdef{s00_axi_awaddr} & in & [6:0], \sigfmt{xpu} [7:0] & n/a & Write byte address. Bits [6:2], or [7:2] in \module{xpu}, select the register. \\
+  \sharedportdef{s00_axi_awprot} & in & [2:0] & n/a & Ignored. \\
+  \sharedportdef{s00_axi_awvalid} & in & 1 & n/a & Write address valid. \\
+  \sharedportdef{s00_axi_awready} & out & 1 & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high. \module{xpu} also waits until the previous write response has been accepted. \\
+  \sharedportdef{s00_axi_wdata} & in & [31:0] & n/a & Write data. \\
+  \sharedportdef{s00_axi_wstrb} & in & [3:0] & n/a & Byte enables, honored for every writable register. \\
+  \sharedportdef{s00_axi_wvalid} & in & 1 & n/a & Write data valid. \\
+  \sharedportdef{s00_axi_wready} & out & 1 & 0 & Same timing as \port{s00_axi_awready}. \\
+  \sharedportdef{s00_axi_bresp} & out & [1:0] & 0 & Always OKAY. \\
+  \sharedportdef{s00_axi_bvalid} & out & 1 & 0 & Write response valid, held until \port{s00_axi_bready}. \\
+  \sharedportdef{s00_axi_bready} & in & 1 & n/a & Write response ready. \\
+  \sharedportdef{s00_axi_araddr} & in & [6:0], \sigfmt{xpu} [7:0] & n/a & Read byte address, decoded like \port{s00_axi_awaddr}. \\
+  \sharedportdef{s00_axi_arprot} & in & [2:0] & n/a & Ignored. \\
+  \sharedportdef{s00_axi_arvalid} & in & 1 & n/a & Read address valid. \\
+  \sharedportdef{s00_axi_arready} & out & 1 & 0 & One-cycle pulse after \port{s00_axi_arvalid}. \\
+  \sharedportdef{s00_axi_rdata} & out & [31:0] & 0 & Read data, registered. Unimplemented slots read 0. \\
+  \sharedportdef{s00_axi_rresp} & out & [1:0] & 0 & Always OKAY. \\
+  \sharedportdef{s00_axi_rvalid} & out & 1 & 0 & Read data valid, held until \port{s00_axi_rready}. \\*
+  \sharedportdef{s00_axi_rready} & in & 1 & n/a & Read data ready. \\
+  \bottomrule
+\end{longtable}
+}
+
+\leadin
+The slaves follow these rules, at the source lines of \cref{tab:com-axi-lines}:
+\begin{itemize}
+  \item \textbf{Address:} Register $n$ is at byte offset $4n$ and has 32 bits.
+  \item \textbf{Handshake:} The slave accepts a write only when address and data are both valid, which the AXI protocol allows. A master that waits for \port{s00_axi_awready} before it drives \port{s00_axi_wvalid} breaks the protocol and hangs here.
+  \item \textbf{Responses:} A master must take each response before it starts the next transfer of the same kind. A write accepted while \port{s00_axi_bvalid} is high takes effect but gets no response, and a read accepted while \port{s00_axi_rvalid} is high is lost. Only \module{xpu} holds a write back until the previous response is taken.
+  \item \textbf{Writable registers:} They reset to 0 and read back what was written.
+  \item \textbf{Read-only registers:} They copy their source once per cycle, so a read returns the value from one cycle earlier.
+  \item \textbf{Writes to other slots:} A write to a read-only or unimplemented slot stores nothing but still gets a response.
+  \item \textbf{Write pulse:} In four cores, a write to any slot also pulses \sigfmt{slv_reg_wren_signal}, named \sigfmt{slv_reg_wren_delay} in \module{tx_intf}, one cycle later. The pulse clears the watchdog event counters of \module{openofdm_rx} (\cref{reg:orx-30}), loads the time slice registers of \module{xpu} (\cref{reg:xpu-20}), writes an arbitrary IQ sample in \module{tx_intf} (\cref{reg:txi-1}), and starts transfers and clears counters in \module{side_ch} (\cref{reg:sch-2,reg:sch-26}).
+\end{itemize}
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{0.25}C{0.14}C{0.13}C{0.11}C{0.14}C{0.12}C{0.11}@{}}
+  \caption{Source lines of the register interface, in \sigfmt{<core>_s_axi.v} and in the driver module of each core.}\label{tab:com-axi-lines}\\
+  \toprule
+  Behavior & \sigfmt{openofdm_rx} & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Behavior & \sigfmt{openofdm_rx} & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endhead
+  Address bits that select a slot & \lnS{orx}{136}[137] & \lnS{xpu}{167}[168] & \lnS{rxi}{134}[135] & \lnS{otx}{133}[134] & \lnS{txi}{140}[141] & \lnS{sch}{136}[137] \\
+  Write address accepted & \lnS{orx}{215}[236] & \lnS{xpu}{307}[335] & \lnS{rxi}{213}[234] & \lnS{otx}{212}[233] & \lnS{txi}{219}[240] & \lnS{sch}{215}[236] \\
+  Write data accepted & \lnS{orx}{271} & \lnS{xpu}{370} & \lnS{rxi}{269} & \lnS{otx}{268} & \lnS{txi}{275} & \lnS{sch}{271} \\
+  Reset of the writable registers & \lnS{orx}{298}[321] & \lnS{xpu}{396}[447] & \lnS{rxi}{295}[317] & \lnS{otx}{294}[316] & \lnS{txi}{302}[325] & \lnS{sch}{298}[321] \\
+  Write to the selected slot, by byte & \lnS{orx}{326}[333] & \lnS{xpu}{452}[459] & \lnS{rxi}{321}[328] & \lnS{otx}{320}[327] & \lnS{txi}{330}[337] & \lnS{sch}{326}[333] \\
+  Write pulse, slot number for the core & \lnS{orx}{323}, \lnS{orx}{294} & \lnS{xpu}{449}, none & none & none & \lnS{txi}{327}, \lnS{txi}{298} & \lnS{sch}{323}, \lnS{sch}{294} \\
+  Write response, read response & \lnS{orx}{605}[609], \lnS{orx}{670}[674] & \lnS{xpu}{859}[863], \lnS{xpu}{924}[928] & \lnS{rxi}{600}[604], \lnS{rxi}{665}[669] & \lnS{otx}{599}[603], \lnS{otx}{664}[668] & \lnS{txi}{609}[613], \lnS{txi}{674}[678] & \lnS{sch}{605}[609], \lnS{sch}{670}[674] \\
+  Read address accepted, read data registered & \lnS{orx}{639}[642], \lnS{orx}{742} & \lnS{xpu}{893}[896], \lnS{xpu}{1028} & \lnS{rxi}{634}[637], \lnS{rxi}{737} & \lnS{otx}{633}[636], \lnS{otx}{736} & \lnS{txi}{643}[646], \lnS{txi}{747} & \lnS{sch}{639}[642], \lnS{sch}{742} \\
+  Read of the selected slot & \lnS{orx}{691} & \lnS{xpu}{945} & \lnS{rxi}{686} & \lnS{otx}{685} & \lnS{txi}{696} & \lnS{sch}{691} \\
+  Read of an unimplemented slot & \lnS{orx}{724} & \lnS{xpu}{1010} & \lnS{rxi}{719} & \lnS{otx}{718} & \lnS{txi}{729} & \lnS{sch}{724} \\
+  Copy of the read-only registers & \lnS{orx}{748}[780] & \lnS{xpu}{1036}[1074] & \lnS{rxi}{773} & \lnS{otx}{761} & \lnS{txi}{753}[785] & \lnS{sch}{748}[780] \\*
+  Driver: compatible string, register mapping & \lnD{orx}{66}, \lnD{orx}{159}[160] & \lnD{xpu}{269}, \lnD{xpu}{507}[508] & \lnD{rxi}{164}, \lnD{rxi}{404}[405] & \lnD{otx}{54}, \lnD{otx}{129}[130] & \lnD{txi}{223}, \lnD{txi}{440}[441] & \lnD{sch}{170}, \lnD{sch}{547}[548] \\
+  \bottomrule
+\end{longtable}
+}
+
+\paragraph{Register reads:}\phantomsection\label{sec:com-regread} In XSim, a testbench reads slots 0 to 31 through the AXI slave of each core in the routed functional netlists of \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. It reads each slot after reset and again in a separate run after writing 0xFFFFFFFF. All writable registers in this range return 0xFFFFFFFF after the write. \reg[orx]{31} returns 0x00330D6A for the receiver in both netlists (\cref{reg:orx-31}). The revision of \module{xpu} is in \reg[xpu]{63}, outside the test range. Undriven bits read as 0 and have no flip-flops in either board netlist.
+
+\Needspace{16\baselineskip}
+\paragraph{Access from Linux:}\phantomsection\label{sec:com-linux} The driver module \sigfmt{<core>.ko} maps the registers through the device tree node of \cref{tab:com-cores}. \texttt{sdrctl} reads and writes a register by index, in the category of the core (\drvsrcr[user_space/sdrctl_src/]{cmd.c}{57}{74}, \drvsrcr{sdrctl_intf.c}{290}{299}). It takes the index and the value in decimal (\drvsrc[user_space/sdrctl_src/]{cmd.c}{80}, \drvsrc[user_space/sdrctl_src/]{cmd.c}{87}) and prints the value in hex. \module{side_ch} has its own tool, \sigfmt{side_ch_ctl} (\cref{sec:sch-regs}).
+\begin{lstlisting}[style=shell]
+# read register 20 of openofdm_rx (state history)
+./sdrctl dev sdr0 get reg rx 20
+# write 0x00400064 to register 2 of openofdm_rx, as a decimal number
+./sdrctl dev sdr0 set reg rx 2 $((0x00400064))
+\end{lstlisting}
+
+\section{Adding a register}
+\label{sec:com-addreg}
+
+The register files keep the template code of all slots, with the unused slots in comments. A slot becomes active when the comments are moved off its code, with no new logic. The driver programs only the registers it knows, so a new field is safe only if its reset value of 0 keeps the current behavior. Each register map ends with the free slots of its core, writable or read-only as the template code prepares them.
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{0.25}C{0.14}C{0.13}C{0.11}C{0.14}C{0.12}C{0.11}@{}}
+  \caption{Lines to edit for a new register, for one free slot of each core.}\label{tab:com-addreg}\\
+  \toprule
+  Edit point & \sigfmt{openofdm_rx} & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Edit point & \sigfmt{openofdm_rx} & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endhead
+  \textbf{Writable register}, slot & 6 & 14 & 14 & 3 & 3 & 13 \\*
+  \sigfmt{<core>_s_axi.v}: output port & \lnS{orx}{28} & \lnS{xpu}{35} & \lnS{rxi}{34} & \lnS{otx}{22} & \lnS{txi}{29} & \lnS{sch}{35} \\
+  Declaration & \lnS{orx}{148} & \lnS{xpu}{187} & \lnS{rxi}{154} & \lnS{otx}{142} & \lnS{txi}{149} & \lnS{sch}{155} \\
+  Output assignment & \lnS{orx}{196} & \lnS{xpu}{268} & \lnS{rxi}{202} & \lnS{otx}{190} & \lnS{txi}{197} & \lnS{sch}{203} \\
+  Reset value & \lnS{orx}{307} & \lnS{xpu}{413} & \lnS{rxi}{311} & \lnS{otx}{299} & \lnS{txi}{308} & \lnS{sch}{314} \\
+  Write case & \lnS{orx}{369}[375] & \lnS{xpu}{551}[557] & \lnS{rxi}{420}[426] & \lnS{otx}{342}[348] & \lnS{txi}{352}[358] & \lnS{sch}{418}[424] \\
+  Hold in the default branch & \lnS{orx}{558} & \lnS{xpu}{804} & \lnS{rxi}{561} & \lnS{otx}{549} & \lnS{txi}{559} & \lnS{sch}{565} \\
+  Read case & \lnS{orx}{698} & \lnS{xpu}{960} & \lnS{rxi}{701} & \lnS{otx}{689} & \lnS{txi}{700} & \lnS{sch}{705} \\
+  \sigfmt{<core>.v}: wire & \lnT{orx}{100} & \lnT{xpu}{173} & \lnT{rxi}{149} & \lnT{otx}{59} & \lnT{txi}{169} & \lnT{sch}{171} \\
+  Port connection & \lnT{orx}{358} & \lnT{xpu}{813} & \lnT{rxi}{379} & \lnT{otx}{142} & \lnT{txi}{354} & \lnT{sch}{503} \\
+  Field, next to the others & \srcr{dot11.v}{10}{133} & \lnT{xpu}{323}[392] & \lnT{rxi}{249}[266] & \lnT{otx}{91}[110] & \lnT{txi}{247}[275] & \lnT{sch}{365}[386] \\
+  \sigfmt{hw_def.h}, or \sigfmt{side_ch.h}: offset \sigfmt{<CORE>_REG_<NAME>_ADDR} & \lnH{orx}{214}[221] & \lnH{xpu}{316}[350] & \lnH{rxi}{138}[152] & \lnH{otx}{285}[287] & \lnH{txi}{38}[60] & \lnH{sch}{15}[29] \\
+  Pointer in \sigfmt{struct <core>_driver_api} & \lnH{orx}{265}[280] & \lnH{xpu}{357}[462] & \lnH{rxi}{171}[209] & \lnH{otx}{294}[303] & \lnH{txi}{81}[133] & none \\
+  \sigfmt{<core>.c}: accessor function & \lnD{orx}{40}[64] & \lnD{xpu}{42}[266] & \lnD{rxi}{41}[161] & \lnD{otx}{41}[51] & \lnD{txi}{40}[220] & \lnD{sch}{61}[167] \\
+  Its assignment in \sigfmt{dev_probe} & \lnD{orx}{145}[156] & \lnD{xpu}{428}[504] & \lnD{rxi}{367}[401] & \lnD{otx}{119}[126] & \lnD{txi}{387}[437] & none \\*
+  Write in \sigfmt{hw_init}, in \sigfmt{dev_probe} for \sigfmt{side_ch}, if 0 is not the working value & \lnD{orx}{75}[122] & \lnD{xpu}{278}[404] & \lnD{rxi}{173}[344] & \lnD{otx}{63}[96] & \lnD{txi}{232}[364] & \lnD{sch}{569}[594] \\
+  \midrule
+  \textbf{Read-only register}, slot & 22 & 48 & 30 & 21 & 27 & 23 \\*
+  \sigfmt{<core>_s_axi.v}: input port & \lnS{orx}{44} & \lnS{xpu}{69} & \lnS{rxi}{50} & \lnS{otx}{40} & \lnS{txi}{53} & \lnS{sch}{45} \\
+  Declaration, read case & \lnS{orx}{164}, \lnS{orx}{714} & \lnS{xpu}{221}, \lnS{xpu}{994} & \lnS{rxi}{170}, \lnS{rxi}{717} & \lnS{otx}{160}, \lnS{otx}{707} & \lnS{txi}{173}, \lnS{txi}{724} & \lnS{sch}{165}, \lnS{sch}{715} \\
+  Reset, copy of the input & \lnS{orx}{754}, \lnS{orx}{769} & \lnS{xpu}{1038}, \lnS{xpu}{1057} & \lnS{rxi}{757}, \lnS{rxi}{772} & \lnS{otx}{747}, \lnS{otx}{762} & \lnS{txi}{764}, \lnS{txi}{779} & \lnS{sch}{755}, \lnS{sch}{770} \\*
+  \sigfmt{<core>.v}: wire, connection & \lnT{orx}{117}, \lnT{orx}{374} & \lnT{xpu}{208}, \lnT{xpu}{849} & \lnT{rxi}{165}, \lnT{rxi}{395} & \lnT{otx}{78}, \lnT{otx}{160} & \lnT{txi}{193}, \lnT{txi}{378} & \lnT{sch}{181}, \lnT{sch}{513} \\
+  \bottomrule
+\end{longtable}
+}
+
+The write case of a read-only slot stays commented out.
+
+\leadin[10]
+The new port and the connections of slot 6 of \module{openofdm_rx}, for a 1-bit input \sigfmt{my_enable} of \module[orx]{dot11}, are:
+\begin{lstlisting}[style=verilog]
+// openofdm_rx_s_axi.v
+output wire [C_S_AXI_DATA_WIDTH-1:0] SLV_REG6,
+// openofdm_rx.v
+wire [(C_S00_AXI_DATA_WIDTH-1):0] slv_reg6;
+  .SLV_REG6(slv_reg6),  // openofdm_rx_s_axi instance
+  .my_enable(slv_reg6[0]),  // dot11 instance
+\end{lstlisting}
+
+\section{Strobes, FIFOs, and helper modules}
+\label{sec:com-conventions}
+
+Every strobe is active high and lasts one aclk cycle unless the chapter of its core says otherwise. Data qualified by a strobe is valid in the same cycle as the strobe.
+
+Some helper modules exist as identical copies in several cores. Make a change to one copy in all of them.
+
+{\small
+\begin{longtable}{@{}L{0.22}L{0.28}L{0.50}@{}}
+  \caption{Helper modules with the same source file in several cores.}\label{tab:com-helpers}\\
+  \toprule
+  Module & Cores & Function \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Module & Cores & Function \\
+  \midrule
+  \endhead
+  \sigfmt{dpram} & \sigfmt{openofdm_rx}, \sigfmt{openofdm_tx}, \sigfmt{side_ch} & Inferred memory with a registered read port and no reset of its contents. \\
+  \sigfmt{edge_to_flip} & \sigfmt{xpu}, \sigfmt{rx_intf}, \sigfmt{tx_intf} & Toggles its output at each rising edge of its input. Drives the LED outputs. \\
+  \sigfmt{fifo_sample_delay} & \sigfmt{openofdm_rx}, \sigfmt{xpu} & Delays a sample stream. \\
+  \sigfmt{mv_avg} & \sigfmt{openofdm_rx}, \sigfmt{xpu} & Moving average of one value. \sigfmt{xpu} uses it only in a unit test. \\*
+  \sigfmt{mv_avg_dual_ch} & \sigfmt{openofdm_rx}, \sigfmt{xpu}, \sigfmt{rx_intf} & Moving averages of two values, such as I and Q. \\
+  \bottomrule
+\end{longtable}
+}
+
+\sigfmt{fifo_sample_delay} and both moving averages are built on \sigfmt{xpm_fifo_sync}. They detect a write from a rise of the write count (\hwsrcr{ip/rx_intf/src/mv_avg_dual_ch.v}{45}{46}), so they need idle cycles between strobes.
+
+\paragraph{FIFO cycles:}\phantomsection\label{sec:com-xpm-cycles} A cycle trace of the XPM simulation model of Vivado 2022.2 in XSim gives the same cycles for every \sigfmt{xpm_fifo_sync} configuration of \module{tx_intf} (\cref{tab:txi-xpm}), of \module{side_ch}, of the DMA FIFO of \module{rx_intf}, and of \module[xpu]{mv_avg_dual_ch}.
+
+A fill trace of the write depths 32, 64, 512, 4096, and 8192 shows that a FIFO of write depth $D$ holds $D + 2$ words: 66 for 64, 514 for 512, 4098 for 4096, and 8194 for 8192. The fill trace is the same when the testbench compiles \file{xpm_fifo.sv} of Vivado 2022.2, the macro source that the synthesis of the board designs reads.
+
+\leadin[12]
+In \cref{tab:com-xpm-cycles}, edge $e$ samples \sigfmt{wr_en}, \sigfmt{rd_en}, or \sigfmt{rst} high, and cycle $e$ starts at edge $e$:
+{\small
+\begin{longtable}{@{}L{0.62}L{0.38}@{}}
+  \caption{Cycles of \sigfmt{xpm_fifo_sync} in first-word fall-through mode.}\label{tab:com-xpm-cycles}\\
+  \toprule
+  Event & Cycle \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Event & Cycle \\
+  \midrule
+  \endhead
+  A word written into an empty FIFO is on \sigfmt{dout}, \sigfmt{empty} low, \sigfmt{rd_data_count} counts it. & $e + 2$, a first-word latency of 2 cycles. \\
+  \sigfmt{wr_data_count} counts a write, and both counts follow any write or read while the FIFO holds data. & $e + 1$, a count latency of 1 cycle. \\
+  The next word is on \sigfmt{dout} after a read. After a read of the last word, \sigfmt{empty} is high and \sigfmt{dout} keeps that word. & $e$. \\
+  A reset pulse of one cycle: \sigfmt{wr_rst_busy} and \sigfmt{rd_rst_busy} high. & $e$ to $e + 3$. \\
+  After that reset: \sigfmt{dout} 0, \sigfmt{empty} high, counts 0. A read while empty keeps \sigfmt{dout} at 0, also after the reset at power-on. & From $e + 1$. \\
+  The write of word $D + 2$ into a FIFO of write depth $D$: \sigfmt{full} high. Both counts reach $D + 2$ one cycle later. & $e$. \\*
+  A read from a full FIFO: \sigfmt{full} low. A write at the same edge is lost, as is every write at an edge with \sigfmt{full} high. & $e$, so the first write accepted is the one at $e + 1$. \\
+  \bottomrule
+\end{longtable}
+}
+
+\section{Build flow}
+\label{sec:com-build}
+
+\subsection{Standalone project of one core}
+\label{sec:com-standalone}
+
+\begin{warnbox}
+Each run of \file{<core>.tcl} appends its macros to \file{src/<core>_pre_def.v}, and the wrapper does not delete the file. Delete it before each run, or the macros and the board of earlier runs stay in effect.
+\end{warnbox}
+
+\leadin
+\hwfile{ip/create_vivado_proj.sh} creates the Vivado project of a core. The project scripts use relative paths, so the wrapper must be started in the folder of the core. \texttt{XILINX\_DIR} names the Xilinx installation directory:
+\begin{lstlisting}[style=shell]
+cd ip/rx_intf
+rm -f src/rx_intf_pre_def.v
+../create_vivado_proj.sh $XILINX_DIR rx_intf.tcl zcu102_fmcs2 100 ENABLE_DBG
+\end{lstlisting}
+
+The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\hwsrc{ip/create_vivado_proj.sh}{44}) and passes its arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{77}), so an empty argument disappears and shifts the ones after it. A macro therefore needs explicit values for arguments 3 and 4. The project is \file{<core>/<core>.xpr}. The project script adds no constraints and does not run synthesis. The repository does not track the files that the script writes into \file{src/}, so git shows them after a build. \sigfmt{openofdm_rx} has its own copy of the wrapper (\cref{sec:orx-standalone}).
+
+{\small
+\begin{longtable}{@{}L{0.10}L{0.20}L{0.70}@{}}
+  \caption{Arguments of \sigfmt{create_vivado_proj.sh}.}\label{tab:com-projargs}\\
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Position & Meaning & Default and notes \\
+  \midrule
+  \endhead
+  1, 2 & \texttt{XILINX\_DIR}, Tcl file & Required. The Tcl file is \file{<core>.tcl}. \\
+  3 & Board name & \texttt{zed\_fmcs2} if omitted. \hwfile{ip/parse_board_name.tcl} holds the valid names, those of \cref{tab:orx-boards} without \texttt{zcu102\_adrv9002}, and sets the part and \sigfmt{fpga_size_flag}. \\
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Sets every time base of \sigfmt{xpu}, the unit of the interrupt delay in \sigfmt{rx_intf}, and in \sigfmt{tx_intf} the 20\,\textmu s count of the CTS-to-self and the unit of the SIFS after it. The decoding correction of the response delay does not follow it (\cref{sec:xpu-timing-resp}). \sigfmt{openofdm_tx} and \sigfmt{side_ch} only print it. \\*
+  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define <CORE>\_NAME}. \texttt{ENABLE\_DBG} adds debug attributes in every core but \sigfmt{openofdm_tx}, which tests none of these macros. \texttt{DISCONNECT\_LED} removes the LED toggles of \sigfmt{xpu}, \sigfmt{rx_intf}, and \sigfmt{tx_intf}. \\
+  \bottomrule
+\end{longtable}
+}
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{0.37}C{0.12}C{0.12}C{0.15}C{0.12}C{0.12}@{}}
+  \caption{What the project scripts do, with the lines of \sigfmt{<core>.tcl}.}\label{tab:com-proj-lines}\\
+  \toprule
+  Action & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Action & \sigfmt{xpu} & \sigfmt{rx_intf} & \sigfmt{openofdm_tx} & \sigfmt{tx_intf} & \sigfmt{side_ch} \\
+  \midrule
+  \endhead
+  Takes the flow names from the running Vivado & \lnP{xpu}{25} & \lnP{rxi}{25} & \lnP{otx}{23} & \lnP{txi}{25} & \lnP{sch}{10} \\
+  Reads \file{ip/parse_board_name.tcl} & \lnP{xpu}{54} & \lnP{rxi}{54} & \lnP{otx}{52} & \lnP{txi}{54} & \lnP{sch}{39} \\
+  Sets the defaults of arguments 3 and 4 & \lnP{xpu}{42}[52] & \lnP{rxi}{42}[52] & \lnP{otx}{40}[50] & \lnP{txi}{42}[52] & \lnP{sch}{27}[37] \\
+  Appends to \file{src/<core>_pre_def.v}: one line per macro argument, blank if missing, and \texttt{\textasciigrave define <board>} & \lnP{xpu}{57}[84] & \lnP{rxi}{57}[84] & \lnP{otx}{55}[82] & \lnP{txi}{57}[84] & \lnP{sch}{42}[69] \\
+  Rewrites \file{src/clock_speed.v} with \sigfmt{NUM_CLK_PER_US} & \lnP{xpu}{99}[101] & \lnP{rxi}{99}[101] & none & \lnP{txi}{99}[104] & none \\
+  Copies \hwfile{ip/board_def.v} into \file{src/} & \lnP{xpu}{102} & \lnP{rxi}{102} & none & \lnP{txi}{105} & none \\
+  Deletes and creates the project & \lnP{xpu}{136}, \lnP{xpu}{195} & \lnP{rxi}{115}, \lnP{rxi}{174} & \lnP{otx}{106}, \lnP{otx}{165} & \lnP{txi}{118}, \lnP{txi}{177} & \lnP{sch}{109}, \lnP{sch}{168} \\
+  Enables \sigfmt{XPM_CDC} and \sigfmt{XPM_MEMORY} & \lnP{xpu}{235} & \lnP{rxi}{214} & none & \lnP{txi}{217} & \lnP{sch}{208} \\
+  Sets the core as synthesis top & \lnP{xpu}{286} & \lnP{rxi}{259} & \lnP{otx}{265} & \lnP{txi}{263} & \lnP{sch}{254} \\
+  Creates an empty constraint set & \lnP{xpu}{290}[302] & \lnP{rxi}{263}[275] & \lnP{otx}{269}[281] & \lnP{txi}{267}[279] & \lnP{sch}{258}[270] \\*
+  Sets the simulation top: the core, or \module[otx]{dot11_tx_tb} for \sigfmt{openofdm_tx} & \lnP{xpu}{328} & \lnP{rxi}{301} & \lnP{otx}{307} & \lnP{txi}{305} & \lnP{sch}{296} \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Packaging into an openwifi bitstream}
+\label{sec:com-package}
+
+\leadin
+The board flow packages all six cores and then builds the top level. Macros follow the name of their core:
+\begin{lstlisting}[style=shell]
+cd boards/zed_fmcs2
+../create_ip_repo.sh $XILINX_DIR                          # no macros
+../create_ip_repo.sh $XILINX_DIR openofdm_rx ENABLE_DBG   # debug attributes in openofdm_rx
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \hwfile{boards/create_ip_repo.sh} writes \file{ip_config/<core>_pre_def.v} for each core, with \texttt{\textasciigrave define <board>} and one \texttt{\textasciigrave define <CORE>\_<DEF>} per macro on its command line (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). It sources \texttt{\$XILINX\_DIR/Vitis/2022.2/settings64.sh} (\hwsrc{boards/create_ip_repo.sh}{32}) and starts Vivado with \hwfile{boards/ip_repo_gen.tcl}.
+  \item \file{ip_repo_gen.tcl} prepares the include files \file{board_def.v}, \file{clock_speed.v}, \file{fpga_scale.v}, \file{has_side_ch_flag.v}, \file{openwifi_hw_git_rev.v}, and \file{spi_command.v}, with \sigfmt{NUM_CLK_PER_US} fixed at 100 (\hwsrcr{boards/ip_repo_gen.tcl}{14}{67}). For every core except \sigfmt{openofdm_rx} it copies them and \file{<core>_pre_def.v} into \file{ip/<core>/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{81}{89}).
+  \item For each core, starting with \sigfmt{openofdm_rx}, \hwfile{boards/package_ip_complex.tcl} changes to the folder of the core, sources \file{<core>.tcl} with the board name as its only argument, and packages the project as \texttt{user.org:user:<core>:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{14}{24}). The script appends the board name to \file{<core>_pre_def.v} again, so that file defines the board twice.
+  \item Last, \file{ip_config/openofdm_rx_pre_def.v} is appended to the packaged receiver (\hwsrcr{boards/ip_repo_gen.tcl}{93}{95}), and \hwfile{boards/openwifi.tcl} builds the design (\hwsrc{boards/ip_repo_gen.tcl}{105}).
+\end{enumerate}
+
+\subsection{Resource use and timing slack}
+\label{sec:com-resources}
+
+\Cref{tab:com-resources} gives the resource use and timing slack of each core in two board designs, \texttt{zed\_fmcs2} for \texttt{zynq} and \texttt{zcu102\_fmcs2} for \texttt{zynquplus}. Both were built with Vivado 2022.2 from openwifi-hw \texttt{\HwCommitShort}, with \sigfmt{openofdm_rx} at \texttt{\OfdmCommitShort} and no macros on the command line of \file{create_ip_repo.sh}. \file{openwifi.tcl} applies the strategies of the board and runs implementation to the bitstream (\hwsrcr{boards/openwifi.tcl}{311}{318}). \texttt{zed\_fmcs2} uses \sigfmt{Flow_PerfOptimized_high} for synthesis and \sigfmt{Performance_ExploreWithRemap} for implementation (\hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{25}, \hwsrc{boards/zed_fmcs2/synth_impl_strategy.tcl}{97}). \texttt{zcu102\_fmcs2} uses the Vivado defaults (\hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{25}, \hwsrc{boards/zcu102_fmcs2/synth_impl_strategy.tcl}{96}).
+
+{\small
+\begin{longtable}{@{}L{0.16}L{0.16}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.10}L{0.10}@{}}
+  \caption{Resource use and timing slack in the routed board designs.}\label{tab:com-resources}\\
+  \toprule
+  Core & Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup & Hold \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Core & Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup & Hold \\
+  \midrule
+  \endhead
+  \sigfmt{openofdm_rx} & \texttt{zed\_fmcs2} & 19\,584 & 25\,274 & 10 & 10 & 119 & 0.256\,ns & 0.041\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 18\,167 & 24\,186 & 8 & 4 & 109 & 2.164\,ns & 0.011\,ns \\
+  \sigfmt{xpu} & \texttt{zed\_fmcs2} & 3345 & 3198 & 0 & 3 & 4 & 0.256\,ns & 0.062\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 3239 & 3287 & 0 & 0 & 4 & 3.913\,ns & 0.014\,ns \\
+  \sigfmt{rx_intf} & \texttt{zed\_fmcs2} & 1090 & 1416 & 16 & 0 & 0 & 0.419\,ns & 0.051\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 1075 & 1395 & 14 & 1 & 0 & 3.731\,ns & 0.017\,ns \\
+  \sigfmt{openofdm_tx} & \texttt{zed\_fmcs2} & 3878 & 4223 & 0 & 8 & 12 & 0.055\,ns & 0.050\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 3503 & 3703 & 0 & 3 & 12 & 4.726\,ns & 0.013\,ns \\
+  \sigfmt{tx_intf} & \texttt{zed\_fmcs2} & 2609 & 2504 & 34 & 13 & 9 & 0.156\,ns & 0.075\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 2905 & 3147 & 58 & 5 & 9 & 3.796\,ns & 0.010\,ns \\
+  \sigfmt{side_ch} & \texttt{zed\_fmcs2} & 1163 & 1314 & 14 & 3 & 0 & 0.387\,ns & 0.057\,ns \\*
+  & \texttt{zcu102\_fmcs2} & 1205 & 1315 & 28 & 3 & 0 & 3.920\,ns & 0.019\,ns \\
+  \bottomrule
+\end{longtable}
+}
+
+The counts are those of the core instance in the report of the routed design. The slack is the worst over all paths that start or end at a sequential cell of the core, so a path between two cores counts for both.
+
+The \texttt{zed\_fmcs2} figures include post-route physical optimization and describe the design that \texttt{write\_bitstream} uses. The whole design uses 45\,284 of the 53\,200 LUTs (85.12\,\%), 59\,314 FFs, 109.5 of the 140 block RAM tiles, and 164 of the 220 DSPs of the xc7z020clg484-1. It meets timing with 0.055\,ns of setup and 0.041\,ns of hold slack. The \texttt{zcu102\_fmcs2} design uses 16.02\,\% of the LUTs of the xczu9eg-ffvb1156-2-e and meets timing with 0.312\,ns of setup and 0.010\,ns of hold slack.

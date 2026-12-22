@@ -2,7 +2,7 @@
 \section{Timing}
 \label{sec:sch-timing}
 
-Cycle $n$ starts at rising edge $n$ of the 100\,MHz aclk. Registered outputs change at that edge. The output FIFO accepts a word at the end of each cycle with its valid flag high. The milestones and waveforms come from the simulation in \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. The behavioral FIFO makes a word visible immediately after the write edge. The XPM FIFO makes a first word visible 2 cycles later and changes its counts 1 cycle later (\cref{tab:txi-xpm-cycles}).
+Cycle $n$ starts at rising edge $n$ of the 100\,MHz aclk. Registered outputs change at that edge. The output FIFO accepts a word at the end of each cycle with its valid flag high. The milestones and waveforms come from the simulation in \cref{sec:sch-tb}, which runs the unchanged \sigfmt{side_ch} with behavioral models of the XPM FIFOs. The behavioral FIFO makes a word visible immediately after the write edge. The XPM FIFO makes a first word visible 2 cycles later and changes its counts 1 cycle later (\cref{tab:com-xpm-cycles}).
 
 \subsection{CSI capture}
 \label{sec:sch-csi-timing}
@@ -123,7 +123,7 @@ A cycle with TREADY low, or with the FIFO empty, delays every later beat by one 
 
 \paragraph{A-MPDU:} The first header strobe clears the HT estimate before the capture can read it. \module{openofdm_rx} asserts this strobe after the first MPDU delimiter, which follows the estimate in the first data symbol (\cref{tab:orx-hdr-variants}). The strobe pulses \sig{ht_rst}, empties the CSI FIFO, and restarts the wait for \port{csi_valid}. The next estimate arrives with the next packet.
 
-At the end of the count the capture still reads 56 CSI words and $52E$ equalizer words. All are zero in the behavioral simulation. The XPM model also holds \sigfmt{dout} at 0 on empty reads after reset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}).
+At the end of the count the capture still reads 56 CSI words and $52E$ equalizer words. All are zero in the behavioral simulation. The XPM model also holds \sigfmt{dout} at 0 on empty reads after reset (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:com-xpm-cycles}).
 
 \paragraph{Next packet during a capture:} The rising edge of \port{demod_is_ongoing} empties the CSI FIFO also while \state{CSI_INFO_TO_M_AXIS} or \state{EQ_INFO_TO_M_AXIS} reads it (\hwsrc{ip/side_ch/src/side_ch_control.v}{704}). The capture keeps its size. Its remaining words come from the emptied FIFO, and from the channel estimate of the new packet once that arrives, which the new packet then lacks.
 

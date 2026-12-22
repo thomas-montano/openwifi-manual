@@ -9,6 +9,8 @@
 %        chapters/<core>/quickref.tex  the two-page quick reference
 %   2. Add one \IPCore line below, in chapter order. Extend \owtopicpages
 %      and the lookup table in chapters/frontmatter/about.tex in that order.
+%   3. Add the core to the tables of chapters/common/chapter.tex, the chapter
+%      on what all cores share.
 % The quick reference of every core is placed right after the title page,
 % and every chapter is pulled in with \include.
 
@@ -47,6 +49,13 @@
 \IPCore{openofdm_tx}{otx}
 \IPCore{tx_intf}{txi}
 \IPCore{side_ch}{sch}
+
+% The chapter on what all cores share has the folder common and the prefix com.
+% It is not a core, so it has no quick reference and no line in \IPCores.
+\makeatletter
+\expandafter\gdef\csname owcp@common\endcsname{com}
+\expandafter\gdef\csname owname@com\endcsname{common}
+\makeatother
 
 % \SharedModule{<module>}{<cores>}: a helper module whose source file is the
 % same, byte for byte, in each core of the comma list <cores>. Each core
@@ -514,6 +523,19 @@
 \ExplSyntaxOff
 \newcommand*{\owsharednote}[2]{\textit{same file in} #1}
 \NewDocumentCommand{\sig}{O{\owcp}m}{\sigfmt{#2}\owix{#2}{}{\owcorename{#1}}{}{}}
+% \sharedportdef{name}: a port that every core has, in the port table of the
+% shared chapter. It is the link target and the bold index line of the port for
+% each core, so \port[core]{name} works as for any other port.
+\ExplSyntaxOn
+\NewDocumentCommand{\sharedportdef}{m}
+  {
+    \leavevmode
+    \hypertarget{port.com-#1}{}
+    \clist_map_inline:Nn \IPCores
+      { \hypertarget{port.\use:c{owcp@##1}-#1}{} \owix{#1}{}{##1}{}{|textbf} }
+    \sigfmt{#1}
+  }
+\ExplSyntaxOff
 \NewDocumentCommand{\portdef}{m}{\leavevmode\hypertarget{port.\owcp-#1}{\sigfmt{#1}}\owix{#1}{}{\owcore}{}{|textbf}}
 \NewDocumentCommand{\port}{sO{\owcp}m}{\hyperlink{port.#2-#3}{\sigfmt{#3}}\IfBooleanT{#1}{\owix{#3}{}{\owcorename{#2}}{}{}}}
 \NewDocumentCommand{\reg}{O{\owcp}m}{\hyperref[reg:#1-#2]{\sigfmt{slv_reg#2}}\owregindex{#1}{#2}{}}
@@ -599,6 +621,20 @@
 \NewDocumentCommand{\drvsrc}{O{driver/}mm}{\owcite{openwifi/#1#2}{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3}{\sigfmt{#2:#3}}{#3}}
 \NewDocumentCommand{\drvsrcr}{O{driver/}mmm}{\owcite{openwifi/#1#2}{\DrvRepoURL/blob/\DrvCommit/#1#2\#L#3-L#4}{\sigfmt{#2:#3-#4}}{#3-#4}}
 \NewDocumentCommand{\drvfile}{O{driver/}m}{\href{\DrvRepoURL/blob/\DrvCommit/#1#2}{\sigfmt{#2}}}
+% Line numbers without a file name, for tables that list the same place in the
+% file of every core. The first argument is the prefix of the core.
+%   \lnS  register file <core>_s_axi.v     \lnT  top level <core>.v
+%   \lnP  project script <core>.tcl        \lnD  driver module <core>.c
+%   \lnH  hw_def.h, or side_ch.h for sch
+\newcommand*{\owlnorx}[1]{\OfdmRepoURL/blob/\OfdmCommit/verilog/openofdm_rx#1}
+\newcommand*{\owlnhw}[2]{\HwRepoURL/blob/\HwCommit/ip/\owcorename{#1}/#2}
+\newcommand*{\owlnif}[3]{\ifnum\pdfstrcmp{#1}{orx}=0 #2\else #3\fi}
+\newcommand*{\owln}[3]{\IfNoValueTF{#3}{\href{#1\#L#2}{\sigfmt{#2}}}{\href{#1\#L#2-L#3}{\sigfmt{#2-#3}}}}
+\NewDocumentCommand{\lnS}{mmo}{\owln{\owlnif{#1}{\owlnorx{_s_axi.v}}{\owlnhw{#1}{src/\owcorename{#1}_s_axi.v}}}{#2}{#3}}
+\NewDocumentCommand{\lnT}{mmo}{\owln{\owlnif{#1}{\owlnorx{.v}}{\owlnhw{#1}{src/\owcorename{#1}.v}}}{#2}{#3}}
+\NewDocumentCommand{\lnP}{mmo}{\owln{\owlnhw{#1}{\owcorename{#1}.tcl}}{#2}{#3}}
+\NewDocumentCommand{\lnD}{mmo}{\owln{\DrvRepoURL/blob/\DrvCommit/driver/\owcorename{#1}/\owcorename{#1}.c}{#2}{#3}}
+\NewDocumentCommand{\lnH}{mmo}{\owln{\DrvRepoURL/blob/\DrvCommit/driver/\ifnum\pdfstrcmp{#1}{sch}=0 side_ch/side_ch.h\else hw_def.h\fi}{#2}{#3}}
 % \wiki[fragment]{page}{text} links to a heading on a wiki page.
 \NewDocumentCommand{\wiki}{omm}{\IfNoValueTF{#1}{\href{\WikiURL/#2/}{#3}}{\href{\WikiURL/#2/\##1}{#3}}}
 % \std{locator}: a citation of IEEE Std 802.11-2024 (\StdEdition). The locator
@@ -737,6 +773,9 @@
 
 \cleardoublepage
 \pagenumbering{arabic}
+
+\owsetcore{common}
+\include{chapters/common/chapter}
 
 \makeatletter
 \@for\ipcore:=\IPCores\do{\owsetcore{\ipcore}\global\owcorechaptertrue

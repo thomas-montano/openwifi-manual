@@ -55,7 +55,7 @@ The two paths run in parallel. Only the sample path contributes to the delay fro
   Interrupt & \port{rx_pkt_intr} pulses once after a reset and after each change of \reg{13}, without an S2MM edge. & \cref{tab:rxi-irqmodes} \\
   LED & \port{fcs_ok_led} toggles on rising \port{fcs_ok}, without qualification by \port{fcs_in_strobe}. & \cref{tab:rxi-ports-rx} \\
   Read back & Only bit 31 of \reg{31} is driven in \file{rx_intf.v}. & \cref{reg:rxi-31} \\
-  Build & Delete \file{src/rx_intf_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:rxi-standalone} \\*
+  Build & Delete \file{src/rx_intf_pre_def.v} before a standalone run. The script appends to it. & \cref{sec:com-standalone} \\*
   Test & The only unit test has no checker and does not exercise the packet or DMA paths. & \cref{sec:rxi-tb} \\
   \bottomrule
 \end{longtable}
@@ -91,12 +91,10 @@ The two paths run in parallel. Only the sample path contributes to the delay fro
   \module{tx_intf} & In: \port*{iq0_from_tx_intf}, \port*{iq1_from_tx_intf}, \port*{iq_valid_from_tx_intf} from \port[txi]{iq0_for_check}, \port[txi]{iq1_for_check}, \port[txi]{iq_valid_for_check}. \port*{tsf_runtime_val} and \port*{tsf_pulse_1M} share the \module{xpu} nets. \\
   \module{side_ch} & Out: \port*{sample0}, \port*{sample1}, \port*{sample_strobe}. The receiver header, FCS, phase offset, filter, transmit loopback, and \port*{tsf_runtime_val} nets also fan out to \module{side_ch}. AGC connections vary by board as below. \\
   AXI DMA & \sigfmt{m00_axis} to \sigfmt{axi_dma_1/S_AXIS_S2MM}. \port*{s2mm_intr} from \sigfmt{axi_dma_1/s2mm_introut}. \port*{rx_pkt_intr} to the external \sigfmt{rx_pkt_intr} port. \\
-  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M04_AXI}. \port*{s00_axi_aclk} and \port*{m00_axis_aclk} are on the same 100\,MHz clock net. \port*{s00_axi_aresetn} and \port*{m00_axis_aresetn} are both on \sigfmt{sys_rstgen1/peripheral_aresetn} (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3648}, \hwsrcr{boards/zed_fmcs2/src/system.bd}{3713}{3717}). \\
+  Processing system & \sigfmt{s00_axi} on \sigfmt{axi_interconnect_1/M04_AXI}. \port*{s00_axi_aclk}, \port*{m00_axis_aclk}, \port*{s00_axi_aresetn}, and \port*{m00_axis_aresetn} are on the nets of \cref{sec:com-clocks}. \\
   Debug & \port*{trigger_out0} to \port*{trigger_out7} are open in every board design. \\
   LED & \port*{fcs_ok_led} drives \sigfmt{led2} on \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}. It is open on the other ten boards (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3596}{3599}). \\*
   AGC board variants & On \texttt{e310v2}, \texttt{neptunesdr}, \texttt{plutosky\_r2}, and \texttt{zc702\_fmcs2}, \port*{gpio_status_bb} also drives \sigfmt{side_ch_0/gpio_status} and \port*{gpio_status_bb_raw} is open. On the other eight boards, \port*{gpio_status_bb_raw} drives that side-channel input. \\
   \bottomrule
 \end{longtable}
 }
-
-The base address is 0x83C20000 on every Zynq-7000 board and 0xA0040000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\hwsrcr{boards/zed_fmcs2/src/system.bd}{7803}{7806}, \hwsrcr{boards/zcu102_fmcs2/src/system.bd}{6618}{6621}). Only seven address bits enter the core, so its 128-byte register map repeats through that window (\cref{sec:rxi-regs}).

@@ -2,25 +2,11 @@
 \section{Register map}
 \label{sec:txi-regs}
 
-Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{140}{141}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{298}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/tx_intf/src/tx_intf_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
-
-Writable registers reset to 0 on \port{s00_axi_aresetn} and store the bytes selected by the write strobes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{300}{325}). Registers 21 to 26 copy their inputs every cycle and ignore writes (\hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{753}{785}). A read of register 22, 23, 24, or 25 also pops a status FIFO (\cref{reg:txi-22}). Unimplemented slots 3, 18 to 20, and 27 to 31 ignore writes and read 0 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{729}).
+The register file is \hwfile{ip/tx_intf/src/tx_intf_s_axi.v}, with 32 slots and the behavior of \cref{sec:com-axi}. Its \texttt{sdrctl} category is \texttt{tx\_intf} (\cref{sec:com-linux}). A read of register 22, 23, 24, or 25 also pops a status FIFO (\cref{reg:txi-22}), so the driver does not see an entry that \texttt{sdrctl} reads.
 
 \begin{warnbox}
 Reset values give no transmission. \regf{2}{3} at 0 starts no queued frame, and \reg{13} at 0 sends zeros. \reg{15} at 0 allows no A-MPDU subframe (\cref{reg:txi-15}). A system without the openwifi driver needs the values of \cref{sec:txi-init}.
 \end{warnbox}
-
-\leadin
-\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,tx\_intf} (\drvsrc[driver/tx_intf/]{tx_intf.c}{223}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{tx\_intf} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{61}, \drvsrcr{sdrctl_intf.c}{292}{293}).
-
-\begin{lstlisting}[style=shell]
-# read the configuration FIFO counts of the four queues (register 26)
-./sdrctl dev sdr0 get reg tx_intf 26
-# set the baseband gain (register 13)
-./sdrctl dev sdr0 set reg tx_intf 13 250
-\end{lstlisting}
-
-A read of registers 22 to 25 with \texttt{sdrctl} pops a status entry that the driver then does not see.
 
 \subsection{Register summary}
 
@@ -104,7 +90,7 @@ Unlisted bits are stored and read back. They have no effect. \Cref{sec:txi-addre
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The FIFO holds 514 samples (\cref{tab:txi-xpm-cycles}). In the simulation the samples written through \reg{1} reach \port{dac_data} in the order written, one every 5 cycles, and a second batch after a new rising edge of \regf{7}{1} as well.
+The FIFO holds 514 samples (\cref{tab:com-xpm-cycles}). In the simulation the samples written through \reg{1} reach \port{dac_data} in the order written, one every 5 cycles, and a second batch after a new rising edge of \regf{7}{1} as well.
 
 \paragraph{Driver use:} Not written by the driver.
 
@@ -290,7 +276,7 @@ Bits [31:0] are stored per frame in the configuration entry of the queue. Bits [
   Bits & Drives & Reset & Description \\
   \midrule
   \endhead
-  {}[9:0] & \port{tx_hold} (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{85}) & 0 & \port{tx_hold} is 1 while the IQ FIFO holds more samples than this value. The FIFO holds 514 samples. The FIFO write follows a transfer by one cycle and the count follows the write, so the FIFO can pass the threshold by a few samples. The simulation peaks at 422 with 420, and at 423 with the count latency of 1 cycle that the XPM FIFO has (\cref{tab:txi-xpm-cycles}). \\
+  {}[9:0] & \port{tx_hold} (\hwsrc{ip/tx_intf/src/tx_iq_intf.v}{85}) & 0 & \port{tx_hold} is 1 while the IQ FIFO holds more samples than this value. The FIFO holds 514 samples. The FIFO write follows a transfer by one cycle and the count follows the write, so the FIFO can pass the threshold by a few samples. The simulation peaks at 422 with 420, and at 423 with the count latency of 1 cycle that the XPM FIFO has (\cref{tab:com-xpm-cycles}). \\
   \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
@@ -421,15 +407,15 @@ The register is stored per frame in the configuration FIFO of the queue, next to
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The simulation reads the undriven bits as high impedance, and the routed board designs read them as 0 (\cref{sec:orx-regread}). The mask of 0xFF that the driver applies to each count of \reg{26} (\drvsrc{sdr.c}{723}) therefore gives the count. With the behavioral FIFOs of the simulation, the counts of \reg{26} rise with each configuration write and stop at 64. The XPM FIFOs hold 66 entries, so their counts stop at 66 (\cref{tab:txi-xpm-cycles}).
+The simulation reads the undriven bits as high impedance, and the routed board designs read them as 0 (\cref{sec:com-regread}). The mask of 0xFF that the driver applies to each count of \reg{26} (\drvsrc{sdr.c}{723}) therefore gives the count. With the behavioral FIFOs of the simulation, the counts of \reg{26} rise with each configuration write and stop at 64. The XPM FIFOs hold 66 entries, so their counts stop at 66 (\cref{tab:com-xpm-cycles}).
 
-\paragraph{Driver use:} Read before each frame and in the interrupt handler. The driver stops the Linux queue of a frame when its bit of \reg{21} is 1 or when 6 or fewer of the 64 entries of its configuration FIFO are free. It wakes the queue when the bit is 0 and at least 6 entries are free (\drvsrcr{sdr.c}{1404}{1418}, \drvsrcr{sdr.c}{716}{748}, \drvsrcr{sdr.h}{131}{135}). The driver counts 64 entries, while the FIFO holds 66 (\cref{tab:txi-xpm-cycles}).
+\paragraph{Driver use:} Read before each frame and in the interrupt handler. The driver stops the Linux queue of a frame when its bit of \reg{21} is 1 or when 6 or fewer of the 64 entries of its configuration FIFO are free. It wakes the queue when the bit is 0 and at least 6 entries are free (\drvsrcr{sdr.c}{1404}{1418}, \drvsrcr{sdr.c}{716}{748}, \drvsrcr{sdr.h}{131}{135}). The driver counts 64 entries, while the FIFO holds 66 (\cref{tab:com-xpm-cycles}).
 
 % ------------------------------------------------------------------ reg 22-25
 \subsection{Registers 22 to 25 (0x58 to 0x64): transmit status}
 \regdef{22}\regdef{23}\regdef{24}\regdef{25}
 
-Each status register reads a separate FIFO with a write depth of 64 and a capacity of 66 entries (\cref{tab:txi-xpm-cycles}). One cycle after \port{tx_try_complete}, all four FIFOs receive one entry. A read pops only the selected FIFO (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{94}{267}).
+Each status register reads a separate FIFO with a write depth of 64 and a capacity of 66 entries (\cref{tab:com-xpm-cycles}). One cycle after \port{tx_try_complete}, all four FIFOs receive one entry. A read pops only the selected FIFO (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{94}{267}).
 
 The AXI slave clears \reg{22} to 0 on reset, then samples the status output on every clock edge (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{759}, \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{774}). The status logic clears \sig{empty_reg1} to 0 on reset, then samples \sig{empty1} (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{75}{92}). Once the empty flags propagate, an empty FIFO reads 0xFFFFFFFF in \reg{22} and 0 in the other three registers (\hwsrcr{ip/tx_intf/src/tx_status_fifo.v}{60}{63}, \cref{sec:txi-tb}).
 
@@ -505,33 +491,6 @@ Read registers 22, 23, 24, and 25 once each for every entry. Skipping a register
 \subsection{Free slots and adding a register}
 \label{sec:txi-addreg}
 
-Writable slots 3, 18, and 19 are free, and read-only slots 20 and 27 to 31 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{29}, \hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{44}{57}). Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior. A setting that belongs to one frame must go into the configuration FIFOs with registers 4, 8, and 17, or it changes the frames already queued.
+Writable slots 3, 18, and 19 are free, and read-only slots 20 and 27 to 31 (\hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{29}, \hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{44}{57}). A setting that belongs to one frame must go into the configuration FIFOs with registers 4, 8, and 17, or it changes the frames already queued.
 
-The register file keeps the template code of the free slots in comments. \Cref{tab:txi-addreg} lists the edit points for a writable register in slot 3, offset 0x0C.
-
-{\small
-\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
-  \caption{Edit points for a writable register in slot 3.}\label{tab:txi-addreg}\\
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endfirsthead
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endhead
-  \file{tx_intf_s_axi.v} & Output port, in a comment & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{29} \\*
-  & Declaration & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{149} \\*
-  & Output assignment & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{197} \\*
-  & Reset value & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{308} \\*
-  & Write case, in a comment & \hwsrcr{ip/tx_intf/src/tx_intf_s_axi.v}{352}{358} \\*
-  & Hold in the default branch & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{559} \\*
-  & Read case & \hwsrc{ip/tx_intf/src/tx_intf_s_axi.v}{700} \\
-  \file{tx_intf.v} & Wire declaration & \hwsrc{ip/tx_intf/src/tx_intf.v}{169} \\*
-  & AXI-slave port connection & \hwsrc{ip/tx_intf/src/tx_intf.v}{354} \\*
-  & Field assignment and consumer, next to the other fields & \hwsrcr{ip/tx_intf/src/tx_intf.v}{247}{275} \\
-  \file{driver/hw_def.h} & \sigfmt{TX_INTF_REG_<NAME>_ADDR (3*4)} and the API accessors & \drvsrcr{hw_def.h}{38}{60}, \drvsrcr{hw_def.h}{81}{133} \\*
-  \file{driver/tx_intf/tx_intf.c} & Accessors, API assignment in \sigfmt{dev_probe}, and an initialization write if 0 is not the working value & \drvsrcr[driver/tx_intf/]{tx_intf.c}{40}{220}, \drvsrcr[driver/tx_intf/]{tx_intf.c}{387}{437} \\
-  \bottomrule
-\end{longtable}
-}
+\Cref{tab:com-addreg} lists the edit points for writable slot 3 and read-only slot 27.

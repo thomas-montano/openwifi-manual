@@ -103,7 +103,7 @@ Each subsequent pulse adds $N_\mathrm{DBPS}$ for \port{pkt_rate} (\hwsrcr{ip/sid
 
 \stagefield{Purpose} Keep the channel estimate and the equalizer output of the current packet until the capture.
 
-\stagefield{Algorithm} The CSI FIFO stores 32-bit words. Its configured write depth is 512 words and its measured XPM capacity is 514 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:txi-xpm-cycles}). After a packet start or \sig{ht_rst}, the FIFO is empty and takes \port{csi} in every cycle with \port{csi_valid} high. The first falling edge of \port{csi_valid} switches it to \port{equalizer} with \port{equalizer_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}). From \sig{last_ofdm_symbol_flag} on, it writes 0 in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{310}{311}).
+\stagefield{Algorithm} The CSI FIFO stores 32-bit words. Its configured write depth is 512 words and its measured XPM capacity is 514 (\hwsrcr{ip/side_ch/src/side_ch_control.v}{665}{708}, \cref{tab:com-xpm-cycles}). After a packet start or \sig{ht_rst}, the FIFO is empty and takes \port{csi} in every cycle with \port{csi_valid} high. The first falling edge of \port{csi_valid} switches it to \port{equalizer} with \port{equalizer_valid} (\hwsrcr{ip/side_ch/src/side_ch_control.v}{474}{485}). From \sig{last_ofdm_symbol_flag} on, it writes 0 in every cycle (\hwsrcr{ip/side_ch/src/side_ch_control.v}{310}{311}).
 
 A legacy frame supplies the 64 bins of the L-LTF estimate and 48 words per symbol from the SIGNAL symbol on. After \sig{ht_rst}, an HT frame supplies the 64 bins of the HT-LTF estimate and 52 words per HT data symbol. After the 64 estimates, space remains for 9 complete legacy symbols or 8 complete HT symbols. Later words are lost while it is full, and the capture reads the zeros written after the last symbol in their place. In IQ mode the FIFO is held in reset.
 
@@ -113,7 +113,7 @@ A legacy frame supplies the 64 bins of the L-LTF estimate and 48 words per symbo
 
 \stagefield{Fixed point} 32-bit words as received.
 
-\stagefield{Latency} A word that finds the FIFO empty is readable 2 cycles after its write edge, the first-word latency of the FIFO (\cref{tab:txi-xpm-cycles}).
+\stagefield{Latency} A word that finds the FIFO empty is readable 2 cycles after its write edge, the first-word latency of the FIFO (\cref{tab:com-xpm-cycles}).
 
 \stagefield{Throughput} One word per cycle in and out.
 

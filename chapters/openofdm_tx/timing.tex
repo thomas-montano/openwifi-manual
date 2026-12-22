@@ -186,7 +186,7 @@ At \port*{phy_tx_done}, the \module{tx_intf} FIFO holds the samples that the cor
   \midrule
   \endhead
   Symbol rate & 400 cycles per symbol with long GI, 360 with short GI. & $N_\mathrm{CBPS} + 66$ cycles. & 22 cycles at worst with long GI. $-18$ at MCS 5 to 7 with short GI (\cref{tab:otx-symcycles}). \\
-  Short GI at MCS 5 to 7 & FIFO write depth 512, capacity 514 samples, hold threshold 420 (\cref{tab:txi-xpm-cycles}). & 3.6 samples per symbol more than the core delivers. & The behavioral model sustains 102 data symbols (3312, 2980, and 2649 bytes at MCS 7, 6, and 5). From 103 symbols on, the FIFO empties. Adding 3 cycles of first-word latency lowers the limit to 101 symbols. \\
+  Short GI at MCS 5 to 7 & FIFO write depth 512, capacity 514 samples, hold threshold 420 (\cref{tab:com-xpm-cycles}). & 3.6 samples per symbol more than the core delivers. & The behavioral model sustains 102 data symbols (3312, 2980, and 2649 bytes at MCS 7, 6, and 5). From 103 symbols on, the FIFO empties. Adding 3 cycles of first-word latency lowers the limit to 101 symbols. \\
   Start-up & 1600 cycles until the DAC needs the first L-SIG sample. & 421 to 1265 cycles. & 338 cycles at 54\,Mb/s (\cref{tab:otx-firstsig}). \\
   Frame buffer read & 1 cycle from address to data. & 1 cycle in \module{tx_intf} and \module{xpu}. & 0 or 1 work. 2 fails (\cref{sec:otx-conventions}). \\
   Start pulse & 6 cycles of \port{phy_tx_start} from \module{tx_intf}. & One cycle with \port{result_iq_hold} low. & A pulse inside the hold after the previous packet is missed (\cref{sec:otx-fail}). \\*

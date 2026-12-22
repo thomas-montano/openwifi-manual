@@ -6,6 +6,8 @@
 
 Each core has a two-page quick reference. The first page shows the connections and main ports. The second lists the registers, the values the Linux driver writes, and the source files. The register map in each chapter gives the reset values and the order of the writes.
 
+\Cref{ch:common} describes what all cores share: addresses, clocks, the AXI4-Lite ports, the lines to edit for a new register, the build flow, and the resource use.
+
 The \hyperref[sec:lookup]{tables on page~\pageref*{sec:lookup}} link to sections by core and packet event. The index lists signals, ports, states, and modules by name. Registers appear under ``registers'', sorted by core and number. Bold page numbers mark definitions. The \hyperref[app:glossary]{glossary} explains abbreviations.
 
 The title page lists the source commits. The receiver revision differs from the one openwifi-hw records for its submodule (\cref{sec:orx-tree}). If a build script and the RTL disagree, the RTL defines the hardware behavior.
@@ -60,7 +62,7 @@ Each page number links to the corresponding section. The register map includes r
   Output dependencies & \owtopicpages{impact} \\
   Register map & \owtopicpages{regs} \\
   Driver initialization & \owtopicpages{init} \\
-  Free slots and edit points & \owtopicpages{addreg} \\
+  Free register slots & \owtopicpages{addreg} \\
   Number formats & \owtopicpages{formats} \\
   Processing stages & \pageref{sec:orx-stage-power} & \pageref{sec:xpu-stage-rssi} & \pageref{sec:rxi-stage-adc} & \pageref{sec:otx-stage-hdr} & \pageref{sec:txi-stage-dma} & \pageref{sec:sch-stage-track} \\
   Stage constraints & \pageref{sec:orx-addstage} & \pageref{sec:xpu-constraints} & \pageref{sec:rxi-constraints} & \pageref{sec:otx-constraints} & \pageref{sec:txi-constraints} & \pageref{sec:sch-constraints} \\

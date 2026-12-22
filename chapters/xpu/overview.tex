@@ -57,7 +57,7 @@ The core monitors the outputs of \module{openofdm_rx}, IQ samples and AGC gain f
   Block ACK & The TID is in the fragment number bits of word 4. & \cref{tab:xpu-respwords} \\
   Block ACK & \reg{12} is not written by the driver, so the 128-entry history is never cleared. & \cref{reg:xpu-12} \\
   Block ACK & With \regf{12}{31} at 1, frames with another TID get no Block ACK. An MPDU of an A-MPDU gets an ACK at its own FCS strobe, which can come before the A-MPDU ends. A BAR gets a 32-byte frame with the ACK subtype. & \cref{tab:xpu-resp-types} \\
-  Build & Delete \file{src/xpu_pre_def.v} before a standalone run. & \cref{sec:xpu-standalone} \\*
+  Build & Delete \file{src/xpu_pre_def.v} before a standalone run. & \cref{sec:com-standalone} \\*
   Integration & \file{ip/openwifi_ip.tcl} does not match \file{xpu.v}. Use the board \file{system.bd}. & \cref{sec:xpu-chain} \\
   \bottomrule
 \end{longtable}
@@ -96,11 +96,9 @@ The core monitors the outputs of \module{openofdm_rx}, IQ samples and AGC gain f
   \module{tx_intf} & In: \port*{phy_tx_start}, \port*{bram_addr} (\port[txi]{bram_addr_to_xpu}), \port*{cts_toself_bb_is_ongoing}, \port*{cts_toself_rf_is_ongoing}, \port*{douta}, \port*{high_trigger}, \port*{quit_retrans}, \port*{reset_backoff}, \port*{tx_iq_fifo_empty}, \port*{tx_pkt_need_ack}, \port*{tx_pkt_retrans_limit}, \port*{tx_queue_idx} (\port[txi]{tx_queue_idx_to_xpu}), \port*{tx_ht_aggr} (\port[txi]{use_ht_aggr}). Out: \port*{ack_tx_flag}, \port*{addra}, \port*{wea}, \port*{dina} (to the \sigfmt{*_from_xpu} ports), \port*{backoff_done}, \port*{band}, \port*{channel}, \port*{cw}, \port*{mac_addr}, \port*{num_slot_random}, \port*{retrans_in_progress}, \port*{slice_en}, \port*{start_retrans}, \port*{start_tx_ack}, \port*{tsf_pulse_1M}, \port*{tsf_runtime_val}, \port*{tx_bb_is_ongoing}, \port*{tx_control_state_idle}, \port*{tx_status}, \port*{tx_try_complete}. \\
   \module{openofdm_tx} & In: \port*{phy_tx_started}, \port*{phy_tx_done}. \\
   \module{side_ch} & Out: \port*{FC_DI}, \port*{FC_DI_valid}, \port*{addr1} to \port*{addr3} with their valid flags, \port*{pkt_for_me}, \port*{ch_idle_final}, \port*{block_rx_dma_to_ps}, \port*{block_rx_dma_to_ps_valid}, \port*{retrans_in_progress}, \port*{rssi_half_db}, \port*{tsf_runtime_val}, \port*{tx_bb_is_ongoing}, \port*{tx_rf_is_ongoing}, \port*{tx_control_state}. \\
-  Processing system & \port*{ps_clk} is \sigfmt{FCLK_CLK0} of \sigfmt{sys_ps7} (\texttt{zed\_fmcs2}) or \sigfmt{pl_clk0} of \sigfmt{sys_ps8} (\texttt{zcu102\_fmcs2}). \port*{spi0_sclk}, \port*{spi0_mosi}, and \port*{spi0_csn} come from SPI 0 of the processing system. \sigfmt{s00_axi} is on \sigfmt{axi_interconnect_1/M06_AXI}. \\
+  Processing system & \port*{ps_clk} is \sigfmt{FCLK_CLK0} of \sigfmt{sys_ps7} (\texttt{zed\_fmcs2}) or \sigfmt{pl_clk0} of \sigfmt{sys_ps8} (\texttt{zcu102\_fmcs2}). \port*{spi0_sclk}, \port*{spi0_mosi}, and \port*{spi0_csn} come from SPI 0 of the processing system. \sigfmt{s00_axi} is on \sigfmt{axi_interconnect_1/M06_AXI}, and \port*{s00_axi_aclk} and \port*{s00_axi_aresetn} are on the nets of \cref{sec:com-clocks}. \\
   AD9361 SPI pins & \port*{spi_sclk}, \port*{spi_mosi}, and \port*{spi_csn}, through the \sigfmt{openwifi_ip} ports \sigfmt{spi0_clk_o}, \sigfmt{spi0_sdo_o}, and \sigfmt{spi0_csn_0_o}. \\*
   LEDs & \texttt{zed\_fmcs2} and \texttt{zcu102\_fmcs2}: \port*{demod_is_ongoing_led} to \sigfmt{led3}. \texttt{adrv9361z7035}: \port*{cycle_start0_led}, \port*{phy_tx_started_led}, and \port*{sig_valid_led} to \sigfmt{led0} to \sigfmt{led2}. Other boards leave all four open. \\
   \bottomrule
 \end{longtable}
 }
-
-\port{s00_axi_aclk} is on the same clock net as \port[orx]{s00_axi_aclk} (\cref{tab:orx-bdnets}), and \port{s00_axi_aresetn} on \sigfmt{sys_rstgen1/peripheral_aresetn}. The base address is 0x83C40000 on every Zynq-7000 board and 0xA0070000 on \texttt{zcu102\_fmcs2}, with a 64\,KB window (\sigfmt{SEG_xpu_0_reg0} in each \file{system.bd}).

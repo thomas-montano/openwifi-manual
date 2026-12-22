@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:rxi-reset}
 
-The core has three clock ports. \port*{s00_axi_aclk} clocks the AXI4-Lite slave and the source registers of the mute and antenna synchronizers. \port*{m00_axis_aclk}, called aclk in this chapter, clocks the ADC receiving registers, the source register of the gain synchronizer, AGC averaging, byte packing, DMA control, the AXI4-Stream master, and the interrupt logic. \port*{adc_clk} clocks the ADC input shift register, the decimation counter, and the write side of the AGC asynchronous FIFO. The board designs connect \port*{s00_axi_aclk} and \port*{m00_axis_aclk} to the same 100\,MHz net (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3644}{3648}). Their reset ports stay separate.
+The core has three clock ports. \port*{s00_axi_aclk} clocks the AXI4-Lite slave and the source registers of the mute and antenna synchronizers. \port*{m00_axis_aclk} clocks the ADC receiving registers, the source register of the gain synchronizer, AGC averaging, byte packing, DMA control, the AXI4-Stream master, and the interrupt logic. \port*{adc_clk} clocks the ADC input shift register, the decimation counter, and the write side of the AGC asynchronous FIFO. The board designs put \port*{s00_axi_aclk} and \port*{m00_axis_aclk} on aclk (\cref{sec:com-clocks}). Each has its own reset port.
 
 \begin{warnbox}
 Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The fields of registers 0, 2, 3, 5, 6, 7, 9, 11, 12, and 13 drive aclk logic directly, with no synchronizer (\hwsrcr{ip/rx_intf/src/rx_intf.v}{249}{266}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{331}{333}, \hwsrcr{ip/rx_intf/src/rx_intf.v}{403}{519}).
@@ -91,7 +91,7 @@ In the simulation of \cref{sec:rxi-cdcsim}, aclk takes each sample into \sig{adc
 \subsection{Port tables}
 \label{sec:rxi-ports}
 
-The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{27}{123}). Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output.
+The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_intf/src/rx_intf.v}{27}{123}). Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output. The AXI4-Lite ports are in \cref{tab:com-axi}.
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
@@ -179,40 +179,6 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
 \end{longtable}
 
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
-  \caption{AXI4-Lite slave ports.}\label{tab:rxi-ports-axi}\\
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endhead
-  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register and CDC-source clock. \\
-  \portdef{s00_axi_aresetn} & in & 1 & s00 & n/a & Synchronous active-low register reset. \\
-  \portdef{s00_axi_awaddr} & in & [6:0] & s00 & n/a & Write byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_awprot} & in & [2:0] & s00 & n/a & Ignored. \\
-  \portdef{s00_axi_awvalid} & in & 1 & s00 & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & s00 & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/rx_intf/src/rx_intf_s_axi.v}{213}{234}). \\
-  \portdef{s00_axi_wdata} & in & [31:0] & s00 & n/a & Write data. \\
-  \portdef{s00_axi_wstrb} & in & [3:0] & s00 & n/a & Byte enables, honored for every writable register. \\
-  \portdef{s00_axi_wvalid} & in & 1 & s00 & n/a & Write data valid. \\
-  \portdef{s00_axi_wready} & out & 1 & s00 & 0 & Same qualification and timing as AWREADY. \\
-  \portdef{s00_axi_bresp} & out & [1:0] & s00 & 0 & Always OKAY. \\
-  \portdef{s00_axi_bvalid} & out & 1 & s00 & 0 & Held until BREADY. \\
-  \portdef{s00_axi_bready} & in & 1 & s00 & n/a & Write response ready. \\
-  \portdef{s00_axi_araddr} & in & [6:0] & s00 & n/a & Read byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_arprot} & in & [2:0] & s00 & n/a & Ignored. \\
-  \portdef{s00_axi_arvalid} & in & 1 & s00 & n/a & Read address valid. \\
-  \portdef{s00_axi_arready} & out & 1 & s00 & 0 & One-cycle pulse after ARVALID. \\
-  \portdef{s00_axi_rdata} & out & [31:0] & s00 & 0 & Registered read data. Unimplemented slots read 0. \\
-  \portdef{s00_axi_rresp} & out & [1:0] & s00 & 0 & Always OKAY. \\*
-  \portdef{s00_axi_rvalid} & out & 1 & s00 & 0 & Held until RREADY. \\
-  \portdef{s00_axi_rready} & in & 1 & s00 & n/a & Read data ready. \\
-  \bottomrule
-\end{longtable}
-
-\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.08}L{0.44}@{}}
   \caption{AXI4-Stream master ports.}\label{tab:rxi-ports-axis}\\
   \toprule
   Port & Dir & Width & Clock & Reset & Description \\
@@ -289,11 +255,10 @@ The tables list every port of \hwfile{ip/rx_intf/src/rx_intf.v} (\hwsrcr{ip/rx_i
 \label{sec:rxi-conventions}
 
 \begin{itemize}
-  \item Receiver and \module{xpu} strobes are active high for one aclk cycle. The byte packer delays byte, strobe, and count by two cycles. \port[orx]{fcs_out_strobe} must remain exactly two cycles after the last byte so that it replaces the delayed final byte (\cref{tab:orx-impact}).
+  \item Strobes follow \cref{sec:com-conventions}. The byte packer delays byte, strobe, and count by two cycles. \port[orx]{fcs_out_strobe} must remain exactly two cycles after the last byte so that it replaces the delayed final byte (\cref{tab:orx-impact}).
   \item Every header strobe clears the byte packer, even an invalid one. A valid header must precede byte 0. L-SIG, HT-SIG, and delimiter bytes that precede that strobe are discarded by this reset (\hwsrc{ip/rx_intf/src/rx_intf.v}{425}).
   \item In normal internal mode the controller accepts only \sig{sig_valid} with \port*{ht_unsupport} low and $14 \le \port*{pkt_len} \le$ \regf{6}{31:16}. \module{xpu} applies its own length test and then decides whether the accepted packet reaches DMA (\hwsrc{ip/rx_intf/src/rx_intf_pl_to_m_axis.v}{192}).
   \item AXI4-Stream data advance only on TVALID and TREADY. TLAST depends combinationally on TREADY, so it is not stable while TVALID waits on the final beat. The write side of the DMA FIFO has no enable from FIFO full. TSTRB does not mark valid bytes in a partial final word.
-  \item The AXI4-Lite slave is the older Xilinx template also used by \module{openofdm_rx}. AWREADY and WREADY require address and data valid together, and read data are registered (\cref{sec:orx-conventions}).
 \end{itemize}
 
 {\small

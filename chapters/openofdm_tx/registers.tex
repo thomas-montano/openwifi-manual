@@ -2,24 +2,11 @@
 \section{Register map}
 \label{sec:otx-regs}
 
-Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{133}{134}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{320}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/openofdm_tx/src/openofdm_tx_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
-
-Registers 0 to 2 reset to 0 on \port{s00_axi_aresetn} and store the bytes selected by the write strobes (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{296}{298}, \hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{321}{341}). Register 20 copies its input every cycle. The other slots ignore writes and read 0 (\hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{341}{544}, \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{718}).
+The register file is \hwfile{ip/openofdm_tx/src/openofdm_tx_s_axi.v}, with 32 slots and the behavior of \cref{sec:com-axi}. Its \texttt{sdrctl} category is \texttt{tx} (\cref{sec:com-linux}).
 
 \begin{warnbox}
 Both scrambler seeds reset to 0. A zero data seed leaves the PSDU and FCS unscrambled because the XOR feedback stays at 0 (\hwsrcr{ip/openofdm_tx/src/dot11_tx.v}{144}{179}, \hwsrc{ip/openofdm_tx/src/dot11_tx.v}{312}). A zero pilot seed keeps the polarity sequence constant. The datapath loads the pilot seed on reset and the data seed at the last bit of the L-SIG, or of the HT-SIG for an HT packet (\cref{reg:otx-1,reg:otx-2}).
 \end{warnbox}
-
-\leadin
-\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,openofdm\_tx} (\drvsrc{hw_def.h}{283}, \drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{53}{56}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{tx} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{65}, \drvsrcr{sdrctl_intf.c}{296}{297}).
-
-\begin{lstlisting}[style=shell]
-# read register 2 (data scrambler seed)
-./sdrctl dev sdr0 get reg tx 2
-# pulse the datapath reset (register 0, bit 0)
-./sdrctl dev sdr0 set reg tx 0 1
-./sdrctl dev sdr0 set reg tx 0 0
-\end{lstlisting}
 
 \subsection{Register summary}
 
@@ -108,7 +95,7 @@ A write to \reg{1} takes effect at the next datapath reset. A single call to \si
 \subsection{Register 20 (0x50): undriven read-only slot}
 \regdef{20}
 
-The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this slot (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{761}). In \file{openofdm_tx.v}, \sig{slv_reg20} is declared and connected but has no driver (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{76}, \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{159}). The simulation reads high impedance. Synthesis of the board designs warns that \sig{slv_reg20} has no driver (Synth 8-3848), and the register reads 0 in the routed designs (\cref{sec:orx-regread}). It has no driver macro.
+The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this slot (\hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{761}). In \file{openofdm_tx.v}, \sig{slv_reg20} is declared and connected but has no driver (\hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{76}, \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{159}). The simulation reads high impedance. Synthesis of the board designs warns that \sig{slv_reg20} has no driver (Synth 8-3848), and the register reads 0 in the routed designs (\cref{sec:com-regread}). It has no driver macro.
 
 % ------------------------------------------------------------------ init
 \subsection{Initialization sequence}
@@ -141,35 +128,6 @@ The AXI slave copies \sig{SLV_REG20} every cycle and has no write case for this 
 \subsection{Free slots and adding a register}
 \label{sec:otx-addreg}
 
-Writable slots 3 to 19 are free, and read-only slots 21 to 31. Slot 20 is wired but has no source. Every writable register resets to 0, and the driver programs only registers it knows, so a new field is safe only if 0 preserves current behavior.
-
-The register file keeps the template code of all slots in block comments. \Cref{tab:otx-addreg} lists the edit points for a writable register in slot 3, offset 0x0C.
-
-{\small
-\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
-  \caption{Edit points for a writable register in slot 3.}\label{tab:otx-addreg}\\
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endfirsthead
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endhead
-  \file{openofdm_tx_s_axi.v} & Output port, in the block comment & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{22} \\*
-  & Declaration & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{142} \\*
-  & Output assignment & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{190} \\*
-  & Reset value & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{299} \\*
-  & Write case, in the block comment & \hwsrcr{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{342}{348} \\*
-  & Hold in the default branch & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{549} \\*
-  & Read case & \hwsrc{ip/openofdm_tx/src/openofdm_tx_s_axi.v}{689} \\
-  \file{openofdm_tx.v} & Wire declaration & \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{59} \\*
-  & AXI-slave port connection & \hwsrc{ip/openofdm_tx/src/openofdm_tx.v}{142} \\*
-  & Field use, at the \module{dot11_tx} instance & \hwsrcr{ip/openofdm_tx/src/openofdm_tx.v}{91}{110} \\
-  \file{driver/hw_def.h} & \sigfmt{OPENOFDM_TX_REG_<NAME>_ADDR (3*4)} and the API accessor & \drvsrcr{hw_def.h}{285}{302} \\*
-  \file{driver/openofdm_tx/openofdm_tx.c} & Accessor, API assignment in \sigfmt{dev_probe}, and an initialization write if 0 is not the working value & \drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{41}{51}, \drvsrcr[driver/openofdm_tx/]{openofdm_tx.c}{119}{126} \\
-  \bottomrule
-\end{longtable}
-}
+Writable slots 3 to 19 are free, and read-only slots 21 to 31. Slot 20 is wired but has no source. \Cref{tab:com-addreg} lists the edit points for writable slot 3 and read-only slot 21.
 
 A field that \module{dot11_tx} reads at a reset, like \reg{1}, needs a reset after the write. A field read during a packet changes the packet in flight, because the register file has no shadow copy.

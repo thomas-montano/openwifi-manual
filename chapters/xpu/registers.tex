@@ -2,9 +2,7 @@
 \section{Register map}
 \label{sec:xpu-regs}
 
-Register $n$ is at byte offset $4n$. Address bits [7:2] select one of 64 slots, each 32 bits wide (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{167}{168}). The core decodes only bits [7:0], so the 256-byte map repeats through the 64\,KB window. The register file is \hwfile{ip/xpu/src/xpu_s_axi.v}, generated from a newer version of the Xilinx AXI4-Lite slave template than the one in \module{openofdm_rx} (\cref{sec:xpu-conventions}).
-
-Writable registers reset to 0 on \port{s00_axi_aresetn} (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{394}{446}) and read back what was written. Read-only registers copy their source once per cycle, so a read returns the value from one cycle earlier (\hwsrcr{ip/xpu/src/xpu_s_axi.v}{1036}{1074}). Unimplemented slots read 0 and ignore writes (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1010}). Every write to any slot also pulses \sig{slv_reg_wren_signal} (\cref{sec:xpu-conventions}).
+The register file is \hwfile{ip/xpu/src/xpu_s_axi.v}, with 64 slots and the behavior of \cref{sec:com-axi}.
 
 \begin{warnbox}
 The MAC needs configuration after reset. Write the values of \cref{sec:xpu-init} when you drive the core without the openwifi driver. The reset values have these effects:
@@ -17,13 +15,8 @@ The MAC needs configuration after reset. Write the values of \cref{sec:xpu-init}
 \end{warnbox}
 
 \leadin[12]
-\paragraph{Access from Linux:} The driver module \sigfmt{xpu.ko} maps the region of the device tree node with compatible string \texttt{sdr,xpu} (\drvsrc[driver/xpu/]{xpu.c}{269}). From user space, \texttt{sdrctl} reads and writes a register by index in category \texttt{xpu} (\drvsrc[user_space/sdrctl_src/]{cmd.c}{67}, \drvsrcr{sdrctl_intf.c}{298}{299}). Category \texttt{drv\_xpu} holds driver settings. Index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}).
-
+\paragraph{Access from Linux:} The registers are in \texttt{sdrctl} category \texttt{xpu} (\cref{sec:com-linux}). Category \texttt{drv\_xpu} holds driver settings. Index 0 is the channel busy threshold in $-$dBm, 0 for the automatic value (\drvsrcr{sdrctl_intf.c}{353}{363}):
 \begin{lstlisting}[style=shell]
-# read register 57 (status word)
-./sdrctl dev sdr0 get reg xpu 57
-# keep the receiver on while transmitting (register 1 = 1)
-./sdrctl dev sdr0 set reg xpu 1 1
 # channel busy above -70 dBm instead of the automatic -62 dBm
 ./sdrctl dev sdr0 set reg drv_xpu 0 70
 \end{lstlisting}
@@ -638,35 +631,4 @@ The openwifi driver brings the core up with the writes below, in this order (\dr
 \subsection{Free slots and adding a register}
 \label{sec:xpu-addreg}
 
-Writable slots 14, 15, 23 to 25, and 32 to 47 are free, and read-only slots 48 to 56, 60, and 61. Every writable register resets to 0, and the driver programs only the registers it knows, so a new field is safe only if 0 keeps the current behavior.
-
-As in \module{openofdm_rx} (\cref{sec:orx-addreg}), the register file keeps the template code of the unused slots in comments. A slot becomes active when its template code is uncommented or the block comments are moved off it. \Cref{tab:xpu-addreg} lists the edit points for a writable register in slot 14 (offset 0x38).
-
-{\small
-\begin{longtable}{@{}L{0.24}L{0.42}L{0.34}@{}}
-  \caption{Edit points for a writable register in slot 14.}\label{tab:xpu-addreg}\\
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endfirsthead
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endhead
-  \file{xpu_s_axi.v} & Port, in the block comment of lines 34 to 36 & \hwsrc{ip/xpu/src/xpu_s_axi.v}{35} \\*
-  & Declaration & \hwsrc{ip/xpu/src/xpu_s_axi.v}{187} \\*
-  & Output assignment & \hwsrc{ip/xpu/src/xpu_s_axi.v}{268} \\*
-  & Reset value & \hwsrc{ip/xpu/src/xpu_s_axi.v}{413} \\*
-  & Write case, in the block comment of lines 550 to 564 & \hwsrcr{ip/xpu/src/xpu_s_axi.v}{551}{557} \\*
-  & Hold in the default branch & \hwsrc{ip/xpu/src/xpu_s_axi.v}{804} \\*
-  & Read case, in the block comment of lines 959 to 961 & \hwsrc{ip/xpu/src/xpu_s_axi.v}{960} \\
-  \file{xpu.v} & Wire & \hwsrc{ip/xpu/src/xpu.v}{173} \\*
-  & Port connection, in the block comment of lines 812 to 814 & \hwsrc{ip/xpu/src/xpu.v}{813} \\*
-  & An \texttt{assign} of the new field, next to the others & \hwsrcr{ip/xpu/src/xpu.v}{323}{392} \\
-  \file{driver/hw_def.h} & \texttt{XPU\_REG\_<NAME>\_ADDR (14*4)}, next to the others & \drvsrcr{hw_def.h}{316}{350} \\
-  \file{driver/xpu/xpu.c} & Accessor, its pointer in \sigfmt{struct xpu_driver_api} and its assignment in \sigfmt{dev_probe}, and a write in \sigfmt{hw_init} if 0 is not the value openwifi needs & \drvsrcr[driver/xpu/]{xpu.c}{278}{404} \\
-  \bottomrule
-\end{longtable}
-}
-
-A read-only register in slot 48 uses the input port (\hwsrc{ip/xpu/src/xpu_s_axi.v}{69}), the declaration (\hwsrc{ip/xpu/src/xpu_s_axi.v}{221}), the read case (\hwsrc{ip/xpu/src/xpu_s_axi.v}{994}), the reset and the capture (\hwsrc{ip/xpu/src/xpu_s_axi.v}{1038}, \hwsrc{ip/xpu/src/xpu_s_axi.v}{1057}), and in \file{xpu.v} the wire (\hwsrc{ip/xpu/src/xpu.v}{208}) and the connection (\hwsrc{ip/xpu/src/xpu.v}{849}).
+Writable slots 14, 15, 23 to 25, and 32 to 47 are free, and read-only slots 48 to 56, 60, and 61. \Cref{tab:com-addreg} lists the edit points for writable slot 14 and read-only slot 48. The template code of slot 14 is in the block comments at lines 34 to 36, 550 to 564, and 959 to 961 of \file{xpu_s_axi.v} and 812 to 814 of \file{xpu.v}.

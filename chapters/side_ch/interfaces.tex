@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:sch-reset}
 
-The core has three clock ports. \port*{m00_axis_aclk} clocks all capture logic: the packet tracker, the CSI FIFO, both capture state machines, the history buffer, the output FIFO with its stream master, and the event counters (\hwsrc{ip/side_ch/src/side_ch.v}{225}, \hwsrc{ip/side_ch/src/side_ch.v}{272}, \hwsrc{ip/side_ch/src/side_ch.v}{305}, \hwsrc{ip/side_ch/src/side_ch.v}{429}). \port*{s00_axi_aclk} clocks the register file (\hwsrc{ip/side_ch/src/side_ch.v}{468}). \port*{s00_axis_aclk} has no load. The board designs put all three on one 100\,MHz net, called aclk in this chapter (\hwsrcr{boards/zed_fmcs2/src/system.bd}{3637}{3642}).
+The core has three clock ports. \port*{m00_axis_aclk} clocks all capture logic: the packet tracker, the CSI FIFO, both capture state machines, the history buffer, the output FIFO with its stream master, and the event counters (\hwsrc{ip/side_ch/src/side_ch.v}{225}, \hwsrc{ip/side_ch/src/side_ch.v}{272}, \hwsrc{ip/side_ch/src/side_ch.v}{305}, \hwsrc{ip/side_ch/src/side_ch.v}{429}). \port*{s00_axi_aclk} clocks the register file (\hwsrc{ip/side_ch/src/side_ch.v}{468}). \port*{s00_axis_aclk} has no load. The board designs put all three on aclk (\cref{sec:com-clocks}).
 
 \begin{warnbox}
 Drive \port*{s00_axi_aclk} and \port*{m00_axis_aclk} from the same clock. The register fields, the write strobe \sig{slv_reg_wren_signal}, and the write address \sig{axi_awaddr_core} of the register file drive logic on \port*{m00_axis_aclk} without a synchronizer. A write of \reg{2} starts the stream, and a write of a counter register clears the counter, through that strobe (\hwsrcr{ip/side_ch/src/side_ch_control.v}{291}{292}, \hwsrcr{ip/side_ch/src/side_ch_counter.v}{65}{70}).
@@ -57,7 +57,7 @@ Every reset is synchronous and active low. \Cref{tab:sch-resets} lists what each
 \subsection{Port tables}
 \label{sec:sch-ports}
 
-The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side_ch/src/side_ch.v}{43}{141}), grouped by the core that drives them in the board designs. The Clock column names the clock port: axis for \port{m00_axis_aclk} and axi for \port{s00_axi_aclk}. Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output.
+The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side_ch/src/side_ch.v}{43}{141}), grouped by the core that drives them in the board designs. The Clock column names the clock port: axis for \port{m00_axis_aclk} and axi for \port{s00_axi_aclk}. Reset is the value while the driving logic is in reset. ``Comb.'' marks a combinational output. The AXI4-Lite ports are in \cref{tab:com-axi}.
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.06}L{0.10}L{0.08}L{0.08}L{0.44}@{}}
@@ -173,40 +173,6 @@ The tables list every port of \hwfile{ip/side_ch/src/side_ch.v} (\hwsrcr{ip/side
   \portdef{s00_axis_tstrb} & in & [7:0] & n/a & n/a & No load. \\
   \portdef{s00_axis_tlast} & in & 1 & axis & n/a & Starts a transfer in start mode 0 only (\hwsrc{ip/side_ch/src/side_ch_control.v}{855}). \\*
   \portdef{s00_axis_tvalid} & in & 1 & n/a & n/a & No load. \\
-  \bottomrule
-\end{longtable}
-
-\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.08}L{0.08}L{0.45}@{}}
-  \caption{AXI4-Lite slave ports.}\label{tab:sch-ports-axi}\\
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endhead
-  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & Register clock. Same net as \port{m00_axis_aclk}. \\
-  \portdef{s00_axi_aresetn} & in & 1 & axi & n/a & Synchronous active-low register reset. \\
-  \portdef{s00_axi_awaddr} & in & [6:0] & axi & n/a & Write byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_awprot} & in & [2:0] & axi & n/a & Ignored. \\
-  \portdef{s00_axi_awvalid} & in & 1 & axi & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & axi & 0 & One-cycle pulse when both write address and data are valid (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{215}{236}). \\
-  \portdef{s00_axi_wdata} & in & [31:0] & axi & n/a & Write data. \\
-  \portdef{s00_axi_wstrb} & in & [3:0] & axi & n/a & Byte enables, honored for every writable register. \\
-  \portdef{s00_axi_wvalid} & in & 1 & axi & n/a & Write data valid. \\
-  \portdef{s00_axi_wready} & out & 1 & axi & 0 & Same qualification and timing as AWREADY. \\
-  \portdef{s00_axi_bresp} & out & [1:0] & axi & 0 & Always OKAY. \\
-  \portdef{s00_axi_bvalid} & out & 1 & axi & 0 & Held until BREADY. \\
-  \portdef{s00_axi_bready} & in & 1 & axi & n/a & Write response ready. \\
-  \portdef{s00_axi_araddr} & in & [6:0] & axi & n/a & Read byte address. Bits [6:2] select the register. \\
-  \portdef{s00_axi_arprot} & in & [2:0] & axi & n/a & Ignored. \\
-  \portdef{s00_axi_arvalid} & in & 1 & axi & n/a & Read address valid. \\
-  \portdef{s00_axi_arready} & out & 1 & axi & 0 & One-cycle pulse after ARVALID. \\
-  \portdef{s00_axi_rdata} & out & [31:0] & axi & 0 & Registered read data. Unimplemented slots read 0 (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{724}). \\
-  \portdef{s00_axi_rresp} & out & [1:0] & axi & 0 & Always OKAY. \\*
-  \portdef{s00_axi_rvalid} & out & 1 & axi & 0 & Held until RREADY. \\
-  \portdef{s00_axi_rready} & in & 1 & axi & n/a & Read data ready. \\
   \bottomrule
 \end{longtable}
 }
@@ -325,7 +291,6 @@ The FCS flag is set by \port{fcs_in_strobe} with \port{fcs_ok} high and cleared 
   \item \textbf{Sample strobes:} Every cycle with the strobe of the selected source high writes one sample into the history buffer and, during a capture, one sample word into the output FIFO. Back-to-back strobes repeat and delay samples (\cref{sec:sch-stage-iqsrc}).
   \item \textbf{Triggers:} A trigger condition is registered once, so a capture starts 1 cycle after it (\cref{tab:sch-iq-timing}). A condition during a capture is lost.
   \item \textbf{DMA:} A beat moves when TVALID and TREADY are high. TLAST marks the last of the \regf{2}{13:0} beats of a transfer (\cref{sec:sch-stage-out}).
-  \item \textbf{AXI4-Lite:} The register file is the older Xilinx template also used by \module{rx_intf} and \module{tx_intf}. AWREADY and WREADY need address and data valid together, and read data are registered (\cref{sec:rxi-conventions}).
 \end{itemize}
 
 {\small

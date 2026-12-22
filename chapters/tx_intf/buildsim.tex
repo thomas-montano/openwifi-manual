@@ -2,6 +2,8 @@
 \section{Build and simulation}
 \label{sec:txi-build}
 
+\Cref{sec:com-build} describes the project script, the files it generates, and the packaging into the bitstream. For a board with \sigfmt{fpga_size_flag} 0, \file{clock_speed.v} also defines \vdef{SMALL_FPGA} (\hwsrcr{ip/tx_intf/tx_intf.tcl}{98}{104}). \hwfile{boards/openwifi.tcl} writes that file again into the packaged copy (\hwsrcr{boards/openwifi.tcl}{20}{28}).
+
 \subsection{Source tree}
 \label{sec:txi-tree}
 
@@ -34,76 +36,6 @@ Paths are relative to \file{ip/tx_intf} of openwifi-hw. The project uses all twe
 \end{longtable}
 }
 
-\subsection{Generated files}
-\label{sec:txi-generated}
-
-\file{tx_intf.tcl} writes these files into \file{src/} each time it runs. The repository does not track them.
-
-{\small
-\begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \toprule
-  File & How it is written \\
-  \midrule
-  \endhead
-  \file{tx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/tx_intf/tx_intf.tcl}{57}). One \texttt{\textasciigrave define TX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/tx_intf/tx_intf.tcl}{56}{84}). Six RTL files include it. \\
-  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100, and \vdef{SMALL_FPGA} when the board has \sigfmt{fpga_size_flag} 0 (\hwsrcr{ip/tx_intf/tx_intf.tcl}{98}{104}). \\*
-  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/tx_intf/tx_intf.tcl}{105}). \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
-
-\subsection{Standalone project}
-\label{sec:txi-standalone}
-
-\begin{warnbox}
-\file{tx_intf.tcl} appends to \file{src/tx_intf_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete \file{src/tx_intf_pre_def.v} before each run so that an old debug or LED macro does not remain active.
-\end{warnbox}
-
-\leadin
-The script uses paths relative to \file{ip/tx_intf}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
-
-\begin{lstlisting}[style=shell]
-cd ip/tx_intf
-rm -f src/tx_intf_pre_def.v
-../create_vivado_proj.sh $XILINX_DIR tx_intf.tcl zcu102_fmcs2 100 ENABLE_DBG
-\end{lstlisting}
-
-The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passes arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{44}, \hwsrc{ip/create_vivado_proj.sh}{77}). \file{tx_intf.tcl} derives flow names from the running Vivado release (\hwsrc{ip/tx_intf/tx_intf.tcl}{25}). It creates \file{tx_intf/tx_intf.xpr} with \module{tx_intf} as synthesis and simulation top, adds no constraint and no simulation source, and does not run synthesis (\hwsrc{ip/tx_intf/tx_intf.tcl}{263}, \hwsrc{ip/tx_intf/tx_intf.tcl}{305}).
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{tx_intf}.}\label{tab:txi-projargs}\\
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endhead
-  1 & \texttt{XILINX\_DIR} & Required. \\
-  2 & Tcl file & Required: \file{tx_intf.tcl}. \\
-  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/tx_intf/tx_intf.tcl}{42}{46}). It sets the part and \vdef{SMALL_FPGA} through \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Sets the 20\,\textmu s count of the CTS-to-self and the unit of the SIFS after it. \\*
-  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define TX\_INTF\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Packaging into an openwifi bitstream}
-\label{sec:txi-package}
-
-\leadin
-The board flow packages \sigfmt{tx_intf} with the other cores. To package it with a debug macro:
-
-\begin{lstlisting}[style=shell]
-cd boards/zed_fmcs2
-../create_ip_repo.sh $XILINX_DIR tx_intf ENABLE_DBG
-\end{lstlisting}
-
-\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/tx_intf_pre_def.v} with the board and one \texttt{\textasciigrave define TX\_INTF\_<DEF>} per argument after \texttt{tx\_intf} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with 100 and \vdef{SMALL_FPGA} for a small board, and copies it, \file{board_def.v}, and the pre-definition file into \file{ip/tx_intf/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{53}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{92}). \hwfile{boards/package_ip_complex.tcl} then sources \file{tx_intf.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:tx_intf:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). \hwfile{boards/openwifi.tcl} writes \file{clock_speed.v} again into the packaged copy (\hwsrcr{boards/openwifi.tcl}{20}{28}).
-
 \subsection{Sub-IP}
 \label{sec:txi-subip}
 
@@ -131,58 +63,12 @@ cd boards/zed_fmcs2
 \end{longtable}
 }
 
-\paragraph{FIFO cycles:}\phantomsection\label{sec:txi-xpm-cycles} A cycle trace of the XPM simulation model of Vivado 2022.2 in XSim gives the same cycles for every \sigfmt{xpm_fifo_sync} configuration of \cref{tab:txi-xpm}, of \sigfmt{side_ch}, of the DMA FIFO of \sigfmt{rx_intf}, and of \module[xpu]{mv_avg_dual_ch}.
-
-A fill trace of the write depths 32, 64, 512, 4096, and 8192 shows that a FIFO of write depth $D$ holds $D + 2$ words: 66 for 64, 514 for 512, 4098 for 4096, and 8194 for 8192. The fill trace is the same when the testbench compiles \file{xpm_fifo.sv} of Vivado 2022.2, the macro source that the synthesis of the board designs reads.
-
-\leadin[12]
-In \cref{tab:txi-xpm-cycles}, edge $e$ samples \sigfmt{wr_en}, \sigfmt{rd_en}, or \sigfmt{rst} high, and cycle $e$ starts at edge $e$:
-
-{\small
-\begin{longtable}{@{}L{0.62}L{0.38}@{}}
-  \caption{Cycles of \sigfmt{xpm_fifo_sync} in first-word fall-through mode.}\label{tab:txi-xpm-cycles}\\
-  \toprule
-  Event & Cycle \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Event & Cycle \\
-  \midrule
-  \endhead
-  A word written into an empty FIFO is on \sigfmt{dout}, \sigfmt{empty} low, \sigfmt{rd_data_count} counts it. & $e + 2$, a first-word latency of 2 cycles. \\
-  \sigfmt{wr_data_count} counts a write, and both counts follow any write or read while the FIFO holds data. & $e + 1$, a count latency of 1 cycle. \\
-  The next word is on \sigfmt{dout} after a read. After a read of the last word, \sigfmt{empty} is high and \sigfmt{dout} keeps that word. & $e$. \\
-  A reset pulse of one cycle: \sigfmt{wr_rst_busy} and \sigfmt{rd_rst_busy} high. & $e$ to $e + 3$. \\
-  After that reset: \sigfmt{dout} 0, \sigfmt{empty} high, counts 0. A read while empty keeps \sigfmt{dout} at 0, also after the reset at power-on. & From $e + 1$. \\
-  The write of word $D + 2$ into a FIFO of write depth $D$: \sigfmt{full} high. Both counts reach $D + 2$ one cycle later. & $e$. \\*
-  A read from a full FIFO: \sigfmt{full} low. A write at the same edge is lost, as is every write at an edge with \sigfmt{full} high. & $e$, so the first write accepted is the one at $e + 1$. \\
-  \bottomrule
-\end{longtable}
-}
-
 \subsection{Resource use and timing slack}
 \label{sec:txi-resources}
 
-\Cref{tab:txi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file. The board constraints of the DAC crossing follow \cref{tab:txi-cdc}.
+\Cref{tab:com-resources} gives the resource use and timing slack. The board constraints of the DAC crossing follow \cref{tab:txi-cdc}.
 
 On \texttt{zed\_fmcs2} the worst setup path of the core runs from \sig[otx]{preamble_addr} of \sigfmt{openofdm_tx} to the gain multiplier \sig{rf_i_tmp} of \module{tx_iq_intf}. The DAC crossing meets its limit of 5\,ns with a slack of 0.652\,ns on \texttt{zed\_fmcs2} and 3.829\,ns on \texttt{zcu102\_fmcs2}. The four queue FIFOs take 7 RAMB36 and 1 RAMB18 each on \texttt{zed\_fmcs2}, where \vdef{SMALL_FPGA} halves them, and 14 RAMB36 each on \texttt{zcu102\_fmcs2}.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
-  \caption{Resource use and timing slack in the routed board designs.}\label{tab:txi-resources}\\
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endhead
-  \texttt{zed\_fmcs2} & 2609 & 2504 & 34 & 13 & 9 & 0.156\,ns & 0.075\,ns \\*
-  \texttt{zcu102\_fmcs2} & 2905 & 3147 & 58 & 5 & 9 & 3.796\,ns & 0.010\,ns \\
-  \bottomrule
-\end{longtable}
-}
 
 \subsection{Testbenches}
 \label{sec:txi-tb}
@@ -229,7 +115,7 @@ The testbench compares header words with an independent reference based on the s
   Fuzzer & Tap delays 2 and 3 samples, gains over 128, rotation by $j$. \\
   Arbitrary IQ & Two batches written through \reg{1} reach the DAC in order after each rising edge of \regf{7}{1}. \\
   DMA gaps & A TVALID gap of 1 cycle before the last beat works. A gap of 2 cycles writes two configuration entries for the frame. \\
-  Configuration overflow & 66 frames held in queue 3: 64 entries, 64 frames sent, the words of 2 frames left. The XPM FIFOs hold 66 entries (\cref{tab:txi-xpm-cycles}). \\
+  Configuration overflow & 66 frames held in queue 3: 64 entries, 64 frames sent, the words of 2 frames left. The XPM FIFOs hold 66 entries (\cref{tab:com-xpm-cycles}). \\
   Frame buffer limit & HT frames of 1022, 1023, and 1024 words and an A-MPDU of 1052 words at MCS 7, with the results of \cref{sec:txi-fb-wrap}. \\
   CTS-to-self & CTS words as in \cref{sec:txi-stage-cts}, a second start after 1024 cycles that sends the CTS again at 54\,Mb/s, the protected frame from word 0 with 15 of its 25 words, \sigfmt{pkt_cnt} 0, and the next frame built from the 10 words left. \\*
   Registers 21, 26 & Undriven bits read as high impedance. \\
@@ -237,7 +123,7 @@ The testbench compares header words with an independent reference based on the s
 \end{longtable}
 }
 
-These results hold for the behavioral FIFO models. \todo{With Vivado XPM FIFOs, when do the events in \cref{sec:txi-timing} occur, how many samples accumulate in the IQ FIFO, and which frames lose their final sample? The second behavioral run predicts the answers, because its first-word latency of 2 cycles and count latency of 1 cycle match the isolated XPM model (\cref{tab:txi-xpm-cycles}). An integrated XSim run with the same stimulus and the Vivado 2022.2 XPM models would test those predictions.}
+These results hold for the behavioral FIFO models. \todo{With Vivado XPM FIFOs, when do the events in \cref{sec:txi-timing} occur, how many samples accumulate in the IQ FIFO, and which frames lose their final sample? The second behavioral run predicts the answers, because its first-word latency of 2 cycles and count latency of 1 cycle match the isolated XPM model (\cref{tab:com-xpm-cycles}). An integrated XSim run with the same stimulus and the Vivado 2022.2 XPM models would test those predictions.}
 
 \paragraph{DAC crossing:} A separate testbench simulates the unchanged \module{dac_intf} at openwifi-hw \texttt{\HwCommitShort} with the XPM models of Vivado 2022.2 in XSim. Upstream of it, a model of \module{csi_fuzzer} with both taps at 0 takes the next sample at every aclk edge with the read pulse high, as \file{csi_fuzzer.v} does (\hwsrcr{ip/tx_intf/src/csi_fuzzer.v}{44}{72}). \regf{16}{1} and \regf{16}{5:4} are 0, and aclk runs at 100\,MHz.
 

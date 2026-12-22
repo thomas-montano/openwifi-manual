@@ -2,6 +2,8 @@
 \section{Build and simulation}
 \label{sec:rxi-build}
 
+\Cref{sec:com-build} describes the project script, the files it generates, and the packaging into the bitstream.
+
 \subsection{Source tree}
 \label{sec:rxi-tree}
 
@@ -32,76 +34,6 @@ Paths are relative to \file{ip/rx_intf} of openwifi-hw.
 \end{longtable}
 }
 
-\subsection{Generated files}
-\label{sec:rxi-generated}
-
-\file{rx_intf.tcl} writes these files into \file{src/} each time it runs. The repository does not track them.
-
-{\small
-\begin{longtable}{@{}L{0.30}L{0.70}@{}}
-  \toprule
-  File & How it is written \\
-  \midrule
-  \endhead
-  \file{rx_intf_pre_def.v} & Opened in append mode (\hwsrc{ip/rx_intf/rx_intf.tcl}{57}). One \texttt{\textasciigrave define RX\_INTF\_<ARG>} per argument 3 to 7, a blank line for each missing one, then \texttt{\textasciigrave define <board>} (\hwsrcr{ip/rx_intf/rx_intf.tcl}{58}{84}). \\
-  \file{clock_speed.v} & Rewritten with \vdef{NUM_CLK_PER_US}, argument 2 or 100 (\hwsrcr{ip/rx_intf/rx_intf.tcl}{98}{101}). \\*
-  \file{board_def.v} & Copied from \hwfile{ip/board_def.v} (\hwsrc{ip/rx_intf/rx_intf.tcl}{102}). \\
-  \bottomrule
-\end{longtable}
-\addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
-}
-
-\subsection{Standalone project}
-\label{sec:rxi-standalone}
-
-\begin{warnbox}
-\file{rx_intf.tcl} appends to \file{src/rx_intf_pre_def.v}, and the wrapper does not delete it. Every standalone run adds its macros to those of earlier runs. Delete \file{src/rx_intf_pre_def.v} before each run so that an old debug or LED macro does not remain active.
-\end{warnbox}
-
-\leadin
-The script uses paths relative to \file{ip/rx_intf}, so the wrapper must be started there. The call below has \texttt{XILINX\_DIR} pointing to the Xilinx installation directory:
-
-\begin{lstlisting}[style=shell]
-cd ip/rx_intf
-rm -f src/rx_intf_pre_def.v
-../create_vivado_proj.sh $XILINX_DIR rx_intf.tcl zcu102_fmcs2 100 ENABLE_DBG
-\end{lstlisting}
-
-The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} and passes arguments to Vivado unquoted (\hwsrc{ip/create_vivado_proj.sh}{44}, \hwsrc{ip/create_vivado_proj.sh}{77}). \file{rx_intf.tcl} derives flow names from the running Vivado release (\hwsrcr{ip/rx_intf/rx_intf.tcl}{21}{25}). It creates \file{rx_intf/rx_intf.xpr} with \module{rx_intf} as synthesis and simulation top and does not run synthesis (\hwsrc{ip/rx_intf/rx_intf.tcl}{259}, \hwsrc{ip/rx_intf/rx_intf.tcl}{301}).
-
-{\small
-\begin{longtable}{@{}L{0.12}L{0.30}L{0.58}@{}}
-  \caption{Arguments of \sigfmt{create_vivado_proj.sh} for \sigfmt{rx_intf}.}\label{tab:rxi-projargs}\\
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Position & Meaning & Default and notes \\
-  \midrule
-  \endhead
-  1 & \texttt{XILINX\_DIR} & Required. \\
-  2 & Tcl file & Required: \file{rx_intf.tcl}. \\
-  3 & Board name & \texttt{zed\_fmcs2} if omitted (\hwsrcr{ip/rx_intf/rx_intf.tcl}{42}{46}). Valid names are parsed by \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 if omitted. Used by interrupt-delay scaling. \\*
-  5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define RX\_INTF\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
-  \bottomrule
-\end{longtable}
-}
-
-\subsection{Packaging into an openwifi bitstream}
-\label{sec:rxi-package}
-
-\leadin
-The board flow packages \sigfmt{rx_intf} with the other cores. To package it with a debug macro:
-
-\begin{lstlisting}[style=shell]
-cd boards/zed_fmcs2
-../create_ip_repo.sh $XILINX_DIR rx_intf ENABLE_DBG
-\end{lstlisting}
-
-\hwfile{boards/create_ip_repo.sh} writes \file{ip_config/rx_intf_pre_def.v} with the board and one \texttt{\textasciigrave define RX\_INTF\_<DEF>} per argument after \texttt{rx\_intf} (\hwsrcr{boards/create_ip_repo.sh}{42}{73}). \hwfile{boards/ip_repo_gen.tcl} writes \file{clock_speed.v} with 100 and copies it, \file{board_def.v}, and the pre-definition file into \file{ip/rx_intf/src/} (\hwsrcr{boards/ip_repo_gen.tcl}{45}{53}, \hwsrcr{boards/ip_repo_gen.tcl}{81}{92}). \hwfile{boards/package_ip_complex.tcl} then sources \file{rx_intf.tcl} with the board name as its only argument and packages the project as \sigfmt{user.org:user:rx_intf:1.0} (\hwsrcr{boards/package_ip_complex.tcl}{16}{24}). The standalone script appends the board name to the fresh copied pre-definition file, so that file defines the board twice.
-
 \subsection{Sub-IP}
 \label{sec:rxi-subip}
 
@@ -129,26 +61,9 @@ cd boards/zed_fmcs2
 \subsection{Resource use and timing slack}
 \label{sec:rxi-resources}
 
-\Cref{tab:rxi-resources} gives the resource use and timing slack of the core in the two board designs of \cref{sec:orx-resources}, which also describes how the figures were taken. The standalone project has no constraint file (\hwsrcr{ip/rx_intf/rx_intf.tcl}{263}{276}). The board constraints of the ADC crossings follow \cref{tab:rxi-cdc}.
+\Cref{tab:com-resources} gives the resource use and timing slack. The board constraints of the ADC crossings follow \cref{tab:rxi-cdc}.
 
 On \texttt{zed\_fmcs2} the worst setup path of the core runs from \reg{3} to the backoff product of \module[xpu]{csma_ca} (\hwsrc{ip/xpu/src/csma_ca.v}{334}). The ADC crossings meet their limit of 5\,ns with a slack of 0.800\,ns on \texttt{zed\_fmcs2} and 3.731\,ns on \texttt{zcu102\_fmcs2}. The DMA FIFO takes the 16 RAMB36 on \texttt{zed\_fmcs2}.
-
-{\small
-\begin{longtable}{@{}L{0.18}L{0.09}L{0.09}L{0.11}L{0.11}L{0.08}L{0.17}L{0.17}@{}}
-  \caption{Resource use and timing slack in the routed board designs.}\label{tab:rxi-resources}\\
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Board & LUTs & FFs & RAMB36 & RAMB18 & DSPs & Setup slack & Hold slack \\
-  \midrule
-  \endhead
-  \texttt{zed\_fmcs2} & 1090 & 1416 & 16 & 0 & 0 & 0.419\,ns & 0.051\,ns \\*
-  \texttt{zcu102\_fmcs2} & 1075 & 1395 & 14 & 1 & 0 & 3.731\,ns & 0.017\,ns \\
-  \bottomrule
-\end{longtable}
-}
 
 \subsection{Testbenches}
 \label{sec:rxi-tb}

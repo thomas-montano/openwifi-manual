@@ -2,9 +2,7 @@
 \section{Register map}
 \label{sec:sch-regs}
 
-Register $n$ is at byte offset $4n$. Address bits [6:2] select one of 32 slots, each 32 bits wide (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{136}{137}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{294}). The core decodes only bits [6:0], so the 128-byte map repeats through the 64\,KB board window. The register file is \hwfile{ip/side_ch/src/side_ch_s_axi.v}, generated from the older Xilinx AXI4-Lite slave template.
-
-Registers 0 to 12 and 19 reset to 0 on \port{s00_axi_aresetn}. Byte strobes select which bytes a write updates. Reads return the stored value (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{298}{466}). Registers 20 to 22 and 26 to 31 sample their inputs every cycle. They do not store write data (\hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{748}{780}). Unimplemented slots 13 to 18 and 23 to 25 ignore writes and read 0 (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{724}).
+The register file is \hwfile{ip/side_ch/src/side_ch_s_axi.v}, with 32 slots and the behavior of \cref{sec:com-axi}.
 
 A write to register 2 or registers 26 to 31 also generates a strobe one cycle later (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{323}). In start mode 1, writing \reg{2} starts a transfer even if the value is unchanged. Writing any value to one of registers 26 to 31 clears the corresponding event counter (\cref{reg:sch-26}).
 
@@ -13,7 +11,7 @@ At reset, \regf{1}{1:0} is 0. Captures can fill the output FIFO, but no data rea
 \end{warnbox}
 
 \leadin
-\paragraph{Access from Linux:} The driver maps the device-tree node with compatible string \texttt{sdr,side\_ch} and serves netlink requests of \sigfmt{side_ch_ctl}, which reads and writes a register by index (\drvsrc[driver/side_ch/]{side_ch.c}{170}, \drvsrcr[driver/side_ch/]{side_ch.c}{482}{498}). \texttt{sdrctl} has no category for this core. The parameter string is \texttt{rh}, index, or \texttt{wh}, index, \texttt{d} or \texttt{h}, value. \texttt{g} with a period in milliseconds fetches captures (\drvsrcr[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{140}{266}).
+\paragraph{Access from Linux:} \texttt{sdrctl} has no category for this core. The driver serves netlink requests of \sigfmt{side_ch_ctl}, which reads and writes a register by index (\drvsrcr[driver/side_ch/]{side_ch.c}{482}{498}). The parameter string is \texttt{rh}, index, or \texttt{wh}, index, \texttt{d} or \texttt{h}, value. \texttt{g} with a period in milliseconds fetches captures (\drvsrcr[user_space/side_ch_ctl_src/]{side_ch_ctl.c}{140}{266}).
 
 \begin{lstlisting}[style=shell]
 # read the word count of the output FIFO (register 20)
@@ -372,7 +370,7 @@ Both fields are [12:0] with \vdef{SIDE_CH_LESS_BRAM}. A capture with $L$ larger 
 \addtocounter{table}{-1}% uncaptioned longtable: undo its counter step
 }
 
-The counters have no reset input (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). The simulation shows them unknown until the first write and the undriven bits as high impedance. In the routed board designs the counter flip-flops have the initial value 0, so the counters start at 0 when the bitstream is loaded, and bits [31:16] read 0 (\cref{sec:orx-regread}).
+The counters have no reset input (\hwsrcr{ip/side_ch/src/side_ch_counter.v}{27}{49}). The simulation shows them unknown until the first write and the undriven bits as high impedance. In the routed board designs the counter flip-flops have the initial value 0, so the counters start at 0 when the bitstream is loaded, and bits [31:16] read 0 (\cref{sec:com-regread}).
 
 \paragraph{Driver use:} Not read or written by the driver.
 
@@ -416,31 +414,4 @@ The other registers keep their reset value 0: no frame control or address target
 
 Writable slots 13 to 18 are free, and read-only slots 23 to 25. Every writable register resets to 0 and the driver writes only the registers of \cref{tab:sch-init}, so a new field is safe only if 0 keeps the current behavior. A field that changes the size of a capture also needs the same change in \file{side_ch.c} and in the host programs.
 
-The register file keeps the template code of the free slots in comments. The write cases of slots 13 to 18 sit in one block comment, which must be split to enable one of them. \Cref{tab:sch-addreg} lists the edit points for a writable register in slot 13, offset 0x34. A read-only register in slot 23 has the matching lines for \sigfmt{SLV_REG23}: the port, the declaration, the read case, and the copy (\hwsrc{ip/side_ch/src/side_ch_s_axi.v}{45}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{165}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{715}, \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{770}).
-
-{\small
-\begin{longtable}{@{}L{0.24}L{0.43}L{0.33}@{}}
-  \caption{Edit points for a writable register in slot 13.}\label{tab:sch-addreg}\\
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endfirsthead
-  \toprule
-  File & Edit point & Location \\
-  \midrule
-  \endhead
-  \file{side_ch_s_axi.v} & Output port, in a comment & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{35} \\*
-  & Declaration & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{155} \\*
-  & Output assignment & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{203} \\*
-  & Reset value & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{314} \\*
-  & Write case, inside the block comment & \hwsrcr{ip/side_ch/src/side_ch_s_axi.v}{417}{424} \\*
-  & Hold in the default branch & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{565} \\*
-  & Read case & \hwsrc{ip/side_ch/src/side_ch_s_axi.v}{705} \\
-  \file{side_ch.v} & Wire declaration & \hwsrc{ip/side_ch/src/side_ch.v}{171} \\*
-  & Register file port connection & \hwsrc{ip/side_ch/src/side_ch.v}{503} \\*
-  & Field connection to \module{side_ch_control}, next to the other fields & \hwsrcr{ip/side_ch/src/side_ch.v}{365}{386} \\
-  \file{driver/side_ch/side_ch.h} & \sigfmt{SIDE_CH_REG_<NAME>_ADDR (13*4)} & \drvsrcr[driver/side_ch/]{side_ch.h}{15}{29} \\*
-  \file{driver/side_ch/side_ch.c} & Accessors, and a probe write if 0 is not the working value & \drvsrcr[driver/side_ch/]{side_ch.c}{61}{167}, \drvsrcr[driver/side_ch/]{side_ch.c}{569}{594} \\
-  \bottomrule
-\end{longtable}
-}
+\Cref{tab:com-addreg} lists the edit points for writable slot 13 and read-only slot 23. The write cases of slots 13 to 18 sit in one block comment, which must be split to enable one of them.

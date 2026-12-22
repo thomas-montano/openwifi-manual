@@ -5,7 +5,7 @@
 \subsection{Clocking and reset}
 \label{sec:orx-reset}
 
-All logic of the core runs on \port*{s00_axi_aclk}, called aclk in this chapter. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port*{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port*{s00_axi_aclk} of \sigfmt{openofdm_rx_0}.
+All logic of the core runs on \port*{s00_axi_aclk}, the aclk of \cref{sec:com-clocks}. There is no clock domain crossing inside the core, so every input must be synchronous to aclk. In the openwifi block designs \module{rx_intf} produces \port*{sample_in} on \sigfmt{m00_axis_aclk}, which is the same clock net as \port*{s00_axi_aclk} of \sigfmt{openofdm_rx_0}.
 
 Every reset in the core is synchronous and active high inside \module{dot11}, except the FCS register in \module{crc32}, which has an asynchronous reset (\src{crc32.v}{61}). \Cref{tab:orx-resets} lists what each reset source clears.
 
@@ -118,41 +118,9 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \portdef{phy_len_valid} & out & 1 & aclk & 0 & Level. Rises when \module{phy_len_calculation} finishes and stays high until the next \port{long_preamble_detected} (\srcr{phy_len_calculation.v}{86}{114}). \\
   \bottomrule
 \end{longtable}
-
-\begin{longtable}{@{}L{0.24}L{0.06}L{0.09}L{0.09}L{0.10}L{0.42}@{}}
-  \caption{Clock, reset, and AXI4-Lite ports.}\label{tab:orx-ports-axi}\\
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endfirsthead
-  \toprule
-  Port & Dir & Width & Clock & Reset & Description \\
-  \midrule
-  \endhead
-  \portdef{s00_axi_aclk} & in & 1 & n/a & n/a & The only clock of the core. \\
-  \portdef{s00_axi_aresetn} & in & 1 & aclk & n/a & Synchronous reset, active low. Clears everything, see \cref{tab:orx-resets}. \\
-  \portdef{s00_axi_awaddr} & in & [6:0] & aclk & n/a & Write byte address. Bits [6:2] select the register (\src{openofdm_rx_s_axi.v}{326}). \\
-  \portdef{s00_axi_awprot} & in & [2:0] & aclk & n/a & Ignored. \\
-  \portdef{s00_axi_awvalid} & in & 1 & aclk & n/a & Write address valid. \\
-  \portdef{s00_axi_awready} & out & 1 & aclk & 0 & One-cycle pulse once both \port{s00_axi_awvalid} and \port{s00_axi_wvalid} are high (\src{openofdm_rx_s_axi.v}{223}). \\
-  \portdef{s00_axi_wdata} & in & [31:0] & aclk & n/a & Write data. \\
-  \portdef{s00_axi_wstrb} & in & [3:0] & aclk & n/a & Byte enables. Honored for every writable register (\srcr{openofdm_rx_s_axi.v}{327}{333}). \\
-  \portdef{s00_axi_wvalid} & in & 1 & aclk & n/a & Write data valid. \\
-  \portdef{s00_axi_wready} & out & 1 & aclk & 0 & Same timing as \port{s00_axi_awready} (\src{openofdm_rx_s_axi.v}{271}). \\
-  \portdef{s00_axi_bresp} & out & [1:0] & aclk & 0 & Always OKAY (\src{openofdm_rx_s_axi.v}{609}). \\
-  \portdef{s00_axi_bvalid} & out & 1 & aclk & 0 & Write response valid, held until \port{s00_axi_bready}. \\
-  \portdef{s00_axi_bready} & in & 1 & aclk & n/a & Write response ready. \\
-  \portdef{s00_axi_araddr} & in & [6:0] & aclk & n/a & Read byte address. Bits [6:2] select the register (\src{openofdm_rx_s_axi.v}{691}). \\
-  \portdef{s00_axi_arprot} & in & [2:0] & aclk & n/a & Ignored. \\
-  \portdef{s00_axi_arvalid} & in & 1 & aclk & n/a & Read address valid. \\
-  \portdef{s00_axi_arready} & out & 1 & aclk & 0 & One-cycle pulse after \port{s00_axi_arvalid} (\src{openofdm_rx_s_axi.v}{639}). \\
-  \portdef{s00_axi_rdata} & out & [31:0] & aclk & 0 & Read data, registered (\srcr{openofdm_rx_s_axi.v}{729}{745}). Unimplemented slots read 0. \\
-  \portdef{s00_axi_rresp} & out & [1:0] & aclk & 0 & Always OKAY (\src{openofdm_rx_s_axi.v}{674}). \\
-  \portdef{s00_axi_rvalid} & out & 1 & aclk & 0 & Read data valid, held until \port{s00_axi_rready}. \\*
-  \portdef{s00_axi_rready} & in & 1 & aclk & n/a & Read data ready. \\
-  \bottomrule
-\end{longtable}
 }
+
+The AXI4-Lite ports are in \cref{tab:com-axi}. \port{s00_axi_aclk} is the only clock of the core, and \port{s00_axi_aresetn} clears everything (\cref{tab:orx-resets}).
 
 \subsection{Parameters}
 \label{sec:orx-params}
@@ -212,8 +180,9 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
 \subsection{Strobe and valid conventions}
 \label{sec:orx-conventions}
 
+The conventions of \cref{sec:com-conventions} apply, with these additions.
+
 \begin{itemize}
-  \item Every strobe is active high and lasts one aclk cycle unless the port table says otherwise. Data qualified by a strobe is valid in the same cycle as the strobe.
   \item \port*{sample_in_strobe} needs at least 5 cycles between strobes, because the L-LTF correlator of stage 3 uses 5 cycles per sample. aclk must therefore be at least 100\,MHz for 20\,Msps. Nothing in the RTL checks the spacing.
   \item HT frames need a mean spacing of at most 5.4 cycles over the 80 samples from window 4 to window 5, which limits aclk to 108\,MHz at 20\,Msps (\cref{sec:orx-align}). Within this limit, gaps of 5 and 6 cycles give the values of even gaps in simulation (\cref{tab:orx-spacing}).
   \item \module{rx_intf} gives one gap of 4 or 6 cycles each time the phase of its ADC clock moves by one aclk cycle (\cref{tab:rxi-cdcsim}). In simulation, one gap of 4 cycles in every 100 samples moves the FFT windows of some frames 1 sample earlier, and all frames still pass.
@@ -221,7 +190,6 @@ The tables list every port of \srcf{openofdm_rx.v} (\srcr{openofdm_rx.v}{24}{87}
   \item Each packet ends in exactly one of the outcomes of \cref{tab:orx-hdr-outcomes}. \port*{demod_is_ongoing} falls one cycle after the state machine is back in \state{S_WAIT_POWER_TRIGGER}.
   \item In an A-MPDU each MPDU gets its own header strobe, with \port*{pkt_len} set to the MPDU length from its delimiter, followed by its bytes and its own \port*{fcs_out_strobe}.
   \item \port*{byte_out_strobe} also pulses for header, delimiter, and pad bytes. Count data bytes only between the header strobe and \port*{fcs_out_strobe}, or use \port*{byte_count}.
-  \item The AXI4-Lite slave raises \port*{s00_axi_awready} and \port*{s00_axi_wready} only when address and data are both valid, which the AXI protocol allows. A master that waits for \port*{s00_axi_awready} before it drives \port*{s00_axi_wvalid} breaks the protocol and hangs here. Responses are always OKAY. Writes to read-only or unimplemented slots change nothing but still get a write response. A write to slot 30 also clears the selected watchdog counter (\cref{reg:orx-30}).
 \end{itemize}
 
 {\small
