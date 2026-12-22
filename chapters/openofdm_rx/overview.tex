@@ -69,10 +69,10 @@ Supported features, with the RTL that implements them:
   \item \textbf{Power trigger units:} The packet detector is gated by \port{rssi_half_db} from \module{xpu}. The core does not measure power itself, so the detection threshold depends on the RSSI calibration in \module{xpu} and in the driver (\drvsrcr{sdr.c}{203}{222}).
 \end{itemize}
 
-\subsection{Gotchas}
-\label{sec:orx-gotchas}
+\subsection{Pitfalls}
+\label{sec:orx-pitfalls}
 
-These traps can change a build, a register write, or a packet result. The linked sections hold the details.
+These pitfalls can change a build, a register write, or a packet result. The linked sections hold the details.
 
 {\small
 \begin{longtable}{@{}L{0.24}L{0.50}L{0.26}@{}}

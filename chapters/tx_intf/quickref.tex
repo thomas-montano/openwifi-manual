@@ -5,7 +5,7 @@
   Frame path & Four queue FIFOs with a write depth of 4096 words each, 8192 on large FPGAs. Word 0 holds L-SIG, word 1 HT-SIG, and words 2 onward the PSDU. \\
   Sample path & A 514-sample FIFO paces \module{openofdm_tx}. Gain is \regf{13}{9:0}/128. I in [15:0], Q in [31:16]. A FIFO read every 5 aclk cycles gives 20\,Msps. \port{dac_data} alternates sample and zero at 40\,MHz (\cref{sec:txi-samples}). \\
   Timing & For queued frames with driver settings, \port{phy_tx_start} rises one cycle after word 2 is written and lasts 6 cycles (\cref{sec:txi-start}). \\
-  Traps & CTS-to-self corrupts the next frame and its queue. A 2-cycle TVALID gap before the last DMA beat splits a frame. An A-MPDU above 1022 words wraps the buffer. Each status FIFO (registers 22 to 25) needs one read per entry (\cref{sec:txi-gotchas}). \\
+  Pitfalls & CTS-to-self corrupts the next frame and its queue. A 2-cycle TVALID gap before the last DMA beat splits a frame. An A-MPDU above 1022 words wraps the buffer. Each status FIFO (registers 22 to 25) needs one read per entry (\cref{sec:txi-pitfalls}). \\
   Clocks, resets & \port{s00_axi_aclk} and \port{s00_axis_aclk} must be the same 100\,MHz clock. \port{dac_clk}, 40\,MHz, with active-high \port{dac_rst}. Five register-controlled submodule resets (\cref{sec:txi-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 23 of 32 slots implemented (32 bits each). RW: 0--2 and 4--17. RO: 21--26. Reads of 22--25 pop the selected FIFO (\cref{sec:txi-regs}). Device tree compatible string \texttt{sdr,tx\_intf}. Base 0x83C00000 on Zynq-7000 boards, 0xA0060000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & No Xilinx IP cores. XPM FIFOs, one XPM memory, and three XPM synchronizers. \\*

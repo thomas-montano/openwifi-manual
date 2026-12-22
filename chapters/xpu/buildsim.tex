@@ -80,7 +80,7 @@ The wrapper sources \texttt{\$XILINX\_DIR/Vivado/2022.2/settings64.sh} (\hwsrc{i
   1 & \texttt{XILINX\_DIR} & Required. \\
   2 & Tcl file & Required: \file{xpu.tcl}. \\
   3 & Board name & \texttt{zed\_fmcs2} (\hwsrcr{ip/xpu/xpu.tcl}{41}{46}). Valid names in \hwfile{ip/parse_board_name.tcl}. \\
-  4 & \sigfmt{NUM_CLK_PER_US} & 100 (\hwsrcr{ip/xpu/xpu.tcl}{47}{52}). Changes every time base of the core, but not the decoding model of the response delay (\cref{sec:xpu-gotchas}). \\*
+  4 & \sigfmt{NUM_CLK_PER_US} & 100 (\hwsrcr{ip/xpu/xpu.tcl}{47}{52}). Changes every time base of the core, but not the decoding model of the response delay (\cref{sec:xpu-pitfalls}). \\*
   5 to 9 & Macro names & Each \texttt{NAME} becomes \texttt{\textasciigrave define XPU\_NAME}, for example \texttt{ENABLE\_DBG} or \texttt{DISCONNECT\_LED}. \\
   \bottomrule
 \end{longtable}

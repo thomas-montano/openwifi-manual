@@ -5,7 +5,7 @@
   CSI mode & \regf{3}{0} = 0. One capture per frame that passes the tests of \reg{1}: TSF, CFO, 56 CSI words, and \regf{4}{3:0} blocks of 52 equalizer words, $58 + 52E$ words, 474 with the driver (\cref{tab:sch-csiformat}). \\
   IQ mode & \regf{3}{0} = 1. History of 8192 samples, 4096 on small FPGAs, of the receiver, \module{openofdm_tx}, or \module{tx_intf}. One of 32 triggers copies $1 + L$ words: the TSF and \regf{12}{13:0} samples from \regf{11}{13:0} before the trigger (\cref{sec:sch-stage-iqcap}). \\
   Timing & A write of the word count into \reg{2} sends that many words, the first 4 cycles later, with TLAST on the last. \reg{20} holds the count (\cref{sec:sch-stage-out}). \\
-  Traps & The driver uses its module parameters for transfer sizes even if the registers change. The CSI tests can pass on different frames. \sigfmt{pre_trigger_len} 0 can return old samples. A-MPDU captures hold no CSI (\cref{sec:sch-gotchas}). \\
+  Pitfalls & The driver uses its module parameters for transfer sizes even if the registers change. The CSI tests can pass on different frames. \sigfmt{pre_trigger_len} 0 can return old samples. A-MPDU captures hold no CSI (\cref{sec:sch-pitfalls}). \\
   Clocks, resets & \port{s00_axi_aclk} and \port{m00_axis_aclk} must be the same 100\,MHz clock. \regf{0}{0} resets the output FIFO, \regf{0}{2} the capture logic (\cref{sec:sch-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 23 of 32 slots implemented (32 bits each). RW: 0--12 and 19. RO: 20--22 and 26--31. Writes to 26--31 clear counters (\cref{sec:sch-regs}). Device tree compatible string \texttt{sdr,side\_ch}. Base 0x83C50000 on Zynq-7000 boards, 0xA0050000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & No Xilinx IP cores. Two XPM FIFOs and one inferred memory. \\*

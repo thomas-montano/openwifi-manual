@@ -5,7 +5,7 @@
   Sample path & Two 32-bit outputs, each I in [31:16] and Q in [15:0], with one \port{sample_strobe}. \module{openofdm_rx} consumes \port{sample0}. \\
   DMA buffer & Two metadata words, then \port{pkt_len} frame bytes, then zero padding to a 64-bit boundary. The last frame byte carries the FCS result in bit 7 and a 7-bit sequence number. $\lceil\mathit{pkt\_len}/8\rceil+2$ beats (\cref{sec:rxi-packet}). \\
   Timing & At 20\,Msps with a fixed ADC clock phase, \port{sample_strobe} pulses every 5 cycles at 100\,MHz (\cref{tab:rxi-cdcsim}). \\
-  Traps & TSTRB stays high for every byte, including padding. \port{pkt_len} gives the frame length (\cref{sec:rxi-gotchas}). \\
+  Pitfalls & TSTRB stays high for every byte, including padding. \port{pkt_len} gives the frame length (\cref{sec:rxi-pitfalls}). \\
   Clocks, resets & \port{adc_clk} with active-high \port{adc_rst}. \port{m00_axis_aclk} and \port{s00_axi_aclk}, which must be the same 100\,MHz clock, with separate active-low resets. Five register-controlled submodule resets (\cref{sec:rxi-reset}). \\
   Registers & AXI4-Lite, 7-bit byte address, 16 of 32 slots implemented (32 bits each). RW: 0--13 and 16. RO: 31 (\cref{sec:rxi-regs}). Device tree compatible string \texttt{sdr,rx\_intf}. Base 0x83C20000 on Zynq-7000 boards, 0xA0040000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & No Xilinx IP cores. XPM CDC and FIFO macros only. The DMA FIFO is 8192 by 64 bits and holds 8194 words. \\*

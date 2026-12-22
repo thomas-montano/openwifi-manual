@@ -4,7 +4,7 @@
   Function & Real-time low MAC. Measures signal level, parses MAC headers, filters frames, and handles CCA, NAV, and DCF backoff. Controls ACK, CTS, and Block ACK responses, ACK wait, retransmission, the TSF timer, time slices, and TX LO switching. \\
   Time bases & 10\,ns cycles, 0.1\,\textmu s register units (\vdef{COUNT_SCALE}), \port{tsf_pulse_1M} every 1\,\textmu s. \\
   Timing & \port{start_tx_ack} comes $10\,(W - r) + 2$ cycles after \port{fcs_in_strobe}, with $W$ from \reg{18} (51, so 5.1\,\textmu s) and $r = \lfloor 25\,n/256 \rfloor$ for $n$ = \port{n_bit_in_last_sym}. The target is 16\,\textmu s after the last OFDM symbol. At 5\,GHz this is SIFS. At 2.4\,GHz it includes a 6\,\textmu s signal extension and a 10\,\textmu s SIFS (\cref{sec:xpu-timing-resp}). \\
-  Traps & The two halves of the TSF are read separately. The TSF can advance between reads (\cref{sec:xpu-gotchas}). \\
+  Pitfalls & The two halves of the TSF are read separately. The TSF can advance between reads (\cref{sec:xpu-pitfalls}). \\
   Clocks, resets & \port{s00_axi_aclk}, 100\,MHz. \port{s00_axi_aresetn} active low, synchronous. \reg{0} resets individual submodules (\cref{sec:xpu-reset}). \\
   Registers & AXI4-Lite, 8-bit byte address, 32 of 64 slots implemented (32 bits each). RW: 0--13, 16--22, and 26--31. RO: 57--59 and 62--63 (\cref{sec:xpu-regs}). Device tree compatible string \texttt{sdr,xpu}. Base 0x83C40000 on Zynq-7000 boards, 0xA0070000 on \texttt{zcu102\_fmcs2}. \\
   Sub-IP & No Xilinx IP cores. XPM FIFO and CDC macros only. \\*

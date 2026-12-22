@@ -513,7 +513,7 @@ After a transmitted frame that needs an ACK, the state machine sets the retry bi
 \end{longtable}
 }
 
-States 1 to 3 have no timeout. A frame that ends before the address the state waits for leaves the filter there, and the filter ignores the header of the next frame. It moves on when an address of a later frame becomes valid, and it then decides for that frame without its length check (\cref{sec:xpu-gotchas}).
+States 1 to 3 have no timeout. A frame that ends before the address the state waits for leaves the filter there, and the filter ignores the header of the next frame. It moves on when an address of a later frame becomes valid, and it then decides for that frame without its length check (\cref{sec:xpu-pitfalls}).
 
 \subsection{Constraints on a new or changed stage}
 \label{sec:xpu-constraints}
